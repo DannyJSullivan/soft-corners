@@ -32,12 +32,13 @@ layers =
 [importlinter:contract:inside]
 name = Inside a feature, code points inward
 type = layers
+# Brackets mean a feature can leave the file out. If the file exists, it is checked.
 layers =
-    api | admin
-    services : queries
-    ports
-    models
-    rules
+    (api) | (admin)
+    (services) : (queries)
+    (ports)
+    (models)
+    (rules)
 containers =
     accounts
     people
@@ -57,3 +58,18 @@ forbidden_modules =
     django
     ninja
     httpx
+
+[importlinter:contract:integrations]
+name = Integrations use only the ports of a feature
+type = forbidden
+source_modules =
+    integrations
+forbidden_modules =
+    *.api
+    *.admin
+    *.services
+    *.queries
+    *.models
+    *.rules
+# A port may use its own feature's models and rules.
+allow_indirect_imports = True

@@ -1,0 +1,83 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: soft_corners
+          POSTGRES_PASSWORD: local-only
+          POSTGRES_DB: soft_corners
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U soft_corners" --health-interval 2s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://soft_corners:local-only@localhost:5432/soft_corners
+      DJANGO_SECRET_KEY: only-for-tests
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Tests
+        run: uv run pytest
+      - name: Every model change has its migration
+        if: ${{ !cancelled() }}
+        run: uv run python manage.py makemigrations --check --dry-run
+      - name: The saved API description is current
+        if: ${{ !cancelled() }}
+        run: uv run python manage.py export_openapi_schema --sorted --indent 2 | diff ../web/src/api/openapi.json -
+
+  imports:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run lint-imports
+
+  importer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --no-project --python 3.13 --with pytest==9.2.0 pytest importer
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: The generated types are current
+        run: npm run types -- --check
+      - name: Build and check types
+        run: npm run build
+      - name: The generated route list is current
+        run: git diff --exit-code

@@ -1,0 +1,47 @@
+# Local development: docker compose up
+# Ports open on this computer only. Change them in .env if they are taken.
+name: soft-corners
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: soft_corners
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: soft_corners
+    ports: ["127.0.0.1:${DB_PORT:-5442}:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "soft_corners"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: api
+    environment:
+      DATABASE_URL: postgresql://soft_corners:local-only@db:5432/soft_corners
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-only-not-a-secret}
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    volumes: ["./api:/app"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      # This page makes no database query, so the check never wakes the database.
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/api/hello')"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+
+  web:
+    build: web
+    environment:
+      API_URL: http://api:8000
+    ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
+    volumes: ["./web:/app", "/app/node_modules"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db:

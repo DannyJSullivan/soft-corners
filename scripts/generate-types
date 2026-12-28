@@ -1,0 +1,9 @@
+#!/bin/sh
+# Rebuilds web/src/api from the API. Run it after changing an endpoint.
+set -e
+cd "$(dirname "$0")/.."
+new=$(mktemp)
+trap 'rm -f "$new"' EXIT
+docker compose run --rm --no-deps -T api python manage.py export_openapi_schema --sorted --indent 2 > "$new"
+cat "$new" > web/src/api/openapi.json
+docker compose run --rm --no-deps -T web npm run types

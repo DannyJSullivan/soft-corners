@@ -1,0 +1,47 @@
+{
+  "components": {
+    "schemas": {
+      "Hello": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "Hello",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "",
+    "title": "Soft Corners",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/hello": {
+      "get": {
+        "operationId": "hello",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hello"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Hello"
+      }
+    }
+  },
+  "servers": []
+}

@@ -1,0 +1,18 @@
+# Keys
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.import_linter_cache/
+
+# Web
+node_modules/
+dist/
+.tanstack/
+
+.DS_Store
