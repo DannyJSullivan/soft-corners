@@ -18,11 +18,15 @@ services:
 
   api:
     build: api
+    # Only local development updates the tables on its own.
+    command: sh -c "python manage.py migrate && exec python manage.py runserver 0.0.0.0:8000"
     environment:
       DATABASE_URL: postgresql://soft_corners:local-only@db:5432/soft_corners
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-only-not-a-secret}
       DJANGO_DEBUG: "1"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-5173}
+      SIGNUP_ENABLED: "1"
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     volumes: ["./api:/app"]
     depends_on:

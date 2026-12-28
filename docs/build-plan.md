@@ -37,7 +37,7 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 2. Add the database and sign-in
 
-- **Build:** Django models for the 35 tables in `schema.sql`, and sign-in with django-allauth. Create the custom user model before the first migration, because changing it later is hard. The three rules that span two columns go into that migration as plain SQL. After this step, the migrations are the real schema and `schema.sql` is only a reference. Load the grading companies and their grades from seed-graders.sql.
+- **Build:** Django models for the 35 tables in `schema.sql`, and sign-in with django-allauth. Create the custom user model before the first migration, because changing it later is hard. The five foreign keys that span two columns go into the first migrations as plain SQL. After this step, the migrations are the real schema and `schema.sql` is only a reference. Load the grading companies and their grades in a migration.
 - **Done when:** the migration runs on an empty database, tests show that bad rows are refused, and you can sign up, sign in and sign out.
 
 ### Step 3. Put it online

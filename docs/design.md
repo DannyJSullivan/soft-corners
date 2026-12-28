@@ -357,12 +357,12 @@ The cost is that public card and player pages would rank less well in search eng
 | Web app | React 19, Vite 8, TanStack Router, in TypeScript | Search filters live in the URL, so any search can be shared. Its types are generated from the OpenAPI description |
 | Database | Postgres 16 or later | The data is highly relational, and search runs in it too |
 | Jobs | A scheduled command, with its times in one setting | A worker that keeps checking for jobs would use up the free database’s monthly hours. Procrastinate can be added if a queue is needed |
-| Login | django-allauth | Open source, and stores users in your own database |
+| Login | django-allauth | Open source, and stores users in your own database. People sign in with a username or an email |
 | Reading PDFs | pdfplumber | MIT license, like the app |
 
 Java with Spring Boot would also work, but it has no ready-made admin screens, and those matter most in the first stage. TypeScript would give one language across the app. Python’s head start is worth more here.
 
-The schema has 35 tables, and Django can use all of them. Its admin cannot use tables whose key spans several columns, so every table now has a single `id`. Three rules that span two columns stay as plain SQL in the first migration.
+The schema has 35 tables, and Django can use all of them. Its admin cannot use tables whose key spans several columns, so every table now has a single `id`. Five foreign keys that span two columns stay as plain SQL in the first migrations. The database checks them at the end of each transaction, because Django deletes related rows one table at a time.
 
 ### One repo
 

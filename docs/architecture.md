@@ -89,7 +89,7 @@ price\_point · A raw copy, one source, one day
 
 | Table | One row is |
 | --- | --- |
-| `app_user` | One account, with its display preferences |
+| `app_user` | One account, with its username, email, role and display preferences |
 | `inventory` | One named collection. Each user can have several. |
 | `purchase` | One time you paid: a single card, a lot or a box. Holds the date, seller and total. |
 | `inventory_item` | One physical card, in exactly one inventory |
@@ -238,7 +238,7 @@ Start on Neon’s free plan, in its Northern Virginia region. It is standard Pos
 ## How purchases, grading and sales work
 
 - **Lots.** A `purchase` holds the date, seller and total paid, with tax and shipping. Each card in it holds its share. The app splits the total evenly, and the user can change any card’s share. The page shows any part of the total not yet given to a card. A card bought alone is a purchase of one, so dates and sellers are stored in one place.
-- **Grading companies.** Users pick a company and then one of its grades. The list has PSA, Beckett, SGC, CGC and TAG, and an admin can add more. [seed-graders.sql](seed-graders.sql) fills it in.
+- **Grading companies.** Users pick a company and then one of its grades. The list has PSA, Beckett, SGC, CGC and TAG, and an admin can add more. [A migration](../api/catalog/migrations/0002_graders.sql) fills it in.
 - **Slab numbers.** The number on the slab is saved with the card. PSA, Beckett, CGC and TAG have an address for each slab, so the app links straight to it. SGC only has a lookup page, so the app opens that page and copies the number. Beckett looks up its vintage label, BVG, separately, so BVG is its own entry in the list.
 - **Grading fees.** Each card has a grading cost. A setting on the account decides whether it counts toward what the card cost. It starts switched on.
 - **Sold cards.** They stay in their inventory with the sale date, price and fees. The inventory page hides them until the user changes the “Show” filter.

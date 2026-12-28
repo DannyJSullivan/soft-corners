@@ -1,0 +1,107 @@
+"""Player performance. Counts only: rates such as OPS and ERA are worked out when shown."""
+
+from django.db import models
+from django.db.models import F, Q
+
+from people.models import Person, Team
+
+
+class RawFile(models.Model):
+    """An original response from a data source, kept compressed in file storage.
+
+    stat_line can be rebuilt from these without downloading again.
+    """
+
+    source = models.CharField()  # 'natstat'
+    kind = models.CharField()  # 'game', 'pitches', 'roster'
+    source_key = models.CharField()  # what was asked for: a game ID, or a league and a day
+    storage_key = models.CharField()  # where the file is in file storage
+    sha256 = models.CharField()  # the same response fetched twice is stored once
+    fetched_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)  # null = still to be turned into stat rows
+
+    class Meta:
+        db_table = "raw_file"
+        constraints = [
+            models.UniqueConstraint(fields=["source", "kind", "source_key", "sha256"], name="raw_file_key"),
+        ]
+
+
+class StatRole(models.TextChoices):
+    BATTING = "batting"
+    PITCHING = "pitching"
+
+
+class StatLine(models.Model):
+    """One player, one game, one role (a hitter who also pitches has two rows)."""
+
+    person = models.ForeignKey(Person, models.PROTECT, db_index=False)
+    source = models.CharField()  # 'natstat:mlb'
+    game_id = models.CharField()
+    played_on = models.DateField()
+    level = models.CharField()  # 'MLB', 'AAA' ...
+    team = models.ForeignKey(Team, models.PROTECT, null=True, blank=True, db_index=False)
+    role = models.CharField(choices=StatRole)
+    # NatStat's own game score, when the endpoint includes it.
+    perf_score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    # Counts as numbers; innings "0.2" stored as outs (2). From NatStat's pitch data, also: pitches,
+    # zone_pitches, zone_swings, chase_swings, zone_contact, chase_contact. Swings come from the result
+    # code and the zone from the pitch location, not from swung_at or strike_zone.zone.
+    stats = models.JSONField()
+
+    class Meta:
+        db_table = "stat_line"
+        constraints = [
+            models.UniqueConstraint(fields=["source", "game_id", "person", "role"], name="stat_line_key"),
+            models.CheckConstraint(condition=Q(role__in=StatRole.values), name="stat_line_role_check"),
+        ]
+        indexes = [models.Index(fields=["person", "-played_on"], name="stat_line_person_played_on")]
+
+
+class StatSeason(models.Model):
+    """One player, season, level, team and role: what the player page shows."""
+
+    person = models.ForeignKey(Person, models.PROTECT, db_index=False)
+    # 'natstat' = added up from stat_line every night, 'retrosheet' = older MLB seasons.
+    source = models.CharField()
+    season = models.SmallIntegerField()
+    level = models.CharField()  # 'MLB', 'AAA', 'AA', 'A+', 'A', 'ROK'
+    team = models.ForeignKey(Team, models.PROTECT, null=True, blank=True, db_index=False)
+    role = models.CharField(choices=StatRole)
+    games = models.IntegerField()
+    stats = models.JSONField()
+
+    class Meta:
+        db_table = "stat_season"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["person", "source", "season", "level", "team", "role"],
+                nulls_distinct=False,
+                name="stat_season_key",
+            ),
+            models.CheckConstraint(condition=Q(role__in=StatRole.values), name="stat_season_role_check"),
+        ]
+
+
+class PlayerSignal(models.Model):
+    """Nightly result, with its inputs kept so it can be explained."""
+
+    person = models.ForeignKey(Person, models.PROTECT, db_index=False)
+    as_of = models.DateField()
+    model_version = models.CharField()
+    # Recent play against the player's own baseline.
+    form_score = models.DecimalField(max_digits=6, decimal_places=3)
+    # Recent card price move against the market.
+    price_score = models.DecimalField(max_digits=6, decimal_places=3)
+    signal = models.GeneratedField(
+        expression=F("form_score") - F("price_score"),
+        output_field=models.DecimalField(max_digits=6, decimal_places=3),
+        db_persist=True,
+    )
+    inputs = models.JSONField()
+
+    class Meta:
+        db_table = "player_signal"
+        constraints = [
+            models.UniqueConstraint(fields=["person", "as_of", "model_version"], name="player_signal_key"),
+        ]

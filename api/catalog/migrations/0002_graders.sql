@@ -1,4 +1,5 @@
--- Grading companies and the grades each one gives. Run once after schema.sql.
+-- Grading companies and the grades each one gives. 0002_graders.py runs this file.
+-- It is part of a migration, so change grades later with a new migration, not here.
 -- SGC has no direct link to a slab, so its cert_url is null.
 -- BVG is Beckett's label for vintage cards. Its slabs are looked up separately from BGS.
 

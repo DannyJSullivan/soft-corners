@@ -40,9 +40,11 @@ jobs:
       - name: Every model change has its migration
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --check --dry-run
-      - name: The saved API description is current
+      - name: The saved API descriptions are current
         if: ${{ !cancelled() }}
-        run: uv run python manage.py export_openapi_schema --sorted --indent 2 | diff ../web/src/api/openapi.json -
+        run: |
+          uv run python manage.py export_openapi_schema --sorted --indent 2 | diff ../web/src/api/openapi.json -
+          DJANGO_DEBUG=1 uv run python manage.py export_auth_schema | diff ../web/src/api/auth-openapi.json -
 
   imports:
     runs-on: ubuntu-latest
@@ -75,9 +77,9 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - name: The generated types are current
-        run: npm run types -- --check
+      - name: Generate the types
+        run: npm run types
       - name: Build and check types
         run: npm run build
-      - name: The generated route list is current
+      - name: The generated types and route list are current
         run: git diff --exit-code

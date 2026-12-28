@@ -1,9 +1,18 @@
 #!/bin/sh
-# Rebuilds web/src/api from the API. Run it after changing an endpoint.
+# Rebuilds web/src/api from the API. Run it after changing an endpoint or a sign-in setting.
 set -e
 cd "$(dirname "$0")/.."
 new=$(mktemp)
 trap 'rm -f "$new"' EXIT
-docker compose run --rm --no-deps -T api python manage.py export_openapi_schema --sorted --indent 2 > "$new"
-cat "$new" > web/src/api/openapi.json
+
+# Saves to a temporary file first, so a failed command doesn't leave an empty description.
+export_to() {
+  file=$1
+  shift
+  docker compose run --rm --no-deps -T api python manage.py "$@" > "$new"
+  cat "$new" > "web/src/api/$file"
+}
+
+export_to openapi.json export_openapi_schema --sorted --indent 2
+export_to auth-openapi.json export_auth_schema
 docker compose run --rm --no-deps -T web npm run types
