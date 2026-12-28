@@ -96,10 +96,57 @@ def test_a_refused_label_stays_in_its_box(browser, batch):
     assert "I can&#x27;t &lt;do&gt; that" in text(page)
 
 
-def test_nothing_is_picked_for_you(browser, batch):
-    for part in ("teams", "names", "linked-teams", "linked-names"):
+def test_only_a_suggested_name_is_picked_for_you(browser, batch):
+    for part, picked in {"teams": 0, "names": 1, "linked-teams": 0, "linked-names": 0}.items():
         page = text(browser.get(url(batch, f"review/{part}")))
-        assert 'type="radio"' in page and "checked" not in page
+        assert 'type="radio"' in page and page.count("checked") == picked, part
+
+
+def test_a_suggestion_is_picked_but_only_saved_when_you_agree(browser, rosters):
+    sheet = "release: 2025 Example\n## A | base\n1 Ben Sample - ACL Owls\n2 Ada Example - FCL Owls\n3 Max New - ACL Owls"
+    batch = services.save_sheet(sheet, "Example Site")
+    services.match_names(batch.pk)
+    names = {name.printed_name: name.pk for name in ImportName.objects.filter(batch=batch)}
+    ben, ada, new = (f"name-{names[name]}" for name in ("Ben Sample", "Ada Example", "Max New"))
+    people = {person.display_name: str(person.pk) for person in Person.objects.all()}
+
+    page = text(browser.get(url(batch, "review/names")))
+    assert page.index(new) < page.index("<h2>Suggested</h2>") < page.index(ben)
+    assert page.count("<h2>Suggested</h2>") == 1 and page.count("checked") == 2
+    assert f'name="{ben}" value="{people["Ben Sample"]}" checked' in page
+    assert not ImportName.objects.exclude(decision=Decision.PENDING).exists()
+
+    # Refused: "Decide later" stays picked too.
+    answers = {ben: people["Ben Sample"], ada: "", new: "typed", f"{new}-typed": "999"}
+    page = text(browser.post(url(batch, "review/names"), answers))
+    assert f'name="{ada}" value="" checked' in page
+    assert f'name="{ben}" value="{people["Ben Sample"]}" checked' in page
+
+    page = browser.post(url(batch, "review/names"), {ben: people["Ben Sample"], ada: ""}, follow=True)
+    assert "1 answer saved." in text(page)
+    assert ImportName.objects.get(pk=names["Ada Example"]).decision == Decision.PENDING
+
+
+def test_a_team_can_be_a_new_name_for_another(browser, batch):
+    (acl,) = ids(ImportTeam, batch, printed_team="ACL Owls")
+
+    page = text(browser.post(url(batch, "review/teams"), {f"team-{acl}": "renamed", f"team-{acl}-renamed": "Nobody"}))
+    assert f'name="team-{acl}" value="renamed" checked' in page and 'value="Nobody"' in page
+
+    browser.post(url(batch, "review/teams"), {f"team-{acl}-renamed": "Springfield Owls"})
+    team = ImportTeam.objects.get(pk=acl).team
+    assert (team.name, team.franchise.name) == ("ACL Owls", "Springfield Owls")
+
+
+def test_a_sheet_that_is_already_saved_links_to_the_other_import(browser, batch):
+    batch.refresh_from_db()
+    other = services.save_page(PAGE, "Example Site", category_id=1)
+    page = text(browser.post(url(other, "sheet"), {"sheet": batch.sheet}))
+    assert "discard that one first" in page and f'href="{LIST}{batch.pk}/change/" target="_blank"' in page
+
+    services.discard_import(batch.pk)
+    page = browser.post(url(other, "sheet"), {"sheet": batch.sheet}, follow=True)
+    assert "The sheet is saved" in text(page)
 
 
 def test_a_refused_answer_saves_nothing_and_keeps_what_you_picked(browser, batch):

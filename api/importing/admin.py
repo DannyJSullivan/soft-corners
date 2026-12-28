@@ -8,8 +8,9 @@ from django.contrib import admin, messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.urls import path
+from django.urls import path, reverse
 from django.utils.decorators import method_decorator
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from catalog.models import SetKind
@@ -197,13 +198,24 @@ class ImportAdmin(admin.ModelAdmin):
             rows, choices = queries.review_teams(batch_id, decided), queries.team_choices(batch_id)
         else:
             rows, choices = (queries.decided_names if decided else queries.pending_names)(batch_id), []
+        suggested = {f"name-{row.id}": str(row.suggested_id) for row in rows if kind == "name" and row.suggested_id}
         # What was picked stays on the page when an answer is refused.
+        picked = request.POST or suggested
         fields = [(row, f"{kind}-{row.id}") for row in rows]
         rows = [
-            (row, field, request.POST.get(field, ""), request.POST.get(f"{field}-typed", "")) for row, field in fields
+            (row, field, *(picked.get(field + box, "") for box in ("", "-typed", "-renamed")))
+            for row, field in fields
         ]
         return self._page(
-            request, "review", batch, part=part, kind=kind, decided=decided, rows=rows, team_choices=choices
+            request,
+            "review",
+            batch,
+            part=part,
+            kind=kind,
+            decided=decided,
+            rows=rows,
+            suggestions=len(suggested),
+            team_choices=choices,
         )
 
     def publish_page(self, request, batch_id):
@@ -244,7 +256,13 @@ class ImportAdmin(admin.ModelAdmin):
         try:
             yield
         except ImportRefused as error:
-            self.message_user(request, str(error), messages.ERROR)
+            message = str(error)
+            if error.batch_id:
+                # In a new tab, because what was typed is still on this page.
+                other = reverse("admin:importing_importbatch_change", args=[error.batch_id])
+                link = '{} <a href="{}" target="_blank">Open import {}</a>'
+                message = format_html(link, message, other, error.batch_id)
+            self.message_user(request, message, messages.ERROR)
 
     def _page(self, request, step, batch=None, **context):
         request.current_app = self.admin_site.name
@@ -264,16 +282,18 @@ def _answers(post: Mapping[str, str], kind: str) -> dict[int, Answer]:
     """What was picked for each name or team. One that was left alone isn't in it."""
     answers = {}
     for field in post:
-        name, _, row_id = field.removesuffix("-typed").partition("-")
+        name, _, row_id = field.removesuffix("-typed").removesuffix("-renamed").partition("-")
         if name != kind or not row_id.isdecimal():
             continue
+        typed, renamed = (post.get(f"{kind}-{row_id}-{box}", "").strip() for box in ("typed", "renamed"))
         # Typing something without picking it counts too.
-        picked = post.get(f"{kind}-{row_id}", "typed")
-        typed = post.get(f"{kind}-{row_id}-typed", "").strip()
+        picked = post.get(f"{kind}-{row_id}", "typed" if typed else "renamed")
         if picked == "new":
             answers[int(row_id)] = Answer(new=True)
         elif picked == "typed" and typed:
             answers[int(row_id)] = Answer(typed=typed)
+        elif picked == "renamed" and renamed and kind == "team":
+            answers[int(row_id)] = Answer(renamed=renamed)
         elif picked.isdecimal():
             answers[int(row_id)] = Answer(id=int(picked))
     return answers

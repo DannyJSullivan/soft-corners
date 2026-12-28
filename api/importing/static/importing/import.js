@@ -1,4 +1,4 @@
-// Small helps for the import pages. Everything except the copy button works without them.
+// Small helps for the import pages. Without them, copy the prompt yourself, and pick the choice you type in.
 
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-copy]");
@@ -15,7 +15,7 @@ document.addEventListener("click", async (event) => {
 
 // Typing in a box picks the choice it belongs to.
 document.addEventListener("input", (event) => {
-  if (!event.target.name?.endsWith("-typed")) return;
+  if (event.target.type !== "text") return;
   const choice = event.target.closest(".choice")?.querySelector('input[type="radio"]');
   if (choice) choice.checked = true;
 });

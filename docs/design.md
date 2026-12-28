@@ -204,9 +204,11 @@ A name alone is never enough to link a player. There are two active Max Muncys, 
 | Only the suffix differs, such as a missing “Jr.” | Sent to review |
 | Nobody fits | Sent to review, with similar names from that team and a button to create the person |
 
+When a name goes to review, the page selects a suggestion if exactly one person has that name and they were on any team’s roster in those two years. The admin sees the suggested names together, can change or skip each one, and nothing is linked until they save. In Pro Debut that covers 51 of the 67 names left after the teams are decided.
+
 Accents, capitals, spaces and punctuation are ignored in names and teams. The year before counts because cards often show last year’s team: 79 of the 190 automatic links in Pro Debut needed it.
 
-Teams are matched the same way. One is linked when exactly one team had that name in the set’s year or the year before, or when you already answered for that name. The rest go to review, where the admin picks a team or creates it.
+Teams are matched the same way. One is linked when exactly one team had that name in the set’s year or the year before, or when you already answered for that name. The rest go to review, where the admin picks a team or creates it. A club that changed its name, such as the Tennessee Smokies becoming the Knoxville Smokies, gets a second team in the same franchise, so each card keeps the name it was printed with.
 
 Each confirmed spelling is saved as an alias, so the queue should shrink with every import. An alias still needs the team and year to agree. That would never happen for a rookie league team or a retired star, so the answer for a name and team is also reused, with no limit on the year. If a duplicate person slips through, an admin can merge the two and their cards move together.
 

@@ -12,7 +12,7 @@ from importing.models import BatchStatus, Decision, ImportBatch, ImportName, Imp
 from importing.rules import page
 from importing.rules.sheet import CardSet, Line, Problem, Sheet, assemble, must_fix, parse
 from people.queries import PersonSummary, normed, person_summaries, team_names
-from people.rules import Confirmed, Evidence, squash
+from people.rules import Candidate, Confirmed, Evidence, roster_seasons, squash, suggest
 
 WHY = {
     Evidence.TEAM: "More than one person fits, or someone new does since you last decided",
@@ -191,6 +191,7 @@ class NameToReview:
     choices: list[Choice]
     person_id: int | None  # None = an admin has to decide
     decision: Decision
+    suggested_id: int | None = None  # who it most likely is, for an admin to agree with
 
     @property
     def evidence(self) -> Evidence | None:
@@ -246,8 +247,8 @@ def name_counts(batch_id: int) -> NameCounts:
 
 
 def pending_names(batch_id: int) -> list[NameToReview]:
-    """Every name that still needs a decision, in the order of the sheet."""
-    return _names(batch_id, decided=False)
+    """Every name that still needs a decision, in the order of the sheet. Ones with a suggestion come last."""
+    return sorted(_names(batch_id, decided=False), key=lambda name: name.suggested_id is not None)
 
 
 def decided_names(batch_id: int) -> list[NameToReview]:
@@ -259,6 +260,7 @@ def _names(batch_id: int, decided: bool) -> list[NameToReview]:
     names = list(ImportName.objects.filter(batch=batch_id, person__isnull=not decided).order_by("pk"))
     linked = {name.person_id for name in names if name.person_id}
     people = person_summaries(linked | {c["person_id"] for name in names for c in name.candidates})
+    on_roster = set() if decided else _on_roster(batch_id, people)
 
     def choices(name: ImportName) -> list[Choice]:
         # Someone added by mistake can be gone again.
@@ -270,10 +272,24 @@ def _names(batch_id: int, decided: bool) -> list[NameToReview]:
 
     return [
         NameToReview(
-            name.pk, name.printed_name, name.printed_team, choices(name), name.person_id, Decision(name.decision)
+            name.pk,
+            name.printed_name,
+            name.printed_team,
+            choices(name),
+            name.person_id,
+            Decision(name.decision),
+            suggest([Candidate(**c) for c in name.candidates if c["person_id"] in people], on_roster),
         )
         for name in names
     ]
+
+
+def _on_roster(batch_id: int, people: dict[int, PersonSummary]) -> set[int]:
+    """The people who were on any team in the seasons that count for this import."""
+    start = ImportBatch.objects.values_list(Left("sheet", 300), flat=True).get(pk=batch_id)
+    year = parse(start).year
+    seasons = roster_seasons(year) if year else ()
+    return {pk for pk, person in people.items() if any(season in seasons for _, season in person.teams)}
 
 
 def review_teams(batch_id: int, decided: bool) -> list[TeamToReview]:
