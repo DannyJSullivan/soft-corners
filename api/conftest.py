@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 
 from catalog.models import Card, CardSet, CardVariant, Manufacturer, Parallel, Release, SetKind
-from people.models import Category, CategoryKind, Franchise, Person, Team
+from people.models import Category, Franchise, Person, Team
 
 
 @contextmanager
@@ -32,7 +32,7 @@ def other_user(db):
 
 @pytest.fixture
 def team(db):
-    baseball = Category.objects.create(code="baseball", name="Baseball", kind=CategoryKind.SPORT)
+    baseball = Category.objects.get(code="baseball")
     franchise = Franchise.objects.create(category=baseball, name="Test Club")
     return Team.objects.create(franchise=franchise, name="Test Club", first_year=2000)
 
