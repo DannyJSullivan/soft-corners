@@ -9,6 +9,7 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `compose.yaml` | The API and admin containers |
 | `update` | Run by the Pi. Downloads, migrates and restarts |
 | `soft-corners-update.*` | Runs `update` every five minutes |
+| `soft-corners-backup.*` | Saves an encrypted copy of the database every night |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
 
@@ -20,7 +21,13 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    - `API_URL`: the Pi's public address, such as `https://YOUR-PI.YOUR-TAILNET.ts.net:10000`, with no slash at the end
    - `API_SECRET`: a new key from `openssl rand -hex 32`, marked sensitive
 2. **Image.** Merge to `prod`. When the `image` check has finished, open the package on GitHub and make it public, so the Pi can download it without an account. You only do this once.
-3. **Settings.** Copy `env.example` to `.env.prod` in the root of the repo and fill it in.
+3. **Settings.** Copy `env.example` to `.env.prod` in the root of the repo and fill it in. For the backup key, run this and save both lines in your password manager. Only the public one goes in the file:
+
+   ```sh
+   docker compose run --rm --no-deps api age-keygen
+   ```
+
+   **Without the private key, no backup can ever be opened.**
 4. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
 5. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
 
@@ -33,6 +40,23 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
 
    To undo the first: `sudo tailscale funnel --https=10000 --set-path=/api off`.
 6. **Your account.** In the folder on the Pi, run `sudo docker compose exec admin python manage.py createsuperuser`.
+
+## Backups
+
+Every night at 4:30, the Pi saves an encrypted copy of the database in its `backups` folder, and deletes copies older than 30 days. The Pi can't open them, because it only has the public key. Nothing warns you yet when a backup fails, so look now and then:
+
+```sh
+journalctl -u soft-corners-backup       # what happened
+sudo systemctl start soft-corners-backup # make one now
+```
+
+To test one, copy it to your computer and open it in a new local database. The script asks for the private key and doesn't save it:
+
+```sh
+mkdir -p backups
+scp 'raspberrypi:homelab/soft-corners/backups/NAME.dump.age' backups/
+scripts/restore-backup backups/NAME.dump.age
+```
 
 ## Check it
 

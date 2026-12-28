@@ -3,6 +3,11 @@
 .env.*
 !.env.example
 
+# Backups, encrypted or not
+backups/
+*.age
+*.dump
+
 # Python
 __pycache__/
 *.pyc

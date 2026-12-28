@@ -28,6 +28,7 @@ PARALLEL = re.compile(
     r"^(?P<name>.*?)\s*(?:/(?P<run>\d+))?\s*(?:\[(?P<rule>only|except):\s*(?P<cards>.+)\])?$"
 )
 ROOKIE = re.compile(r"\s+\(?RC\)?$")
+YEAR = re.compile(r"\b(?:18|19|20)\d\d\b")
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,12 @@ class CardSet:
 class Sheet:
     header: dict[str, str] = field(default_factory=dict)
     sets: list[CardSet] = field(default_factory=list)
+
+    @property
+    def year(self) -> int | None:
+        """The year in the release's name: 2025 for "2025 Example Baseball" and for "2025-26 Example"."""
+        year = YEAR.search(self.header.get("release", ""))
+        return int(year[0]) if year else None
 
 
 def split_number(line: str) -> tuple[str | None, str]:

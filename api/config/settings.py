@@ -21,6 +21,9 @@ API_SECRET = os.environ.get("API_SECRET", "")
 # For the commands that call NatStat. Empty everywhere else, including the public API.
 NATSTAT_KEY = os.environ.get("NATSTAT_KEY", "")
 
+# Backups are encrypted with this. It can't open them: the private half stays in a password manager.
+BACKUP_PUBLIC_KEY = os.environ.get("BACKUP_PUBLIC_KEY", "")
+
 INSTALLED_APPS = [
     # Only admin_settings.py gives the admin an address. The public API has none for it.
     "django.contrib.admin",

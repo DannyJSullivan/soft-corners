@@ -1,4 +1,4 @@
-"""Loads people and rosters. Loading the same data again adds nothing."""
+"""Loads people and rosters, and saves spellings. Loading the same data again adds nothing."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -17,8 +17,9 @@ from people.models import (
     Team,
 )
 from people.ports import RegisterPerson, Roster, RosterPlayer
+from people.queries import MLB_ID, normed
+from people.rules import squash
 
-MLB_ID = "mlbam"
 RETROSHEET_ID = "retro"
 
 BATCH = 5000
@@ -107,6 +108,19 @@ def load_rosters(category: str, source: str, rosters: Iterable[Roster]) -> Roste
 
         _set_team_years({team.franchise_id for team in teams.values()})
     return report
+
+
+def add_spelling(person: Person, spelling: str) -> None:
+    """Saves another way to write this person's name, unless it only differs in punctuation."""
+    known = [person.display_name, *person.personalias_set.values_list("alias", flat=True)]
+    plain = {text: squash(name) for text, name in normed([spelling, *known]).items()}
+    if plain[spelling] not in {plain[name] for name in known}:
+        PersonAlias.objects.create(person=person, alias=spelling)
+
+
+def remove_spelling(person_id: int, spelling: str) -> None:
+    """For a spelling saved by mistake. If a roster uses it too, load_rosters adds it again."""
+    PersonAlias.objects.filter(person=person_id, alias=spelling).delete()
 
 
 def _bring_up_to_date(person: Person, entry: RegisterPerson) -> bool:

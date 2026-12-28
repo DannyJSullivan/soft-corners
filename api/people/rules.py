@@ -1,0 +1,112 @@
+"""When a printed name is a player we know.
+
+Names and teams arrive through the database's norm(), which drops accents and capitals. What is left
+to ignore here is spaces and punctuation, so "J.T. Example" is "JT Example".
+"""
+
+import difflib
+import re
+from collections import defaultdict
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
+from enum import StrEnum
+
+SUFFIX = re.compile(r"[\s,]+(?:jr|sr|ii|iii|iv|v)\.?$")
+SIMILAR = 0.8
+
+
+class Evidence(StrEnum):
+    """What ties a person to a printed name, best first. Only TEAM is enough to link them."""
+
+    TEAM = "team"
+    OTHER_TEAM = "other_team"
+    NO_ROSTER = "no_roster"
+    SUFFIX = "suffix"
+    SIMILAR = "similar"
+
+
+@dataclass(frozen=True)
+class Candidate:
+    person_id: int
+    evidence: Evidence
+    on_team: bool
+
+
+@dataclass(frozen=True)
+class Confirmed:
+    """What an admin decided for the same name and team on an earlier sheet."""
+
+    person_id: int
+    offered: frozenset[int]  # everyone they could choose from
+
+
+def roster_seasons(year: int) -> tuple[int, int]:
+    """The seasons that prove a team for a release. Cards often show last year's team."""
+    return year - 1, year
+
+
+def squash(text: str) -> str:
+    return re.sub(r"[\W_]", "", text)
+
+
+def _without_suffix(name: str) -> str:
+    return squash(SUFFIX.sub("", name))
+
+
+class People:
+    """Everyone a printed name could mean."""
+
+    def __init__(self, names: Iterable[tuple[int, str]], rosters: Iterable[tuple[str, int]]):
+        """`names` has every spelling of each person. `rosters` has who was on each team, in the
+        seasons that count."""
+        self._by_name, self._by_base, self._names = defaultdict(set), defaultdict(set), defaultdict(set)
+        for person, name in names:
+            self._by_name[squash(name)].add(person)
+            self._by_base[_without_suffix(name)].add(person)
+            self._names[person].add(squash(name))
+        self._on_team = defaultdict(set)
+        for team, person in rosters:
+            self._on_team[squash(team)].add(person)
+
+    def candidates(self, name: str, team: str) -> list[Candidate]:
+        """Everyone with this name, best first, or the team's closest names when nobody has it."""
+        printed = squash(name)
+        if not printed:
+            return []
+        on_team = self._on_team.get(squash(team), set())
+        same = self._by_name.get(printed, set())
+
+        found = [Candidate(p, self._evidence(p, on_team), p in on_team) for p in same]
+        found += [
+            Candidate(p, Evidence.SUFFIX, p in on_team)
+            for p in self._by_base.get(_without_suffix(name), set()) - same
+        ]
+        if not found:
+            found = [Candidate(p, Evidence.SIMILAR, True) for p in on_team if self._is_similar(p, printed)]
+        order = list(Evidence)
+        return sorted(found, key=lambda c: (order.index(c.evidence), not c.on_team, c.person_id))
+
+    @staticmethod
+    def _evidence(person: int, on_team: Collection[int]) -> Evidence:
+        if not on_team:
+            return Evidence.NO_ROSTER
+        return Evidence.TEAM if person in on_team else Evidence.OTHER_TEAM
+
+    def _is_similar(self, person: int, printed: str) -> bool:
+        return any(
+            difflib.SequenceMatcher(None, name, printed).ratio() >= SIMILAR for name in self._names[person]
+        )
+
+
+def pick(candidates: Collection[Candidate], confirmed: Confirmed | None = None) -> int | None:
+    """The person this name must be, or None when an admin has to decide."""
+    on_team = [c for c in candidates if c.on_team]
+    if confirmed:
+        # The same question gets the same answer, unless the rosters show someone who wasn't a choice.
+        if {c.person_id for c in on_team} <= confirmed.offered | {confirmed.person_id}:
+            return confirmed.person_id
+        return None
+    # A teammate whose name differs only by a suffix could be the one on the card.
+    if len(on_team) == 1 and on_team[0].evidence == Evidence.TEAM:
+        return on_team[0].person_id
+    return None

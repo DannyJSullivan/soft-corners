@@ -122,3 +122,12 @@ def test_problems_with_a_heading():
         Problem("Base Set: source says 2 cards, found 1", 1),
         Problem("set base set appears 2 times"),
     ]
+
+
+@pytest.mark.parametrize(
+    "release, year",
+    [("2025 Example Baseball", 2025), ("Example 1952", 1952), ("2025-26 Example", 2025), ("Example 12345", None)],
+)
+def test_the_year_comes_from_the_release_name(release, year):
+    assert parse(f"release: {release}").year == year
+    assert parse("source: x 2025").year is None

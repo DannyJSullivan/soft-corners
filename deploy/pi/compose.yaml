@@ -57,6 +57,8 @@ services:
       DJANGO_SETTINGS_MODULE: config.admin_settings
       DJANGO_ALLOWED_HOSTS: ${PI_HOST:?},127.0.0.1
       ADMIN_ORIGIN: https://${PI_HOST:?}:${ADMIN_PORT:?}
+      # Only here, because the public API never calls NatStat.
+      NATSTAT_KEY: ${NATSTAT_KEY:?}
     # Only the Pi itself can connect. Tailscale Serve passes on what your own devices send.
     ports: ["127.0.0.1:18086:8000"]
     networks: [admin]
@@ -67,6 +69,20 @@ services:
         - python
         - -c
         - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/login/', timeout=5)"
+
+  # soft-corners-backup.timer runs this every night. The profile keeps `up` from starting it.
+  backup:
+    <<: *app
+    profiles: [backup]
+    restart: "no"
+    command: python manage.py backup /backups
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      DJANGO_SECRET_KEY: unused
+      BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:?}
+    # No other container can see this folder.
+    volumes: ["./backups:/backups"]
+    networks: [admin]
 
 # The Pi's firewall keeps networks with these names away from the Pi, the home network and each other.
 networks:

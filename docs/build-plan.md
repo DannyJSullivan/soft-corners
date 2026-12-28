@@ -67,7 +67,7 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 6. Match names
 
-- **Build:** the matching rules from the design doc. Link a name automatically only when the team and year agree, and send everything else to review with the reason. Add the nightly encrypted backup before the first review, because those decisions are the first data that is hard to recreate.
+- **Build:** the matching rules from the design doc. Link a name automatically only when the team and year agree, and send everything else to review with the reason. Add the nightly encrypted backup before the first review, because those decisions are the first data that is hard to recreate. Backups stay on the Pi until step 10.
 - **Done when:** Pro Debut reports how many names were linked, sent to review and not found. Check 50 automatic links by hand and find none wrong. A spelling you confirm is not asked about again. One backup has been restored.
 
 ### Step 7. Build the import pages
@@ -92,6 +92,7 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 10. Add inventories
 
+- **First:** send each nightly backup to a private Cloudflare R2 bucket too, before anyone enters a card. Lock files there for 30 days, so a stolen key can’t delete them, and have R2 delete them after that. Restore one from R2.
 - **Build:** the inventory screen with several inventories, one row per physical card, filters, sorting, user-chosen columns with SKU on by default, and dark and light modes. Add grades picked from each company’s list, with a link to look up the slab.
 - **Done when:** you can add, edit, move and remove cards, and twelve copies of a card show as ×12. Tests show that one user cannot read or change another’s cards through any API call, and that every signed-in response is marked “private, no-store”.
 

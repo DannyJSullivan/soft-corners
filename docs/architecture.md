@@ -159,7 +159,7 @@ soft-corners/
     inventory/       inventories, owned cards, photos, daily values
     stats/           game lines, season totals, formulas
     integrations/    natstat/  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people, rosters and set sheets
+    jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people, rosters and set sheets and match names
     shared/          small helpers with no feature of their own, such as money
   web/src/
     routes/          one file per page, which puts features together
@@ -232,8 +232,8 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake.
-- **Backups go to Cloudflare R2 every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours.
-- **The Pi can be replaced.** It holds the app and its keys. If it fails, start the same containers on another machine.
+- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. Copies also go to Cloudflare R2 before step 10.
+- **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 
 **When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.
 

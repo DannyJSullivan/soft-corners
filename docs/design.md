@@ -195,14 +195,18 @@ A name alone is never enough to link a player. There are two active Max Muncys, 
 
 | Evidence | Result |
 | --- | --- |
-| One person matches the name or a known alias, and played for that team around that year | Linked automatically |
+| One person matches the name or a known alias, and played for that team in the set’s year or the year before | Linked automatically |
+| You already confirmed the same name and team on another sheet | Linked to the same person, unless the rosters now show someone who wasn’t a choice then |
 | The name matches, but the team or year does not | Sent to review. Common for prospects, traded players and retired legends |
 | Several people fit | Sent to review, with teams, years and birth dates side by side |
-| Nobody fits | Sent to review, with a button to create the person |
+| Only the suffix differs, such as a missing “Jr.” | Sent to review |
+| Nobody fits | Sent to review, with similar names from that team and a button to create the person |
 
-Each confirmed spelling is saved as an alias, so the queue should shrink with every import. If a duplicate person slips through, an admin can merge the two and their cards move together.
+Accents, capitals, spaces and punctuation are ignored in names and teams. The year before counts because cards often show last year’s team: 79 of the 190 automatic links in Pro Debut needed it.
 
-The Chadwick register can supply the starting list of people and their IDs. It has no team rosters, so those come from NatStat, whose player lists by team and season supply the evidence in the table above. Both lists carry the MLB ID, so most players can be joined without comparing names. Retired players can have it too: Ken Griffey Jr.’s NatStat record has the right one. Any player without it goes to review. How many names will match automatically is unknown until a real set is tried.
+Each confirmed spelling is saved as an alias, so the queue should shrink with every import. An alias still needs the team and year to agree. That would never happen for a rookie league team or a retired star, so the answer for a name and team is also reused, with no limit on the year. If a duplicate person slips through, an admin can merge the two and their cards move together.
+
+The Chadwick register can supply the starting list of people and their IDs. It has no team rosters, so those come from NatStat, whose player lists by team and season supply the evidence in the table above. Both lists carry the MLB ID, so most players can be joined without comparing names. Retired players can have it too: Ken Griffey Jr.’s NatStat record has the right one. Any player without it goes to review. In 2025 Pro Debut, 190 of 261 names were linked, 71 went to review and none were unknown. Of the 71, 48 were on rookie league teams.
 
 ## Pricing and valuation
 
@@ -391,7 +395,7 @@ The [data model and code structure doc](architecture.md) compares database hosts
 - **Caching.** Vercel caches forwarded responses when their headers allow it. Every signed-in response must send “private, no-store”, or one user could see another’s inventory. This needs an automated test.
 - **Admin.** Keep the admin site off the public port completely. Run it as a second container from the same image, on its own port, and open that port only inside Tailscale. The set import pages belong here too, so nothing on the public API can change the catalog.
 - **Storage.** The database is on Neon’s free plan, in Ohio. It has 1 GB of storage and about 400 running hours a month. Nothing on the Pi is irreplaceable. Photos go straight from the browser to [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/index.md), which is free up to 10 GB.
-- **Backups.** From step 6, when the first data that is hard to recreate arrives, send an encrypted copy of the database to R2 every night, delete copies after 30 days, and practice a restore before launch.
+- **Backups.** From step 6, when the first data that is hard to recreate arrives, save an encrypted copy of the database on the Pi every night, delete copies after 30 days, and practice a restore before launch. The Pi has only the public half of the key, which can’t open a backup. From step 10, when people’s own cards arrive, also send each copy to R2, because someone who breaks into the Pi could delete both the backups and the database.
 - **Isolation.** Publishing one container limits what visitors can reach, but not what that container can reach if someone breaks into it. Give the app its own Docker networks, have the Pi’s firewall block them from the home network, and never mount the Docker socket.
 
 The site goes down when the home power or internet does. That is fine for a first version. Everything on the Pi runs from one Docker Compose file, so moving to a paid host later means starting the same containers there and changing one address. Render would cost [about $20 a month](https://render.com/pricing.md) plus storage.
