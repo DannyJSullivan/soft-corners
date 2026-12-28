@@ -1,0 +1,162 @@
+# Soft Corners: build plan
+
+Dec 27, 2026
+
+Build the app in 18 steps, one branch and one pull request each. The card catalog comes first, because parallels and player matching are the hardest parts and everything else depends on them.
+
+| Stage | Steps | What you have at the end |
+| --- | --- | --- |
+| 1. Foundation | 1 to 3 | An empty app you can sign in to, running on your Pi |
+| 2. Catalog | 4 to 9 | Two real releases loaded and searchable |
+| 3. Inventory | 10 to 13 | An app you can use for your own cards |
+| 4. Player stats | 14 to 16 | Player pages that update every night |
+| 5. Launch | 17 and 18 | A public site |
+
+Keep sign-up closed until step 18. You can use the app yourself from step 10.
+
+The reasons behind each choice are in the [design doc](design.md). This plan says what to build and how to tell that it works.
+
+## Before step 1
+
+The design files are already in this repo: this folder, `api/.importlinter`, `importer/` and `CLAUDE.md`.
+
+Keep these out of the repo, because it will be public:
+
+- **Keys and tokens.** Put them in a `.env` file that git ignores.
+- **Saved NatStat responses.** They contain your account details, and the MIT license should not cover their data.
+- **Card data**, including the Pro Debut set sheet. Keep it in a separate folder or repo.
+
+Two things can run alongside the build. The eBay application asks for mockups, and the screens are ready to use. Vercel can also tell you whether the site fits its free plan.
+
+## Stage 1: Foundation
+
+### Step 1. Start the repo
+
+- **Build:** a Django 6.1 API with Django Ninja, a local Postgres and a React app with Vite, all started by one Docker Compose file. Create the folders from the architecture doc. Add the MIT license, and run the tests and the import check on every pull request.
+- **Done when:** one command starts everything, the web app shows a message that came from the API, and the tests pass on GitHub. A pull request where stats code uses inventory code fails.
+
+### Step 2. Add the database and sign-in
+
+- **Build:** Django models for the 35 tables in `schema.sql`, and sign-in with django-allauth. Create the custom user model before the first migration, because changing it later is hard. The three rules that span two columns go into that migration as plain SQL. After this step, the migrations are the real schema and `schema.sql` is only a reference. Load the grading companies and their grades from seed-graders.sql.
+- **Done when:** the migration runs on an empty database, tests show that bad rows are refused, and you can sign up, sign in and sign out.
+
+### Step 3. Put it online
+
+- **Build:** the database on Neon in Northern Virginia, the API on the Pi behind Tailscale Funnel, the admin site as a second container that only Tailscale can reach, and Vercel forwarding `/api` with a secret header. Add the firewall rule and the nightly encrypted backup. Doing this while the app is empty makes hosting problems easier to find.
+- **Done when:** the Vercel address works from a phone with Tailscale off and the admin address does not. A request without the secret header is refused, the API container cannot open your router’s page, and one backup has been restored. The database goes to sleep when nobody uses the site, and a page still loads after it wakes.
+
+## Stage 2: Catalog
+
+### Step 4. Load people and rosters
+
+- **Build:** the Chadwick register as the starting list of people, then NatStat rosters by team and season. Put all NatStat calls in one module, because Interstat v2 is in beta until March 2027. Rosters come before import, because they are the evidence for matching names.
+- **Check first:** the 1997 Mariners roster worked, but no minor league roster has been tried. Pro Debut is mostly minor leaguers, so try one before writing the rest.
+- **Done when:** the two Max Muncys are two people on the right teams, Ken Griffey Jr. and his father are separate, and running the load twice adds nothing.
+
+### Step 5. Read set sheets
+
+- **Build:** the code in `importer/` as part of the API, saving to the import tables but not yet to the catalog.
+- **Done when:** its tests pass, and the Pro Debut sheet gives 17 sets, 907 cards and 9,467 card and parallel combinations.
+
+### Step 6. Match names
+
+- **Build:** the matching rules from the design doc. Link a name automatically only when the team and year agree, and send everything else to review with the reason.
+- **Done when:** Pro Debut reports how many names were linked, sent to review and not found. Check 50 automatic links by hand and find none wrong. A spelling you confirm is not asked about again.
+
+### Step 7. Build the import pages
+
+- **Build:** the paste, label, check, review and publish pages. Put them in the admin site, so the public API has no way to change the catalog. Follow the layout of the import screen.
+- **Done when:** Pro Debut goes from a pasted page to published without using the command line, and an error during publishing saves nothing.
+
+### Step 8. Load 2026 Topps Series 1
+
+- **Build:** nothing new unless the set does not fit. It has more than 50 base parallels, variations with their own parallels, and parallels that cover only some cards. Change the tables now if they need it, before anyone owns a card.
+- **Done when:** the whole release is published, each variation is its own card, and no parallel exists for a card that was never made in it.
+
+### Step 9. Add search and card pages
+
+- **Build:** the catalog search and card page from the screens, with filters kept in the address.
+- **Done when:** “2026 topps ohtani gold /50” finds the right card, “ohtni” still finds Shohei Ohtani, and each card appears once with its parallels beneath it. Time the searches on the Pi, because the design’s timings came from a faster machine.
+
+## Stage 3: Inventory
+
+### Step 10. Add inventories
+
+- **Build:** the inventory screen with several inventories, one row per physical card, filters, sorting, user-chosen columns with SKU on by default, and dark and light modes. Add grades picked from each company’s list, with a link to look up the slab.
+- **Done when:** you can add, edit, move and remove cards, and twelve copies of a card show as ×12. Tests show that one user cannot read or change another’s cards through any API call, and that every signed-in response is marked “private, no-store”.
+
+### Step 11. Add the phone views
+
+- **Build:** the phone table with the card name held in place, the nine-card binder, the column picker and adding a card by tapping its parallel.
+- **Done when:** you can add ten cards on your own phone without needing to zoom or turn it sideways.
+
+### Step 12. Add values and sales
+
+- **Build:** your own estimates, saved sales, links to eBay’s sold listings, marking a card as sold, and the nightly total for the chart. Add purchases, so a lot’s cost can be split across its cards, and the account setting for counting grading fees.
+- **Done when:** a total always says how many cards have no price, and saved prices are visible only to the user who saved them. A $100 lot of three cards adds up to exactly $100, and sold cards stay hidden until you filter for them.
+
+### Step 13. Add photos and CSV files
+
+- **Build:** front and back photos that go straight from the browser to Cloudflare R2, with location data removed first. Add CSV import and export.
+- **Done when:** a phone photo with location data has none after upload, photo links stop working after a short time, and an exported file can be imported again without losing anything. Slab numbers keep their leading zeros, and the import warns when a Beckett number looks too short.
+
+## Stage 4: Player stats
+
+### Step 14. Collect stats every night
+
+- **Build:** a scheduled job, with its times in the STATS\_SCHEDULE setting, that saves NatStat’s original responses to file storage, turns them into each player’s game stats and adds up seasons. Add a one-time load of older MLB seasons from Retrosheet. Store counts, and store innings as outs.
+- **Done when:** game 6672988, Rockies at Athletics on June 14, 2026, has 29 stat lines and 27 outs for each team. Loading it twice adds nothing, and deleting its rows and rebuilding them from the saved file gives the same numbers.
+
+### Step 15. Add swing stats
+
+- **Build:** a second nightly job that reads NatStat’s pitch data from API v4 and saves counts per player per game. Work out swings from the result code and the zone from the pitch location, as the design doc explains. Try a weekday in the minors too, because the only sample was a Sunday with no rookie league games.
+- **Done when:** June 14, 2026 gives these numbers with the zone box in the design doc:
+
+|  | MLB | Minors |
+| --- | --- | --- |
+| Pitches | 4,101 | 16,180 |
+| Swings | 1,977 | 7,651 |
+| O-Swing | 29.2% | 28.2% |
+| Z-Swing | 67.6% | 68.6% |
+| Contact | 77.1% | 72.3% |
+
+Then fit the box again on more games and update these numbers.
+
+### Step 16. Build player pages
+
+- **Build:** the player page from the screens, with the main stats, swing decisions, advanced stats, season by season table and your cards of that player. Show the Retrosheet credit line.
+- **Done when:** five players’ season lines match MLB.com, including one pitcher and one player traded during the season.
+
+## Stage 5: Launch
+
+### Step 17. Keep the privacy promises
+
+- **Build:** the features listed in the terms and privacy drafts (a separate doc, to export here before this step), such as downloading your data, deleting your account and limiting how long logs are kept. Add the terms and privacy pages.
+- **Done when:** every row in that doc’s table of promises has a test or a setting you can point to, and deleting a test account also removes its photo files.
+
+### Step 18. Open the site
+
+- **Build:** rate limits on sign-in and sign-up, an alert when the nightly jobs or backups fail, and open sign-up.
+- **Done when:** a second backup has been restored, the pre-launch list in the terms doc is finished, and one other person has signed up and added a card without help.
+
+## Rules for Claude Code
+
+The rules are in `CLAUDE.md` in the root of the repo. Claude Code reads it at the start of every session.
+
+See [CLAUDE.md](../CLAUDE.md).
+
+To begin, open Claude Code in the repo and paste:
+
+> Read CLAUDE.md, docs/design.md and step 1 of docs/build-plan.md. Tell me your plan for step 1 and anything that is unclear before you write code.
+
+## After launch
+
+| Feature | What it waits for |
+| --- | --- |
+| Market prices | eBay’s approval, or a paid license once people use the site |
+| Buy and sell signals | Enough licensed price history to test them against past prices |
+| Player news and alerts for people who own the cards | A season of daily stats, to set what counts as a standout game |
+| Card and player pages that search engines can read | The public launch |
+| Selling on eBay from the app | Photos, from step 13, and a connected eBay account |
+| Scanning cards with a phone | Photos, and enough loaded sets to match against |
+| Other sports and trading card games | A finished baseball version |

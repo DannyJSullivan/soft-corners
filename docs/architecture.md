@@ -1,0 +1,244 @@
+# Soft Corners: data model and code structure
+
+Dec 27, 2026
+
+- **Data model:** 35 tables in seven groups. Two tables hold it together: `card_variant` (one card in one parallel) and `person` (one real player).
+- **Code:** one folder per group, with the same files in each. A check on every pull request stops code from reaching across the wrong way.
+- **Database:** free Postgres on Neon for the proof of concept. The Pi runs the app and stores nothing that can’t be replaced.
+
+## How everything connects
+
+![Everything meets at the catalog and the player list](diagrams/table-groups.png)
+
+An arrow means “points at”.
+
+Set import · import\_batch, import\_row · Holds a new set until you · check and publish it\
+People and teams · person, team, rosters · One row per real person, · with their outside IDs\
+Catalog · release, set, card, parallel · card\_variant is one card in · one parallel\
+Prices · price\_point, price\_source · One price per variant, · grade, source and day\
+Player stats · stat\_line, stat\_season · One row per player per · game, then season totals\
+Inventory · inventory, inventory\_item · One row per physical card · that someone owns\
+Accounts · app\_user · Sign-in, chosen columns · and dark or light mode
+
+The arrows only go one way. The catalog doesn’t know who owns a card, and a player doesn’t know which cards show them. You can therefore change inventory or prices without touching the catalog.
+
+Stats and cards never point at each other. They meet at the person, which is how a player page can show this week’s hitting beside your cards of that player.
+
+## Follow one card
+
+This example is a Shohei Ohtani Gold Rainbow Foil from 2026 Topps Series 1.
+
+![One owned card, and every row it depends on](diagrams/one-card.png)
+
+An arrow means “points at”.
+
+release · 2026 Topps Series 1 Baseball\
+card\_set · Base Set\
+person · Shohei Ohtani\
+card · Number 1\
+parallel · Gold Rainbow Foil, 50 made\
+stat\_line · Counts from one game\
+card\_variant · Number 1 in Gold Rainbow Foil\
+inventory\_item · Your copy, stamped 23/50\
+price\_point · A raw copy, one source, one day
+
+1. **Import.** You paste the checklist into the admin site. Its rows wait in `import_row`, and each printed name waits in `import_name`.
+2. **Match.** “Shohei Ohtani, Dodgers, 2026” is linked to one `person` because the name, team and year all agree. Anything less certain goes to you for review.
+3. **Publish.** One transaction writes the release, set, cards and parallels, then one `card_variant` for each card in each parallel that exists.
+4. **Own.** You add your copy. `inventory_item` points at the variant and holds what is true only of your copy: 23/50, the SKU, what you paid and where it is stored.
+5. **Price.** A `price_point` points at the same variant. Your card’s value is found through the variant and its grade, so it isn’t copied onto your item.
+6. **Stats.** The stats job adds a `stat_line` for Ohtani’s game. It points at the person and never mentions a card.
+
+## The tables, group by group
+
+### People and teams
+
+| Table | One row is |
+| --- | --- |
+| `category` | A sport or card game, such as baseball |
+| `person` | One real player, across every set and sport |
+| `person_alias` | Another spelling of a player’s name that you confirmed |
+| `person_external_id` | That player’s ID at MLB, NatStat or Retrosheet |
+| `franchise`, `team` | A club through its whole history, and its name in a period of years |
+| `franchise_external_id` | A club’s ID at an outside source |
+| `person_team_season` | A player on a team in a year, which is the evidence for name matching |
+
+### Catalog
+
+| Table | One row is |
+| --- | --- |
+| `manufacturer`, `release` | A maker, and a product such as 2026 Topps Series 1 |
+| `card_set` | A checklist inside a release: base, insert, autograph or variation |
+| `card` | One numbered card. A photo variation is its own card. |
+| `card_person`, `card_team` | Who and which teams appear on a card, so a card can have several |
+| `parallel` | A version of a whole set, such as Gold, 50 made |
+| `card_variant` | One card in one parallel: the thing you own and price |
+| `grader` | A grading company, such as PSA, with its web address for looking up a slab |
+| `grader_grade` | One grade that company gives, such as PSA 8.5 or Beckett 10 Black Label |
+| `card_search` | One line of search text per card, rebuilt when the card changes |
+
+### Set import
+
+| Table | One row is |
+| --- | --- |
+| `import_batch` | One pasted checklist, with its original text kept |
+| `import_row` | One line of it |
+| `import_name` | One printed name, who it might be and what you decided |
+
+### Accounts and inventory
+
+| Table | One row is |
+| --- | --- |
+| `app_user` | One account, with its display preferences |
+| `inventory` | One named collection. Each user can have several. |
+| `purchase` | One time you paid: a single card, a lot or a box. Holds the date, seller and total. |
+| `inventory_item` | One physical card, in exactly one inventory |
+| `item_photo` | One photo. The picture itself is in file storage. |
+| `inventory_value` | What an inventory was worth on one day |
+
+### Prices
+
+| Table | One row is |
+| --- | --- |
+| `price_source` | Where a price came from, and whether it may be stored |
+| `price_point` | One price for a variant, grade, source and day. Your own entries are private to you. |
+| `variant_external_id` | A price source’s own ID for a variant |
+
+### Player stats
+
+| Table | One row is |
+| --- | --- |
+| `raw_file` | One original NatStat or Retrosheet file. The file itself is in file storage. |
+| `stat_line` | One player, one game, batting or pitching, as counts |
+| `stat_season` | Those counts added up for a season, level and team |
+| `player_signal` | A buy or sell signal, added later, for active players only |
+
+## What can be rebuilt and what can’t
+
+| Kind of data | Examples | If it were lost |
+| --- | --- | --- |
+| Only users know it | Accounts, inventories, purchases, photos, saved prices, daily values | Gone for good, so it is backed up every night |
+| Your review decisions | Confirmed names, spellings | Hours of work to redo, so it is backed up too |
+| Loaded from a source | Catalog, players, game stats | Load the set sheets and raw files again |
+| Worked out from other rows | Season totals from NatStat, search text | Run the calculation again |
+
+A few facts are stored twice on purpose, for speed or safety. Each has one owner:
+
+- **Season totals** and **search text** are each written by one function, and nothing edits them by hand.
+- **`set_id` on `card_variant`** and **`user_id` on `inventory_item`** repeat a value from another table. The database refuses a row where the two disagree, so a card can’t get a parallel from another set or land in someone else’s inventory.
+
+## Code structure
+
+### The layers
+
+![Outer code may use inner code, never the reverse](diagrams/code-layers.png)
+
+An arrow means “may use”.
+
+api.py and admin.py · Read the request, call one · function, send the answer\
+jobs/ · The nightly run. Calls the same · functions as the API\
+integrations/ · NatStat, Retrosheet, photo · storage and later eBay\
+services.py and queries.py · What the app does. Every write is a service, such as publish\_import. · Every read is a query, such as search\_cards.\
+models.py · The tables, and the rules the database enforces itself · (a card and its parallel must be in the same set)\
+ports.py · The shape of data a feature · accepts from outside\
+rules.py · Plain Python with no database, web or network: OPS, strike zone, name matching, card titles
+
+NatStat shows why this matters. Its Interstat v2 is in beta until March 2027. `stats/ports.py` says what a game line looks like, and `integrations/natstat/` turns NatStat’s response into that shape. If NatStat changes its format, only that folder changes. Retrosheet produces the same shape, so both use the same totals and formulas.
+
+### The folders
+
+```text
+soft-corners/
+  api/
+    config/          settings, and the one place that connects features to integrations
+    accounts/        sign-in and preferences
+    people/          players, teams, rosters, name matching
+    catalog/         releases, sets, cards, parallels, search
+    importing/       set sheets, review, publish
+    pricing/         price sources and saved prices
+    inventory/       inventories, owned cards, photos, daily values
+    stats/           game lines, season totals, formulas
+    integrations/    natstat/  retrosheet/  chadwick/  file_storage/
+    jobs/            update_stats.py  daily_values.py  backup.py
+    shared/          small helpers with no feature of their own, such as money
+  web/src/
+    routes/          one file per page, which puts features together
+    features/        catalog/  inventory/  players/  account/
+    ui/              shared table, button, chart and colors
+    api/             generated from the API, never edited by hand
+  docs/
+```
+
+Every API feature has the same files: `models.py`, `rules.py`, `ports.py`, `services.py`, `queries.py`, `api.py`, `admin.py` and `tests/`. Leave out a file a feature doesn’t need, and split one into a folder when it gets long.
+
+### Which feature may use which
+
+A feature can use the ones below it in this list, never the ones above:
+
+1. `importing` and `inventory`, which can’t use each other
+2. `pricing` and `stats`, which can’t use each other
+3. `catalog`
+4. `people`
+5. `accounts`
+6. `shared`
+
+Buy and sell signals need stats and prices, and player news needs stats and inventory. Each gets its own folder at the top when it is built.
+
+[Import Linter](https://import-linter.readthedocs.io/en/stable/) checks this on every pull request. I tried its settings on a set of nearly empty files with these names. They passed, and each wrong import I added was caught. The settings are in `api/.importlinter`.
+
+The web app has a matching rule: one folder in `features/` never uses another. A page in `routes/` puts them together.
+
+### One home for each rule
+
+| Rule | Its only home |
+| --- | --- |
+| Tables and allowed values | Django models. The API description and the web app’s types are generated from them. |
+| AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name and number format |
+| What counts as a swing, and the strike zone | `stats/rules.py` |
+| How a card’s name is written out | `catalog/rules.py` |
+| What a card cost you, with or without grading fees | `inventory/rules.py` |
+| When two names are the same player | `people/rules.py` |
+| Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
+| Which inventory columns exist | `inventory/rules.py`. The web app asks the API for the list. |
+| Colors | One file in `web/src/ui/` |
+
+### Where I would stop
+
+Strict clean architecture also keeps a second set of plain classes beside the database models, with code to copy between them. I’d skip that. It would describe the same tables twice, which works against DRY. Putting the calculations in `rules.py` gives most of the benefit, because those can be tested without a database.
+
+Two pieces of code that look alike but change for different reasons should also stay separate. Share code when the rule is the same, not when the lines happen to match.
+
+## Where the database lives
+
+Start on Neon’s free plan, in its Northern Virginia region. It is standard Postgres, it supports the two search extensions the schema uses, and the free plan doesn’t expire.
+
+| Option | Cost | Storage | Main limit |
+| --- | --- | --- | --- |
+| **[Neon free](https://neon.com/pricing)** | $0 | 1 GB | About 400 running hours a month. After that it stops until the next month. |
+| [Aiven free](https://aiven.io/docs/products/postgresql/concepts/pg-free-tier) | $0 | 1 GB | Aiven picks the region and can change it, so each query could be slow |
+| [Supabase free](https://supabase.com/pricing) | $0 | 500 MB | Pauses after a week without use, and has no backups |
+| Render free | $0 | 1 GB | [Deleted after 30 days](https://rafftechnologies.com/learn/compare/free-postgresql-hosting) |
+| [Neon Launch](https://neon.com/pricing) | By use, about $20 a month if it never sleeps | $0.35 per GB | Cost rises with traffic |
+| [Aiven Developer](https://aiven.io/pricing) | $5 a month | 8 GB | Same region problem as its free plan |
+
+**Will it fit?** A generous made-up first year came to 548 MB: 1 million card variants, 50,000 owned cards, 200,000 prices, 300,000 game rows and 120,000 older season totals. Game rows are the largest part, at 193 MB. Keep two seasons of them in the database and leave older games in the raw files.
+
+**What it changes in the design:**
+
+- **No background job queue at first.** Neon counts the time the database is awake, not how much is written. It sleeps after 5 minutes without a query, and even “is there any work?” is a query. Asking every few seconds would keep it awake all month and use up the free hours in about 17 days. A queue can be added later, because it would call the same services.
+- **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. Start with 10 PM, 1 AM, 4 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database.
+- **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
+- **Few queries per page.** Every query now travels from the Pi to Virginia and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
+- **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake.
+- **Backups still go to Cloudflare R2 every night.** Neon’s free plan only goes back 6 hours.
+- **The Pi can be replaced.** It holds the app and its keys. If it fails, start the same containers on another machine.
+
+**When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.
+
+## How purchases, grading and sales work
+
+- **Lots.** A `purchase` holds the date, seller and total paid, with tax and shipping. Each card in it holds its share. The app splits the total evenly, and the user can change any card’s share. The page shows any part of the total not yet given to a card. A card bought alone is a purchase of one, so dates and sellers are stored in one place.
+- **Grading companies.** Users pick a company and then one of its grades. The list has PSA, Beckett, SGC, CGC and TAG, and an admin can add more. [seed-graders.sql](seed-graders.sql) fills it in.
+- **Slab numbers.** The number on the slab is saved with the card. PSA, Beckett, CGC and TAG have an address for each slab, so the app links straight to it. SGC only has a lookup page, so the app opens that page and copies the number. Beckett looks up its vintage label, BVG, separately, so BVG is its own entry in the list.
+- **Grading fees.** Each card has a grading cost. A setting on the account decides whether it counts toward what the card cost. It starts switched on.
+- **Sold cards.** They stay in their inventory with the sale date, price and fees. The inventory page hides them until the user changes the “Show” filter.

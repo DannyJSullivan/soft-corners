@@ -1,0 +1,59 @@
+# Checked on every pull request with: lint-imports
+# A line can use anything below it, and nothing above it.
+[importlinter]
+root_packages =
+    config
+    jobs
+    integrations
+    accounts
+    people
+    catalog
+    importing
+    inventory
+    pricing
+    stats
+    shared
+include_external_packages = True
+
+[importlinter:contract:features]
+name = Features depend in one direction
+type = layers
+layers =
+    config
+    jobs
+    integrations
+    importing | inventory
+    pricing | stats
+    catalog
+    people
+    accounts
+    shared
+
+[importlinter:contract:inside]
+name = Inside a feature, code points inward
+type = layers
+layers =
+    api | admin
+    services : queries
+    ports
+    models
+    rules
+containers =
+    accounts
+    people
+    catalog
+    importing
+    inventory
+    pricing
+    stats
+
+[importlinter:contract:rules]
+name = Rules know nothing about Django or the network
+type = forbidden
+source_modules =
+    *.rules
+    shared
+forbidden_modules =
+    django
+    ninja
+    httpx
