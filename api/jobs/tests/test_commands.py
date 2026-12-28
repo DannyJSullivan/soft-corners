@@ -5,11 +5,13 @@ from types import SimpleNamespace
 import pytest
 from django.core.management import CommandError, call_command
 
-from importing.models import ImportBatch
+from importing.models import ImportBatch, ImportName
+from importing.services import save_sheet
 from integrations.chadwick import register
 from integrations.natstat import rosters
 from people.models import Person, PersonTeamSeason
 from people.ports import RegisterPerson, Roster, RosterPlayer
+from people.services import load_rosters
 
 pytestmark = pytest.mark.django_db
 
@@ -74,3 +76,60 @@ def test_load_sheet_shows_what_was_saved_and_what_to_check(load_sheet, capsys):
 def test_load_sheet_says_why_a_sheet_is_refused(load_sheet, content, reason):
     with pytest.raises(CommandError, match=reason):
         load_sheet(content)
+
+
+@pytest.fixture
+def import_id():
+    players = (RosterPlayer("11", "1", "Ada Example"), RosterPlayer("12", "2", "Ben Sample"))
+    for season in (2024, 2025):
+        load_rosters("baseball", "natstat:milb", [Roster("7", "Owls", "Owls", season, players)])
+    sheet = "release: 2025 x\n## Base Set | base\n1 Ada Example - Owls\n2 Ben Sample - ACL Owls\n3 Cy Tester - Owls"
+    return save_sheet(sheet, "Example Site").pk
+
+
+def test_match_names_reports_and_lists_what_to_decide(import_id, capsys):
+    call_command("match_names", import_id)
+
+    ben, cy = ImportName.objects.filter(decision="pending").order_by("pk")
+    person = Person.objects.get(display_name="Ben Sample")
+    assert capsys.readouterr().out.splitlines() == [
+        f"Import {import_id}: 1 names linked, 0 confirmed by you, 1 to review and 1 not found",
+        "",
+        "The name is known, but there is no roster for a team with that name (1)",
+        f"  name {ben.pk}: Ben Sample - ACL Owls",
+        f"    person {person.pk}: Ben Sample, born unknown, played ? to ?, Owls 2024, 2025",
+        "",
+        "Not found (1)",
+        f"  name {cy.pk}: Cy Tester - Owls",
+    ]
+
+
+def test_confirm_name_saves_the_answer(import_id, capsys):
+    call_command("match_names", import_id)
+    name = ImportName.objects.get(printed_name="Ben Sample")
+    person = Person.objects.get(display_name="Ben Sample")
+    capsys.readouterr()
+
+    call_command("confirm_name", name.pk, person.pk)
+
+    assert capsys.readouterr().out == "Ben Sample - ACL Owls is Ben Sample\n"
+    name.refresh_from_db()
+    assert name.person == person
+
+
+def test_check_names_links_to_the_players_own_page(import_id, capsys):
+    call_command("match_names", import_id)
+    capsys.readouterr()
+
+    call_command("check_names", import_id)
+
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 3
+    assert lines[0].startswith("1. Ada Example - Owls (name ")
+    assert lines[2].strip() == "https://www.milb.com/player/1"
+
+
+@pytest.mark.parametrize("command", [["match_names", 999], ["confirm_name", 999, 1]])
+def test_the_name_commands_say_what_is_wrong(command):
+    with pytest.raises(CommandError, match="There is no"):
+        call_command(*command)

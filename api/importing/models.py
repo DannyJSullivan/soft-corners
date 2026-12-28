@@ -69,7 +69,7 @@ class ImportName(models.Model):
     batch = models.ForeignKey(ImportBatch, models.CASCADE, db_index=False)
     printed_name = models.CharField()
     printed_team = models.CharField(default="", blank=True)
-    candidates = models.JSONField(default=list, blank=True)  # [{person_id, score, reasons}]
+    candidates = models.JSONField(default=list, blank=True)  # Candidate in people/rules.py, best first
     person = models.ForeignKey(Person, models.PROTECT, null=True, blank=True)
     decision = models.CharField(choices=Decision, default=Decision.PENDING)
 

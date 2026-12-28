@@ -48,6 +48,19 @@ docker compose exec -T admin python manage.py load_sheet "Where it came from" < 
 
 Card data is not covered by this repo's license, so keep set sheets out of it.
 
+## Match its names
+
+`match_names` links each name to a player when the team and year agree, and lists the rest with the
+people they could be. It needs the rosters for the set's year and the year before. Use the numbers it
+shows to say who someone is. The same name and team are not asked about again:
+
+```sh
+docker compose exec admin python manage.py match_names IMPORT
+docker compose exec admin python manage.py confirm_name NAME PERSON
+```
+
+`check_names IMPORT` lists 50 automatic links to check by hand, each with the player's page on MiLB.com.
+
 ## Check it
 
 With the app running:

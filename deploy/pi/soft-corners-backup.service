@@ -1,0 +1,11 @@
+[Unit]
+Description=Save an encrypted copy of the Soft Corners database
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+# install fills in the folder.
+WorkingDirectory=FOLDER
+ExecStart=/usr/bin/docker compose run --rm --no-deps -T backup
+TimeoutStartSec=30min
