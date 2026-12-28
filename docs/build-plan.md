@@ -170,4 +170,5 @@ To begin, open Claude Code in the repo and paste:
 | Card and player pages that search engines can read | The public launch |
 | Selling on eBay from the app | Photos, from step 13, and a connected eBay account |
 | Scanning cards with a phone | Photos, and enough loaded sets to match against |
+| Scoring the players on a checklist, to choose who to go after | Search and card pages, from step 9, and inventories, from step 10 |
 | Other sports and trading card games | A finished baseball version |
