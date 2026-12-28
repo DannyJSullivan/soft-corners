@@ -117,6 +117,22 @@ def test_confirm_name_saves_the_answer(import_id, capsys):
     assert name.person == person
 
 
+def test_a_card_without_a_team_has_its_own_reason(capsys):
+    players = (RosterPlayer("12", "2", "Ben Sample"),)
+    for season in (2024, 2025):
+        load_rosters("baseball", "natstat:milb", [Roster("7", "Owls", "Owls", season, players)])
+    sheet = "release: 2025 x\n## A | base\n1 Ben Sample - no team\n2 Ben Sample - ACL Owls"
+    call_command("match_names", save_sheet(sheet, "Example Site").pk)
+
+    out = capsys.readouterr().out
+    assert "for a team with that name (1)\n" in out and "shows no team to check it against (1)\n" in out
+    name = ImportName.objects.get(printed_team="")
+    assert f"  name {name.pk}: Ben Sample - no team\n" in out
+
+    call_command("confirm_name", name.pk, Person.objects.get().pk)
+    assert capsys.readouterr().out == "Ben Sample - no team is Ben Sample\n"
+
+
 def test_check_names_links_to_the_players_own_page(import_id, capsys):
     call_command("match_names", import_id)
     capsys.readouterr()

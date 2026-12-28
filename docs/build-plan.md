@@ -80,9 +80,20 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 8. Load 2026 Topps Series 1
 
-- **Build:** nothing new unless the set does not fit. It has more than 50 base parallels, variations with their own parallels, and parallels that cover only some cards. Change the tables now if they need it, before anyone owns a card.
-- **Known gaps in the set sheet:** it can’t write a card without a player, such as a team card, or a card’s title, such as “Home Run Leaders”. It can’t say which set a variation set varies, which the catalog requires. League leaders listed on separate lines with the same number are reported, not combined.
-- **Done when:** the whole release is published, each variation is its own card, and no parallel exists for a card that was never made in it.
+- **Checked first:** the release fits the tables as they are, so it needs no migration. The importer needs the changes below.
+- **Decided: what is a parallel.** Only the color, pattern, foil, border, card stock or print run changes. A new photo, design, text or player makes a variation. Clear, Vintage Stock and Team Color Border are therefore parallels, although the checklist calls them variations. A variation links to the base card with its number only when they show the same player, because Golden Mirror Legend #1 is Babe Ruth and base #1 is Aaron Judge.
+- **Decided: Celebration is a separate release**, imported after this one. Its four base parallels (Confetti, Pink Confetti, Lime Green Confetti and Opening Day) stay here, marked as found in Celebration boxes, because they are versions of the same 350 cards.
+- **Build, in the set sheet:** a card’s title, as in `34 [Team Card] - Kansas City Royals`, a player with `- no team`, which set a variation set varies, and where a parallel is found.
+- **Build, in the page reader:** read League Leaders, and fill in a player’s team when the page gives them only one. Let the label answer say that a set has the same cards as another section, that a section is a parallel of another set, or that a parallel is for one team, so the AI never lists card numbers. Read the team lists as a check on the sets. Fix the crash on a line such as “Example Redemption - Ada Example Jr.”
+- **Build, in the review:** suggest a retired player when only one person has the name, and create a team as an old name for a club, with its years. Nothing links until it is saved.
+- **Not combined:** two lines with the same card number are still reported. In this release that is a typo.
+- **Left out:** graded buybacks, redemptions and gifts, because they aren’t cards of this release.
+- **Done when:** the whole release is published, each variation is its own card, and no parallel exists for a card that was never made in it. Pro Debut’s page still gives the same set sheet.
+
+### After step 8: Load 2026 Topps Celebration Series 1
+
+- **Build:** import its 12 exclusive sets as their own release. Add a small table that links a release to a set it borrows, so Celebration can show the Series 1 base set with only the four parallels found in its boxes. Let a variation set vary a set in another release. Mascots are saved as people.
+- **Done when:** the release is published, and each base card is still in the catalog once.
 
 ### Step 9. Add search and card pages
 

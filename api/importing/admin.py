@@ -17,7 +17,7 @@ from catalog.models import SetKind
 from catalog.queries import maker_names
 from importing import queries, services
 from importing.models import ImportBatch
-from importing.services import Answer, ImportRefused
+from importing.services import Answer, ImportRefused, OldName
 from people.queries import categories
 
 # Each part of the review: what is decided there, and whether it already has an answer.
@@ -27,6 +27,8 @@ REVIEWS = {
     "linked-teams": ("team", True),
     "linked-names": ("name", True),
 }
+# The boxes to type in beside a choice. Each is named after its choice's field, as in "team-7-typed".
+BOXES = ("typed", "renamed", "old", "first", "last")
 
 
 class PasteForm(forms.Form):
@@ -203,7 +205,7 @@ class ImportAdmin(admin.ModelAdmin):
         picked = request.POST or suggested
         fields = [(row, f"{kind}-{row.id}") for row in rows]
         rows = [
-            (row, field, *(picked.get(field + box, "") for box in ("", "-typed", "-renamed")))
+            (row, field, picked.get(field, ""), {box: picked.get(f"{field}-{box}", "") for box in BOXES})
             for row, field in fields
         ]
         return self._page(
@@ -282,18 +284,22 @@ def _answers(post: Mapping[str, str], kind: str) -> dict[int, Answer]:
     """What was picked for each name or team. One that was left alone isn't in it."""
     answers = {}
     for field in post:
-        name, _, row_id = field.removesuffix("-typed").removesuffix("-renamed").partition("-")
-        if name != kind or not row_id.isdecimal():
+        name, _, rest = field.partition("-")
+        row_id, _, box = rest.partition("-")
+        if name != kind or not row_id.isdecimal() or box not in ("", *BOXES):
             continue
-        typed, renamed = (post.get(f"{kind}-{row_id}-{box}", "").strip() for box in ("typed", "renamed"))
+        typed, renamed, club, *years = (post.get(f"{kind}-{row_id}-{box}", "").strip() for box in BOXES)
         # Typing something without picking it counts too.
-        picked = post.get(f"{kind}-{row_id}", "typed" if typed else "renamed")
+        picked = post.get(f"{kind}-{row_id}", "typed" if typed else "renamed" if renamed else "old")
         if picked == "new":
             answers[int(row_id)] = Answer(new=True)
         elif picked == "typed" and typed:
             answers[int(row_id)] = Answer(typed=typed)
         elif picked == "renamed" and renamed and kind == "team":
             answers[int(row_id)] = Answer(renamed=renamed)
+        elif picked == "old" and (club or any(years)) and kind == "team":
+            first, last = (int(year) if year.isdecimal() else None for year in years)
+            answers[int(row_id)] = Answer(old=OldName(club, first, last))
         elif picked.isdecimal():
             answers[int(row_id)] = Answer(id=int(picked))
     return answers

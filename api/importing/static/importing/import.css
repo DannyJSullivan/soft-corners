@@ -54,6 +54,8 @@
 .import-page .decision .linked { display: block; margin-left: 16px; }
 .import-page .choice { display: block; padding: 6px 0; color: var(--body-fg); }
 .import-page .choice input[type="text"] { width: 240px; max-width: 100%; }
+.import-page .choice input.year[type="text"] { width: 56px; }
+.import-page .choice .years { white-space: nowrap; }
 .import-page .save-bar { position: sticky; bottom: 0; padding: 12px 0; background: var(--body-bg); border-top: 1px solid var(--border-color); }
 
 @media (max-width: 1024px) {

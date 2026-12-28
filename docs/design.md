@@ -97,7 +97,7 @@ They are different things and need different treatment.
 
 Writing out every combination costs about 19,000 small rows for that base set. In exchange, every other table needs only one simple foreign key. In a test with 3 million variants, the table and its indexes took 420 MB.
 
-A published checklist can disagree with the black and white test. Beckett lists the Vintage Stock cards as a variation, for example, although the name suggests only the card stock changes. The admin makes the final choice.
+A published checklist can disagree with the black and white test. Beckett lists the Vintage Stock cards as a variation, for example, although only the card stock changes, so they are saved as a parallel here. The admin makes the final choice. A variation is linked to the card it varies when both have the same number and show the same players.
 
 ### Several players or teams on one card
 
@@ -149,7 +149,10 @@ Ben Sample - Rivertown Otters
 - A line without a card number adds another player to the card above it.
 - A parallel with no number, such as X-Fractor, has no slash.
 - RC at the end of a line marks a rookie card. `1st` and `Pro Debut` there mark a card with Bowman’s “1st” or the Pro Debut mark, and a card can have several.
-- A parallel that covers part of a set lists its cards, as in `Gold /50 [only: 1; 2]`.
+- A parallel that covers part of a set lists its cards, as in `Gold /50 [only: 1; 2]`. One found only in another product’s boxes ends with that product, as in `[found in: Example Mega]`.
+- A variation set’s heading ends with the set it varies, as in `| varies Base Set`.
+- A card’s title comes before the player, as in `11 [League Leaders] Ada Example - Springfield Owls`. A team card has a title and no player.
+- `no team` means the card shows none. `?` means the page didn’t say, and it has to be replaced before publishing.
 
 The 2025 Topps Pro Debut spreadsheet was the test. Its 896 cards took 216 KB as a CSV file and 40 KB as a set sheet. The corrected sheet has 17 sets and 907 cards, and it loaded into the database as 9,467 card and parallel combinations in about a second.
 
@@ -171,7 +174,7 @@ The helper is a small part of the API, in `importing/rules/page.py`, that sits b
 
 1. It reads the saved page and copies every card line itself.
 2. It writes a prompt with the headings, the notes on parallels, and three sample cards per section.
-3. AI answers with each section’s name, type, print run and parallels, or says to skip it.
+3. AI answers with each section’s name, type, print run and parallels, or says to skip it. It can also say that a section is a parallel of another set, or has the same cards as another section, so it never lists card numbers for those.
 4. The tool joins that answer to the copied cards, writes the set sheet and lists anything to check. The admin can correct the sheet on its own page, and it is checked again.
 
 Because the AI never retypes a card, it cannot drop or misspell one. The tool also flags a print run or parallel that is not on the page, and compares the result with the page’s own team lists.
@@ -189,7 +192,7 @@ On the live [2025 Pro Debut page](https://www.checklistinsider.com/2025-topps-pr
 5. **Review.** The admin sees the problems, each set’s parallels, and the uncertain names with candidates and reasons. Teams that aren’t in the database are matched to one that is, or created.
 6. **Publish.** The admin adds the maker, the brand and the release date, if known. The release, cards and variants are created together. If anything fails, nothing is saved. A finished import can be read but not changed.
 
-Use the card maker’s own checklist for the cards when there is one, and hobby sites to fill in parallels. Topps lists [each league leader on a separate line](https://cdn.shopify.com/s/files/1/0662/9749/5709/files/2025_Topps_Series_1_BB_Checklist_-_updated.pdf?v=1784567528), so lines that share a card number are combined. Copy only facts such as names, numbers and print runs, not a site’s articles or pictures, and do not get around a paywall.
+Use the card maker’s own checklist for the cards when there is one, and hobby sites to fill in parallels. Topps lists [each league leader on a separate line](https://cdn.shopify.com/s/files/1/0662/9749/5709/files/2025_Topps_Series_1_BB_Checklist_-_updated.pdf?v=1784567528), and the set sheet wants them together, under one card number. Two cards with the same number in a set are reported, not combined, because that can also be a typo. Copy only facts such as names, numbers and print runs, not a site’s articles or pictures, and do not get around a paywall.
 
 ### How names are matched
 
@@ -200,17 +203,18 @@ A name alone is never enough to link a player. There are two active Max Muncys, 
 | One person matches the name or a known alias, and played for that team in the set’s year or the year before | Linked automatically |
 | You already confirmed the same name and team on another sheet | Linked to the same person, unless the rosters now show someone who wasn’t a choice then |
 | The name matches, but the team or year does not | Sent to review. Common for prospects, traded players and retired legends |
+| The card shows no team, as for a celebrity | Always sent to review, on every sheet, because only the name is left |
 | Several people fit | Sent to review, with teams, years and birth dates side by side |
 | Only the suffix differs, such as a missing “Jr.” | Sent to review |
 | Nobody fits | Sent to review, with similar names from that team and a button to create the person |
 
-When a name goes to review, the page selects a suggestion if exactly one person has that name and they were on any team’s roster in those two years. The admin sees the suggested names together, can change or skip each one, and nothing is linked until they save. In Pro Debut that covers 51 of the 67 names left after the teams are decided.
+When a name goes to review, the page selects a suggestion if exactly one person has that name, and they were on any team’s roster in those two years or had retired before them. A card without a team gets no suggestion, because a celebrity can share a name with a player. The admin sees the suggested names together, can change or skip each one, and nothing is linked until they save. In Pro Debut that covers 51 of the 67 names left after the teams are decided.
 
 Accents, capitals, spaces and punctuation are ignored in names and teams. The year before counts because cards often show last year’s team: 79 of the 190 automatic links in Pro Debut needed it.
 
-Teams are matched the same way. One is linked when exactly one team had that name in the set’s year or the year before, or when you already answered for that name. The rest go to review, where the admin picks a team or creates it. A club that changed its name, such as the Tennessee Smokies becoming the Knoxville Smokies, gets a second team in the same franchise, so each card keeps the name it was printed with.
+Teams are matched the same way. One is linked when exactly one team had that name in the set’s year or the year before, or when you already answered for that name. The rest go to review, where the admin picks a team or creates it. A club that changed its name, such as the Tennessee Smokies becoming the Knoxville Smokies, gets a second team in the same franchise, so each card keeps the name it was printed with. An old name works the same way: the admin says which club the Brooklyn Dodgers were, and from which year to which.
 
-Each confirmed spelling is saved as an alias, so the queue should shrink with every import. An alias still needs the team and year to agree. That would never happen for a rookie league team or a retired star, so the answer for a name and team is also reused, with no limit on the year. If a duplicate person slips through, an admin can merge the two and their cards move together.
+Each confirmed spelling is saved as an alias, so the queue should shrink with every import. An alias still needs the team and year to agree. That would never happen for a rookie league team or a retired star, so the answer for a name and team is also reused, with no limit on the year. An answer for a name without a team is not. If a duplicate person slips through, an admin can merge the two and their cards move together.
 
 The Chadwick register can supply the starting list of people and their IDs. It has no team rosters, so those come from NatStat, whose player lists by team and season supply the evidence in the table above. Both lists carry the MLB ID, so most players can be joined without comparing names. Retired players can have it too: Ken Griffey Jr.’s NatStat record has the right one. Any player without it goes to review. In 2025 Pro Debut, 190 of 261 names were linked, 71 went to review and none were unknown. Of the 71, 48 were on rookie league teams.
 

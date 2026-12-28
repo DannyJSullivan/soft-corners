@@ -12,8 +12,8 @@ from people.models import (
     PersonTeamSeason,
     Team,
 )
-from people.ports import RegisterPerson, Roster, RosterPlayer
-from people.services import load_register, load_rosters
+from people.ports import ClubName, RegisterPerson, Roster, RosterPlayer
+from people.services import add_club_names, load_register, load_rosters
 
 pytestmark = pytest.mark.django_db
 
@@ -175,6 +175,53 @@ def test_a_club_that_changes_its_name_ends_the_old_one():
         ("Old Name", 2025, 2025),
         ("New Name", 2026, None),
     }
+
+
+def names_and_years():
+    return set(Team.objects.values_list("name", "first_year", "last_year"))
+
+
+def test_an_old_name_joins_its_club_and_its_years_can_be_corrected():
+    load(roster(RosterPlayer("11", "1", "Player"), name="New Name"))
+    club = Team.objects.get().pk
+
+    first = add_club_names({"Óld Name": ClubName(club, 1932, 1956)})
+    # Another name of the club leads to it just as well, and so does another spelling.
+    again = add_club_names({"Old Name": ClubName(first["Óld Name"], 1932, 1957)})
+
+    assert again["Old Name"] == first["Óld Name"]
+    assert Franchise.objects.count() == 1
+    assert names_and_years() == {("New Name", 2024, None), ("Óld Name", 1932, 1957)}
+
+
+def test_the_years_of_a_team_with_rosters_are_left_alone():
+    load(roster(RosterPlayer("11", "1", "Player"), name="Old Name", today="New Name"))
+
+    add_club_names({"Old Name": ClubName(Team.objects.get().pk, 1932, 1957)})
+
+    assert names_and_years() == {("Old Name", 2024, 2024)}
+
+
+def test_a_new_name_keeps_the_year_it_was_first_seen():
+    load(roster(RosterPlayer("11", "1", "Player"), name="Old Name"))
+    club = Team.objects.get().pk
+
+    for year in (2025, 2026):
+        add_club_names({"New Name": ClubName(club, year)})
+
+    assert names_and_years() == {("Old Name", 2024, None), ("New Name", 2025, None)}
+
+
+def test_more_club_names_do_not_mean_more_queries():
+    load(*[roster(RosterPlayer(str(n), str(n), "Player"), team_id=str(n), name=f"Club {n}") for n in range(20)])
+    clubs = list(Team.objects.values_list("pk", flat=True))
+
+    def queries(count):
+        with CaptureQueriesContext(connection) as captured:
+            add_club_names({f"Old {n} of {count}": ClubName(clubs[n], 1901, 1902) for n in range(count)})
+        return len(captured)
+
+    assert queries(1) == queries(20)
 
 
 def test_a_team_without_players_is_not_saved():
