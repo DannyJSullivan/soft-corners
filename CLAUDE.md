@@ -30,7 +30,8 @@ Work on one step at a time, on its own branch, and stop when its
 ## Catalog
 - Inventory, prices and listings point at card_variant, never at card.
 - A parallel is a row in parallel. A variation is its own card.
-- Never link a player on name alone. The team and year must agree too.
+- Never link a player on name alone. The team and year must agree too. The one
+  exception: an admin's answer for a name and team is reused on later sheets.
 - Only the publish step writes to the catalog, all in one transaction.
 
 ## NatStat

@@ -50,6 +50,8 @@ services:
       DJANGO_DEBUG: "1"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       ADMIN_ORIGIN: http://localhost:${ADMIN_PORT:-8001}
+      # Only here, because the public API never calls NatStat.
+      NATSTAT_KEY: ${NATSTAT_KEY:-}
     ports: ["127.0.0.1:${ADMIN_PORT:-8001}:8000"]
     volumes: ["./api:/app"]
     depends_on:

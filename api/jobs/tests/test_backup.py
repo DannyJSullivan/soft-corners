@@ -1,0 +1,114 @@
+import subprocess
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from django.core.management import CommandError, call_command
+from django.db import connection
+
+from jobs.backup import BackupFailed, _connection, save_backup
+
+NOW = datetime(2026, 3, 1, 9, 30, tzinfo=UTC)
+
+
+@pytest.fixture
+def key(tmp_path):
+    """A key pair made for one test."""
+    file = tmp_path / "key.txt"
+    subprocess.run(["age-keygen", "--output", file], check=True, capture_output=True)
+    public = subprocess.run(["age-keygen", "-y", file], check=True, capture_output=True, text=True).stdout
+    return file, public.strip()
+
+
+@pytest.fixture
+def folder(tmp_path):
+    folder = tmp_path / "backups"
+    folder.mkdir()
+    return folder
+
+
+def files(folder):
+    return sorted(file.name for file in folder.iterdir())
+
+
+@pytest.mark.django_db
+def test_a_backup_can_be_opened_only_with_the_private_key(folder, key):
+    private, public = key
+
+    backup = save_backup(folder, public, connection.settings_dict, NOW)
+
+    assert files(folder) == ["soft-corners-2026-03-01-093000.dump.age"]
+    assert backup.read_bytes().startswith(b"age-encryption.org/v1")
+    opened = subprocess.run(["age", "--decrypt", "--identity", private, backup], capture_output=True, check=True)
+    assert opened.stdout.startswith(b"PGDMP")
+    sql = subprocess.run(["pg_restore", "--file=-"], input=opened.stdout, capture_output=True, check=True).stdout
+    assert b"COPY public.person " in sql
+    # Django's migrations saved this row, so the data is there and not only the tables.
+    assert b"baseball\tBaseball\tsport" in sql
+
+
+@pytest.mark.django_db
+def test_only_backups_older_than_30_days_are_deleted(folder, key):
+    for days in (29, 31):
+        (folder / f"soft-corners-{NOW - timedelta(days=days):%Y-%m-%d-%H%M%S}.dump.age").touch()
+    (folder / "soft-corners-before-moving.dump.age").touch()
+
+    save_backup(folder, key[1], connection.settings_dict, NOW)
+
+    assert files(folder) == [
+        "soft-corners-2026-01-31-093000.dump.age",
+        "soft-corners-2026-03-01-093000.dump.age",
+        "soft-corners-before-moving.dump.age",
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("broken", ["database", "key"])
+def test_a_failed_backup_leaves_nothing_new_and_deletes_nothing(folder, key, broken):
+    old = "soft-corners-2020-01-01-000000.dump.age"
+    (folder / old).touch()
+    database, public = connection.settings_dict, key[1]
+    if broken == "database":
+        database = database | {"NAME": "no_such_database"}
+    else:
+        public = "age1notakey"
+
+    with pytest.raises(BackupFailed, match="not saved"):
+        save_backup(folder, public, database, NOW)
+
+    assert files(folder) == [old]
+
+
+def test_the_password_and_the_safety_settings_reach_pg_dump():
+    database = {
+        "HOST": "db.example",
+        "PORT": 5432,
+        "USER": "me",
+        "PASSWORD": "secret",
+        "NAME": "cards",
+        "OPTIONS": {"sslmode": "require", "channel_binding": "require", "pool": True},
+    }
+
+    assert _connection(database) == {
+        "PGHOST": "db.example",
+        "PGPORT": "5432",
+        "PGUSER": "me",
+        "PGPASSWORD": "secret",
+        "PGDATABASE": "cards",
+        "PGSSLMODE": "require",
+        "PGCHANNELBINDING": "require",
+    }
+
+
+@pytest.mark.django_db
+def test_the_command_saves_a_backup_or_says_what_is_missing(folder, key, settings, capsys):
+    settings.BACKUP_PUBLIC_KEY = ""
+    with pytest.raises(CommandError, match="BACKUP_PUBLIC_KEY is not set"):
+        call_command("backup", folder)
+
+    settings.BACKUP_PUBLIC_KEY = key[1]
+    with pytest.raises(CommandError, match="no folder"):
+        call_command("backup", folder / "missing")
+
+    call_command("backup", folder)
+    assert "Saved " in capsys.readouterr().out
+    assert len(files(folder)) == 1

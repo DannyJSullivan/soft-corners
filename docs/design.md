@@ -33,15 +33,15 @@ NatStat covers the three things the design needs. This comes from its documentat
 | Baseball coverage | [MLB back to 1920](https://natstat.com/api-v4/docs/introduction), NPB to 1960, KBO to 2010, and the minors and Division I college to 2012 |
 | Player IDs | Two per player. NatStat’s own ID differs between the minors and MLB. The second is MLB’s ID, which stayed the same in the sample |
 | Birth dates and past teams | [Interstat’s player record](https://natstat.com/interstat/docs/endpoints) has date of birth and the team for each season |
-| Rosters | [Player lists by team and season](https://natstat.com/interstat/docs/ranges) |
+| Rosters | API v4’s [player lists by team and season](https://natstat.com/api-v4/docs/endpoints/players), with the MLB ID and birth date of each player. NatStat has no rookie league teams, such as the ACL Dodgers or FCL Yankees |
 | Stats by game | [`playerperfs`](https://natstat.com/api-v4/docs/endpoints/playerperfs) can be filtered by date, team or player |
 | Limits | [500 calls an hour](https://natstat.com/subscribe) on the smallest API v4 plan, up to 2,500 on the largest. Interstat has no hourly limit |
 | Use of the data | Using the service [grants a non-exclusive commercial license](https://natstat.com/api-v4/docs/colophon) for the data retrieved |
 
-**Use Interstat v2 for players, rosters and game stats, and API v4 for pitch data, which Interstat’s docs do not list. API v4 is also the backup for the rest.** Interstat v2 [connects with a token](https://natstat.com/interstat-v2/docs/connecting), so it works from a cloud host. It has no paging and includes NatStat’s score for each performance. It is [in beta until March 2027](https://natstat.com/interstat-v2/docs), so the code that calls it should be easy to swap.
+**Use Interstat v2 for game stats, and API v4 for rosters and pitch data.** Interstat’s docs do not list pitch data, and its player list ignores the team for the minors and leaves some players out. Interstat v2 [connects with a token](https://natstat.com/interstat-v2/docs/connecting), so it works from a cloud host. It has no paging and includes NatStat’s score for each performance. It is [in beta until March 2027](https://natstat.com/interstat-v2/docs), so the code that calls it should be easy to swap.
 
 - **Tokens expire** after 24 hours without a call, or after 30 days. The nightly job should request a new one when needed.
-- **One connection at a time.** Connecting a laptop by another method cuts off the server. Interstat v1 can run beside it from a registered home address.
+- **One connection at a time.** A new token cuts off the last one, and more than 6 connection changes in an hour pauses the account. Connecting a laptop by another method cuts off the server. Interstat v1 can run beside it from a registered home address.
 - **One person per account.** Only the server should call NatStat. Visitors read the stored copy.
 
 The sample responses changed nine details of the design:
@@ -50,9 +50,9 @@ The sample responses changed nine details of the design:
 | --- | --- |
 | Max Muncy of the Athletics is 47087221 in MLB and 46468665 in the minors, but 691777, [his MLB.com ID](https://www.mlb.com/player/691777), in both | Stores all three IDs and links on the MLB ID first |
 | “player-code” in game stats is NatStat’s ID, while “code” on a player is the MLB ID | Names each ID by its source when it is imported |
-| The Athletics appear as both OAK and ATH, with team ID 45 each time | Matches teams by ID, never by abbreviation |
+| The Athletics appear as both OAK and ATH, with team ID 45 each time | Matches teams by ID, never by abbreviation. Asks for a roster only with a code from NatStat’s own team list, because for ATH it ignores the season and sends today’s players |
 | A hitter who also pitched has two rows for one game | Stores batting and pitching separately |
-| Interstat v2 games and rosters list NatStat’s player IDs but not the MLB IDs | Looks up each new player once and saves the MLB ID |
+| Interstat v2 games and rosters list NatStat’s player IDs but not the MLB IDs | Takes the MLB IDs from API v4’s rosters, which list both |
 | Team pitching totals add innings as plain decimals, so nine innings came back as 7.6 | Adds up outs from the player rows and ignores NatStat’s innings totals |
 | Each game includes a written story and an AI recap. One recap gave a pitcher four runs allowed when the stats say eight | Uses the numbers only and shows neither text |
 | One player is “Ken Griffey Jr.” on a roster and “Ken Griffey” on his own record, which is also his father’s name | Links on IDs and saves both spellings as aliases |
@@ -137,10 +137,10 @@ Every checklist becomes a short text file called a set sheet, and the app checks
 Parallels and print runs are written once per set instead of once per card:
 
 ```
-## Pro Debut Dual Autographs | autograph | 11 cards | /25
+## Dual Autographs | autograph | 11 cards | /25
 parallels: Red /10, FoilFractor /1
-PDD-BM Travis Bazzana - Lake County Captains
-Christian Moore - Rocket City Trash Pandas
+EXD-AB Ada Example - Springfield Owls
+Ben Sample - Rivertown Otters
 ```
 
 - The heading gives the set, its type, the number of cards the source claims, and the print run of the regular card.
@@ -165,7 +165,7 @@ Some mistakes still need a person. Dual Autographs had lost its Red and FoilFrac
 
 ### The import helper
 
-The helper is a small Python tool that will sit behind the admin import page. It needs no AI account, and it works like this:
+The helper is a small part of the API, in `importing/rules/page.py`, that will sit behind the admin import page. It needs no AI account, and it works like this:
 
 1. It reads the saved page and copies every card line itself.
 2. It writes a prompt with the headings, the notes on parallels, and three sample cards per section.
@@ -176,16 +176,16 @@ Because the AI never retypes a card, it cannot drop or misspell one. The tool al
 
 On the live [2025 Pro Debut page](https://www.checklistinsider.com/2025-topps-pro-debut-baseball), it found all 17 sets and 907 cards, and every set matched the page’s own count. It flagged two misspellings that are on the page itself. The section labels in that test were written by Claude while building the tool, so other AI tools are untested. It also read the card lines on the 2025 Stadium Club page without changes. Other sites will need small additions.
 
-A second prompt covers PDFs, photos and anything else without a web page. There the AI does retype the cards, so its result needs a closer look.
+[A second prompt](set-sheet-prompt.md) covers PDFs, photos and anything else without a web page. There the AI does retype the cards, so its result needs a closer look.
 
 ### Import steps
 
-1. **Paste.** The admin picks the release and pastes the page’s HTML or text, or uploads the saved page. The app keeps it, so every check can be repeated.
+1. **Paste.** The admin pastes the page’s HTML or text, or uploads the saved page. The app keeps it, so every check can be repeated. The import has no release yet, because only publishing writes to the catalog.
 2. **Label.** The app shows a prompt to copy into any AI chat and a box for the answer. If the admin has added a Claude API key, one button does both. By estimate, that costs 10 to 25 cents a release.
 3. **Check.** The checks above run, and problems are listed by line.
 4. **Match names.** Each distinct name and team is matched once per sheet, not once per card.
 5. **Review.** The admin sees the problems, each set’s parallels, and the uncertain names with candidates and reasons.
-6. **Publish.** Cards and variants are created together. If anything fails, nothing is saved.
+6. **Publish.** The release, cards and variants are created together. If anything fails, nothing is saved.
 
 Use the card maker’s own checklist for the cards when there is one, and hobby sites to fill in parallels. Topps lists [each league leader on a separate line](https://cdn.shopify.com/s/files/1/0662/9749/5709/files/2025_Topps_Series_1_BB_Checklist_-_updated.pdf?v=1784567528), so lines that share a card number are combined. Copy only facts such as names, numbers and print runs, not a site’s articles or pictures, and do not get around a paywall.
 
@@ -195,14 +195,18 @@ A name alone is never enough to link a player. There are two active Max Muncys, 
 
 | Evidence | Result |
 | --- | --- |
-| One person matches the name or a known alias, and played for that team around that year | Linked automatically |
+| One person matches the name or a known alias, and played for that team in the set’s year or the year before | Linked automatically |
+| You already confirmed the same name and team on another sheet | Linked to the same person, unless the rosters now show someone who wasn’t a choice then |
 | The name matches, but the team or year does not | Sent to review. Common for prospects, traded players and retired legends |
 | Several people fit | Sent to review, with teams, years and birth dates side by side |
-| Nobody fits | Sent to review, with a button to create the person |
+| Only the suffix differs, such as a missing “Jr.” | Sent to review |
+| Nobody fits | Sent to review, with similar names from that team and a button to create the person |
 
-Each confirmed spelling is saved as an alias, so the queue should shrink with every import. If a duplicate person slips through, an admin can merge the two and their cards move together.
+Accents, capitals, spaces and punctuation are ignored in names and teams. The year before counts because cards often show last year’s team: 79 of the 190 automatic links in Pro Debut needed it.
 
-The Chadwick register can supply the starting list of people and their IDs. It has no team rosters, so those come from NatStat, whose player lists by team and season supply the evidence in the table above. Both lists carry the MLB ID, so most players can be joined without comparing names. Retired players can have it too: Ken Griffey Jr.’s NatStat record has the right one. Any player without it goes to review. How many names will match automatically is unknown until a real set is tried.
+Each confirmed spelling is saved as an alias, so the queue should shrink with every import. An alias still needs the team and year to agree. That would never happen for a rookie league team or a retired star, so the answer for a name and team is also reused, with no limit on the year. If a duplicate person slips through, an admin can merge the two and their cards move together.
+
+The Chadwick register can supply the starting list of people and their IDs. It has no team rosters, so those come from NatStat, whose player lists by team and season supply the evidence in the table above. Both lists carry the MLB ID, so most players can be joined without comparing names. Retired players can have it too: Ken Griffey Jr.’s NatStat record has the right one. Any player without it goes to review. In 2025 Pro Debut, 190 of 261 names were linked, 71 went to review and none were unknown. Of the 71, 48 were on rookie league teams.
 
 ## Pricing and valuation
 
@@ -373,7 +377,6 @@ api/            the Django API, one folder per feature
 web/            the React app
 deploy/pi/      what runs the API and the admin site on the Pi
 docs/           this design, the architecture, the build plan and the screens
-importer/       the set sheet reader, until step 5 moves it into api/
 CLAUDE.md       the rules Claude Code follows
 ```
 
@@ -392,7 +395,7 @@ The [data model and code structure doc](architecture.md) compares database hosts
 - **Caching.** Vercel caches forwarded responses when their headers allow it. Every signed-in response must send “private, no-store”, or one user could see another’s inventory. This needs an automated test.
 - **Admin.** Keep the admin site off the public port completely. Run it as a second container from the same image, on its own port, and open that port only inside Tailscale. The set import pages belong here too, so nothing on the public API can change the catalog.
 - **Storage.** The database is on Neon’s free plan, in Ohio. It has 1 GB of storage and about 400 running hours a month. Nothing on the Pi is irreplaceable. Photos go straight from the browser to [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/index.md), which is free up to 10 GB.
-- **Backups.** From step 6, when the first data that is hard to recreate arrives, send an encrypted copy of the database to R2 every night, delete copies after 30 days, and practice a restore before launch.
+- **Backups.** From step 6, when the first data that is hard to recreate arrives, save an encrypted copy of the database on the Pi every night, delete copies after 30 days, and practice a restore before launch. The Pi has only the public half of the key, which can’t open a backup. From step 10, when people’s own cards arrive, also send each copy to R2, because someone who breaks into the Pi could delete both the backups and the database.
 - **Isolation.** Publishing one container limits what visitors can reach, but not what that container can reach if someone breaks into it. Give the app its own Docker networks, have the Pi’s firewall block them from the home network, and never mount the Docker socket.
 
 The site goes down when the home power or internet does. That is fine for a first version. Everything on the Pi runs from one Docker Compose file, so moving to a paid host later means starting the same containers there and changing one address. Render would cost [about $20 a month](https://render.com/pricing.md) plus storage.

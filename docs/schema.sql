@@ -209,7 +209,7 @@ CREATE TABLE import_name (           -- one row per distinct name + team in the 
   batch_id      bigint NOT NULL REFERENCES import_batch ON DELETE CASCADE,
   printed_name  text NOT NULL,
   printed_team  text NOT NULL DEFAULT '',
-  candidates    jsonb NOT NULL DEFAULT '[]',  -- [{person_id, score, reasons}]
+  candidates    jsonb NOT NULL DEFAULT '[]',  -- [{person_id, evidence, on_team}]
   person_id     bigint REFERENCES person,
   decision      text NOT NULL DEFAULT 'pending' CHECK (decision IN ('pending', 'auto', 'confirmed', 'created')),
   UNIQUE (batch_id, printed_name, printed_team),

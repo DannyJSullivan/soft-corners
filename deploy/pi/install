@@ -14,20 +14,23 @@ stop() { printf '%s\n' "$1" >&2; exit 1; }
 while IFS= read -r name; do
   grep -qE "^$name=.+" "$settings" || stop "Fill in $name in .env.prod."
 done < <(grep -oE '^[A-Z_]+' "$here/env.example")
+! grep -q 'AGE-SECRET-KEY' "$settings" || stop 'Take the private backup key out of .env.prod. Only the public one goes there.'
 ! grep -q 'YOUR-' "$settings" || stop 'Some settings in .env.prod still say YOUR-.'
 
 ssh "$pi" "mkdir -p $folder"
 # Only you can read the settings, from the moment the file exists.
 ssh "$pi" "umask 077 && cat >$folder/.env.new && mv $folder/.env.new $folder/.env" <"$settings"
 scp -q "$here/compose.yaml" "$here/update" "$pi:$folder/"
-scp -q "$here"/soft-corners-update.{service,timer} "$pi:$folder/"
+scp -q "$here"/soft-corners-{update,backup}.{service,timer} "$pi:$folder/"
 
 ssh "$pi" "set -e
   cd $folder
   chmod 755 update
+  # The container writes here as \"nobody\". You can read the files, which are encrypted.
+  sudo install -d -o 65534 -g 65534 -m 755 backups
   sudo ./update --again
-  sed -i \"s|FOLDER|\$PWD|\" soft-corners-update.service
-  sudo mv soft-corners-update.service soft-corners-update.timer /etc/systemd/system/
-  sudo chown root:root /etc/systemd/system/soft-corners-update.*
+  sed -i \"s|FOLDER|\$PWD|\" soft-corners-update.service soft-corners-backup.service
+  sudo chown root:root soft-corners-*.service soft-corners-*.timer
+  sudo mv soft-corners-*.service soft-corners-*.timer /etc/systemd/system/
   sudo systemctl daemon-reload
-  sudo systemctl enable --now soft-corners-update.timer"
+  sudo systemctl enable --now soft-corners-update.timer soft-corners-backup.timer"
