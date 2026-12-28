@@ -1,6 +1,6 @@
 -- Soft Corners, a sports card inventory app: the first design of the tables, kept for reference.
 -- The real schema is the Django models and migrations in api/. Change those, not this file.
--- Postgres 16 or later. Baseball first; nothing in the catalog tables is baseball-only.
+-- Postgres 18. Baseball first; nothing in the catalog tables is baseball-only.
 -- Every table has a single-column key, because Django's admin cannot use composite primary keys.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS unaccent;

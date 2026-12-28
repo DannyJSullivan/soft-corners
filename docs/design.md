@@ -112,7 +112,7 @@ People and teams are linked to cards through two separate tables, `card_person` 
 
 `card_person` also stores the name exactly as printed and whether that person signed the card, which dual autographs need. A person is not tied to a sport, so a two-sport athlete stays one person.
 
-The complete schema is in [schema.sql](schema.sql). It loads in Postgres 16. Test data for all four card types above loaded correctly, and ten kinds of bad data were rejected as intended.
+The complete schema is in [schema.sql](schema.sql). It was tested in Postgres 16, and the app now runs on 18. Test data for all four card types above loaded correctly, and ten kinds of bad data were rejected as intended.
 
 ## Inventory data model
 
@@ -355,7 +355,7 @@ The cost is that public card and player pages would rank less well in search eng
 | Backend framework | Django 6.1 | Accounts, permissions, database changes and admin screens come with it |
 | API | Django Ninja | Typed requests, and an OpenAPI description of every call |
 | Web app | React 19, Vite 8, TanStack Router, in TypeScript | Search filters live in the URL, so any search can be shared. Its types are generated from the OpenAPI description |
-| Database | Postgres 16 or later | The data is highly relational, and search runs in it too |
+| Database | Postgres 18 | The data is highly relational, and search runs in it too |
 | Jobs | A scheduled command, with its times in one setting | A worker that keeps checking for jobs would use up the free database’s monthly hours. Procrastinate can be added if a queue is needed |
 | Login | django-allauth | Open source, and stores users in your own database. People sign in with a username or an email |
 | Reading PDFs | pdfplumber | MIT license, like the app |
@@ -371,6 +371,7 @@ Use one repo. A change to a card field often touches the database, API and scree
 ```
 api/            the Django API, one folder per feature
 web/            the React app
+deploy/pi/      what runs the API and the admin site on the Pi
 docs/           this design, the architecture, the build plan and the screens
 importer/       the set sheet reader, until step 5 moves it into api/
 CLAUDE.md       the rules Claude Code follows
@@ -389,10 +390,10 @@ The [data model and code structure doc](architecture.md) compares database hosts
 - **Public access.** Use [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) to publish only the API’s port. It opens no ports on the router, hides the home IP address, and Tailscale cannot read the traffic. Its ts.net address does not matter, because visitors only see the Vercel address. It is in beta and has fixed bandwidth limits. If those become a problem, switch to [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/llms-full.txt), which needs a domain.
 - **One address.** Vercel [forwards](https://vercel.com/docs/routing/rewrites) everything under /api to the Pi. The browser sees one site, so sign-in needs only one simple cookie. Vercel adds a secret header, and the API rejects requests without it.
 - **Caching.** Vercel caches forwarded responses when their headers allow it. Every signed-in response must send “private, no-store”, or one user could see another’s inventory. This needs an automated test.
-- **Admin.** Funnel publishes everything on the port it is given, so the admin site cannot share the API’s port. Run it as a second container from the same image, on its own port, and open that port only inside Tailscale. The set import pages belong here too, so nothing on the public API can change the catalog.
-- **Storage.** The database is on Neon’s free plan, in Northern Virginia. It has 1 GB of storage and about 400 running hours a month. Nothing on the Pi is irreplaceable. Photos go straight from the browser to [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/index.md), which is free up to 10 GB.
-- **Backups.** Send an encrypted copy of the database to R2 every night, delete copies after 30 days, and practice a restore before launch.
-- **Isolation.** Publishing one container limits what visitors can reach, but not what that container can reach if someone breaks into it. Give the app its own Docker network, add a firewall rule that blocks it from the home network, and never mount the Docker socket.
+- **Admin.** Keep the admin site off the public port completely. Run it as a second container from the same image, on its own port, and open that port only inside Tailscale. The set import pages belong here too, so nothing on the public API can change the catalog.
+- **Storage.** The database is on Neon’s free plan, in Ohio. It has 1 GB of storage and about 400 running hours a month. Nothing on the Pi is irreplaceable. Photos go straight from the browser to [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/index.md), which is free up to 10 GB.
+- **Backups.** From step 6, when the first data that is hard to recreate arrives, send an encrypted copy of the database to R2 every night, delete copies after 30 days, and practice a restore before launch.
+- **Isolation.** Publishing one container limits what visitors can reach, but not what that container can reach if someone breaks into it. Give the app its own Docker networks, have the Pi’s firewall block them from the home network, and never mount the Docker socket.
 
 The site goes down when the home power or internet does. That is fine for a first version. Everything on the Pi runs from one Docker Compose file, so moving to a paid host later means starting the same containers there and changing one address. Render would cost [about $20 a month](https://render.com/pricing.md) plus storage.
 

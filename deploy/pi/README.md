@@ -1,0 +1,51 @@
+# Putting Soft Corners online
+
+Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the API and the admin site, and Neon holds the database. Everything deploys from the `prod` branch: Vercel builds the web app, GitHub builds the API's image, and the Pi looks for a new image every five minutes.
+
+| File | What it does |
+| --- | --- |
+| `env.example` | The live settings to fill in |
+| `install` | Run on your computer. Copies the settings and these files to the Pi, then starts the site |
+| `compose.yaml` | The API and admin containers |
+| `update` | Run by the Pi. Downloads, migrates and restarts |
+| `soft-corners-update.*` | Runs `update` every five minutes |
+
+A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
+
+## Set it up
+
+The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks with a certain name prefix away from the Pi and the home network.
+
+1. **Vercel.** Make a project from this repo with `web` as its root directory and `prod` as its production branch. Add two environment variables, for Production only:
+   - `API_URL`: the Pi's public address, such as `https://YOUR-PI.YOUR-TAILNET.ts.net:10000`, with no slash at the end
+   - `API_SECRET`: a new key from `openssl rand -hex 32`, marked sensitive
+2. **Image.** Merge to `prod`. When the `image` check has finished, open the package on GitHub and make it public, so the Pi can download it without an account. You only do this once.
+3. **Settings.** Copy `env.example` to `.env.prod` in the root of the repo and fill it in.
+4. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
+5. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
+
+   ```sh
+   tailscale serve status
+   tailscale serve status --json > ~/tailscale-before-soft-corners.json
+   sudo tailscale funnel --bg --https=10000 --set-path=/api http://127.0.0.1:18085/api
+   sudo tailscale serve --bg --https=ADMIN_PORT http://127.0.0.1:18086
+   ```
+
+   To undo the first: `sudo tailscale funnel --https=10000 --set-path=/api off`.
+6. **Your account.** In the folder on the Pi, run `sudo docker compose exec admin python manage.py createsuperuser`.
+
+## Check it
+
+| Check | What should happen |
+| --- | --- |
+| Open the Vercel address on a phone with Wi-Fi and Tailscale off, and sign in | It works |
+| Open the admin address on the same phone, then again with Tailscale on | It fails, then works |
+| `curl -i https://YOUR-PI.YOUR-TAILNET.ts.net:10000/api/hello` | 403 |
+| On the Pi: `sudo docker compose exec api python -c "import socket; socket.create_connection(('ROUTER-IP', 80), 5)"` | It times out |
+| Type a wrong password for 11 different made-up names within a minute, then try once on a phone using mobile data | The computer says there were too many tries, and the phone only says the password is wrong |
+| Leave the site alone for ten minutes, then look at Neon and open a page | Neon is idle, and the page loads |
+| Merge something to `prod` and wait | The Pi runs the new commit |
+
+## When something is wrong
+
+On the Pi, `journalctl -u soft-corners-update` shows each update, and `sudo docker compose logs` in the folder shows the app. An update that fails is not tried again until there is a new image. To try the same one again, run `sudo ./update --again`.
