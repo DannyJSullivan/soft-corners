@@ -1,4 +1,4 @@
-"""The shape of people and rosters from outside. Integrations return these."""
+"""The shape of people, rosters and team names from outside. Integrations return the first two."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -33,3 +33,12 @@ class Roster:
     franchise_name: str  # today
     season: int
     players: tuple[RosterPlayer, ...]
+
+
+@dataclass(frozen=True)
+class ClubName:
+    """Another name of a club we have, and the years it was used."""
+
+    team_id: int  # the club under any of its names
+    first_year: int
+    last_year: int | None = None  # None = still in use

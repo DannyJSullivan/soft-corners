@@ -160,10 +160,108 @@ def test_what_the_catalog_cannot_hold_must_be_fixed(text):
     assert [problem.must_fix for problem in problems(text)] == [True]
 
 
-def test_a_variation_set_cannot_be_published_yet():
-    found = check(read_lines("## Vars | variation\n1 Ada Example - Owls"), ("variation",))
+VARIATIONS = """\
+release: 2025 Example Baseball
 
-    assert [(problem.line, problem.must_fix) for problem in found] == [(1, True)]
+## Base Set | base | 4 cards
+parallels: Confetti [found in: Example Mega; Example Tin], Red /10 [only: 1; 2] [found in: Example Mega]
+1 Ada Example - Springfield Owls RC
+2 [Team Card] - Springfield Owls
+3 [League Leaders] Ada Example - Springfield Owls
+Ben Sample - no team
+4 [Checklist] - no team
+
+## Mirror Variations | variation | 1 cards | /5 | varies Base Set
+1 Cy Tester - no team
+"""
+
+
+def test_titles_missing_teams_variations_and_where_a_parallel_is_found():
+    sheet = parse(VARIATIONS)
+    base, mirror = sheet.sets
+
+    assert [(c.title, c.people, c.team) for c in base.cards] == [
+        ("", [("Ada Example", "Springfield Owls")], ""),
+        ("Team Card", [], "Springfield Owls"),
+        ("League Leaders", [("Ada Example", "Springfield Owls"), ("Ben Sample", "")], ""),
+        ("Checklist", [], ""),
+    ]
+    assert [(p.name, p.run, p.cards, p.found_in) for p in base.parallels] == [
+        ("Confetti", None, [], ["Example Mega", "Example Tin"]),
+        ("Red", 10, ["1", "2"], ["Example Mega"]),
+    ]
+    assert (base.varies, mirror.varies, mirror.run) == (None, "Base Set", 5)
+    assert sheet.names == [("Ada Example", "Springfield Owls"), ("Ben Sample", ""), ("Cy Tester", "")]
+    assert sheet.teams == ["Springfield Owls"]
+    assert render(sheet) == VARIATIONS
+    assert [(problem.line, problem.must_fix) for problem in check(read_lines(VARIATIONS), ("base", "variation"))] == [
+        (11, False)  # the variation shows someone else
+    ]
+
+
+def test_variation_cards_that_differ_from_the_regular_ones_are_reported_once_per_set():
+    base = "\n".join(["## Base Set | base", *(f"{n} Player Number{n} - Owls" for n in range(1, 9)), "9 [Team Card] - Owls"])
+    legends = "\n".join(f"{n} Someone Else{n} - Owls" for n in range(1, 8))
+    text = f"{base}\n## Vars | variation | varies Base Set\n{legends}\n8 Player Number8 - Otters\n9 [Team Card] - Owls\n"
+
+    (found,) = [p for p in check(read_lines(text), ("base", "variation")) if p.text.startswith("Vars")]
+
+    assert found.text == (
+        "Vars: 7 of 9 cards aren't linked to a card in Base Set, because none there has the same number and player: "
+        "1, 2, 3, 4, 5 and more"
+    )
+
+
+def test_only_a_card_with_a_title_can_leave_out_its_player():
+    lines = read_lines("## A | base\n1 - Owls\n2 Ada Example - Owls\n- Otters\n[Leaders] Ben Sample - Otters")
+
+    assert [line.number for line in lines if line.parsed is None] == [2, 4, 5]
+
+
+def test_a_team_nobody_has_said_yet_must_be_fixed():
+    text = "## Base Set | base\n1 [Leaders] Ada Example - Owls\nBen Sample - ?\n2 [Team Card] - ?"
+
+    assert [(p.text, p.line, p.must_fix) for p in problems(text)] == [
+        ('Base Set: card 1 doesn\'t say the team of Ben Sample. Write it, or "no team"', 2, True),
+        ('Base Set: card 2 doesn\'t say the team. Write it, or "no team"', 4, True),
+    ]
+    assert parse(text).names == [("Ada Example", "Owls")]
+    assert parse(text).teams == ["Owls"]
+
+
+@pytest.mark.parametrize(
+    "heading, why",
+    [
+        ("Vars | variation", "doesn't say which set it varies"),
+        ("Vars | variation | varies Other", "varies Other, which is not in the sheet"),
+        ("Vars | variation | varies More", "varies More, which is a variation too"),
+        ("Vars | base | varies Base Set", "only a variation set can vary"),
+    ],
+)
+def test_a_variation_set_says_which_set_it_varies(heading, why):
+    sets = ["Base Set | base", "More | variation | varies Base Set", heading]
+    text = "\n".join(f"## {name}\n1 Ada Example - Owls" for name in sets)
+
+    (found,) = check(read_lines(text), ("base", "variation"))
+
+    assert why in found.text and (found.line, found.must_fix) == (5, True)
+
+
+def test_a_bracket_that_cannot_be_read_is_not_part_of_a_parallels_name():
+    (found,) = in_base_set("parallels: Gold [onyl: 1]", "1 Ada Example - Owls")
+
+    assert "brackets" in found.text and found.must_fix
+
+
+def test_rows_saved_before_titles_can_still_be_read():
+    lines = read_lines(SHEET)
+    for line in lines:
+        for key in ("title", "varies"):
+            line.parsed.pop(key, None)
+        for parallel in line.parsed.get("parallels", []):
+            del parallel["found_in"]
+
+    assert assemble(lines) == parse(SHEET)
 
 
 def test_the_season_is_written_as_the_release_writes_it():

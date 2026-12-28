@@ -10,9 +10,9 @@ from catalog.models import SetKind
 from catalog.queries import has_release
 from importing.models import BatchStatus, Decision, ImportBatch, ImportName, ImportRow, ImportTeam
 from importing.rules import page
-from importing.rules.sheet import CardSet, Line, Problem, Sheet, assemble, must_fix, parse
+from importing.rules.sheet import CardSet, Line, Problem, Sheet, assemble, must_fix, name_and_team, parse
 from people.queries import PersonSummary, normed, person_summaries, team_names
-from people.rules import Candidate, Confirmed, Evidence, roster_seasons, squash, suggest
+from people.rules import Candidate, Confirmed, Evidence, is_likely, squash, suggest
 
 WHY = {
     Evidence.TEAM: "More than one person fits, or someone new does since you last decided",
@@ -22,6 +22,7 @@ WHY = {
     Evidence.SIMILAR: "Not found. These people on that team have a similar name",
     None: "Not found",
 }
+WHY_WITHOUT_TEAM = "The name is known, but the card shows no team to check it against"
 
 DECIDED = (Decision.CONFIRMED, Decision.CREATED)
 
@@ -91,7 +92,7 @@ class BatchSummary:
 
     @property
     def teams(self) -> int:
-        return len({team for s in self.sets for card in s.cards for _, team in card.people})
+        return len(Sheet(sets=self.sets).teams)
 
     @property
     def problems(self) -> list[Problem]:
@@ -160,7 +161,10 @@ def _same_person_twice(sheet: Sheet, people: dict, teams: dict) -> list[str]:
     problems = []
     for s in sheet.sets:
         for card in s.cards:
-            linked = Counter((people[name, team], teams.get(team)) for name, team in card.people)
+            # None = not decided yet, or "?". A card without teams can't show one person twice either.
+            linked = Counter(
+                (people.get((name, team)), teams.get(team) if team else "") for name, team in card.people
+            )
             if any(count > 1 and None not in pair for pair, count in linked.items()):
                 printed = " and ".join(name for name, _ in card.people)
                 problems.append(f"{s.name}, card {card.number}: {printed} can't be the same person.")
@@ -194,6 +198,10 @@ class NameToReview:
     suggested_id: int | None = None  # who it most likely is, for an admin to agree with
 
     @property
+    def printed(self) -> str:
+        return name_and_team(self.printed_name, self.printed_team)
+
+    @property
     def evidence(self) -> Evidence | None:
         """What the best choice has going for it. None = nobody has the name or one like it."""
         return self.choices[0].evidence if self.choices else None
@@ -204,6 +212,8 @@ class NameToReview:
 
     @property
     def why(self) -> str:
+        if self.evidence == Evidence.NO_ROSTER and not self.printed_team:
+            return WHY_WITHOUT_TEAM
         return WHY[self.evidence]
 
 
@@ -226,6 +236,10 @@ class Link:
     printed_name: str
     printed_team: str
     person: PersonSummary
+
+    @property
+    def printed(self) -> str:
+        return name_and_team(self.printed_name, self.printed_team)
 
 
 def _found(evidence: Collection[str]) -> bool:
@@ -260,7 +274,7 @@ def _names(batch_id: int, decided: bool) -> list[NameToReview]:
     names = list(ImportName.objects.filter(batch=batch_id, person__isnull=not decided).order_by("pk"))
     linked = {name.person_id for name in names if name.person_id}
     people = person_summaries(linked | {c["person_id"] for name in names for c in name.candidates})
-    on_roster = set() if decided else _on_roster(batch_id, people)
+    likely = set() if decided else _likely(batch_id, people)
 
     def choices(name: ImportName) -> list[Choice]:
         # Someone added by mistake can be gone again.
@@ -278,18 +292,21 @@ def _names(batch_id: int, decided: bool) -> list[NameToReview]:
             choices(name),
             name.person_id,
             Decision(name.decision),
-            suggest([Candidate(**c) for c in name.candidates if c["person_id"] in people], on_roster),
+            suggest([Candidate(**c) for c in name.candidates if c["person_id"] in people], name.printed_team, likely),
         )
         for name in names
     ]
 
 
-def _on_roster(batch_id: int, people: dict[int, PersonSummary]) -> set[int]:
-    """The people who were on any team in the seasons that count for this import."""
+def _likely(batch_id: int, people: dict[int, PersonSummary]) -> set[int]:
+    """The people this import's release would show."""
     start = ImportBatch.objects.values_list(Left("sheet", 300), flat=True).get(pk=batch_id)
     year = parse(start).year
-    seasons = roster_seasons(year) if year else ()
-    return {pk for pk, person in people.items() if any(season in seasons for _, season in person.teams)}
+    if year is None:
+        return set()
+    return {
+        pk for pk, person in people.items() if is_likely(year, [season for _, season in person.teams], person.last_year)
+    }
 
 
 def review_teams(batch_id: int, decided: bool) -> list[TeamToReview]:
@@ -337,9 +354,14 @@ def links_to_check(batch_id: int, count: int) -> list[Link]:
 
 
 def confirmed_names(printed: Collection[tuple[str, str]]) -> dict[tuple[str, str], Confirmed]:
-    """What an admin last decided for the same names and teams, on any sheet."""
+    """What an admin last decided for the same names and teams, on any sheet.
+
+    A name without a team is asked about on every sheet, because the name alone proves nothing.
+    """
+    printed = [(name, team) for name, team in printed if team]
     rows = list(
         ImportName.objects.filter(decision__in=DECIDED)
+        .exclude(printed_team="")
         .order_by("pk")
         .values_list("printed_name", "printed_team", "person_id", "candidates")
     )

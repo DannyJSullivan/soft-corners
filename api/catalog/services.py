@@ -14,7 +14,7 @@ from catalog.models import (
     ReleaseStatus,
     SetKind,
 )
-from catalog.ports import NewRelease
+from catalog.ports import NewRelease, NewSet
 from catalog.rules import BASE, number_sort, slug
 
 SIGNED = {SetKind.AUTOGRAPH, SetKind.AUTO_RELIC}
@@ -38,26 +38,47 @@ def add_release(new: NewRelease) -> tuple[Release, dict[tuple[str, str], Card]]:
             released_on=new.released_on,
             status=ReleaseStatus.PUBLISHED,
         )
-        sets = {s.name: CardSet(release=release, key=slug(s.name), name=s.name, kind=s.kind) for s in new.sets}
-        CardSet.objects.bulk_create(sets.values())
+        sets, cards = {}, {}
+        # A variation points at the set it varies, and its cards at that set's cards.
+        _add_sets(release, [s for s in new.sets if not s.varies], sets, cards)
+        _add_sets(release, [s for s in new.sets if s.varies], sets, cards, {s.name: s for s in new.sets})
+        _add_people_and_teams(new, cards)
+        _add_variants(new, sets, cards)
+    return release, cards
 
-        cards = {
-            (s.name, card.number): Card(
+
+def _add_sets(
+    release: Release,
+    new_sets: list[NewSet],
+    sets: dict[str, CardSet],
+    cards: dict[tuple[str, str], Card],
+    varied: dict[str, NewSet] | None = None,
+) -> None:
+    """Saves these sets with their cards, and adds them to `sets` and `cards`."""
+    for s in new_sets:
+        parent = sets[s.varies] if s.varies else None
+        sets[s.name] = CardSet(release=release, key=slug(s.name), name=s.name, kind=s.kind, parent_set=parent)
+    CardSet.objects.bulk_create(sets[s.name] for s in new_sets)
+
+    added = {}
+    for s in new_sets:
+        regular = {card.number: card for card in varied[s.varies].cards} if s.varies else {}
+        for card in s.cards:
+            # Some variations show someone else than the regular card with their number.
+            same = card.number in regular and card.shows_the_same_as(regular[card.number])
+            added[s.name, card.number] = Card(
                 set=sets[s.name],
                 number=card.number,
                 number_sort=number_sort(card.number),
+                title=card.title or None,
+                variation_of_card=cards[s.varies, card.number] if same else None,
                 is_rookie=card.is_rookie,
                 marks=list(card.marks),
                 has_autograph=s.kind in SIGNED,
                 has_relic=s.kind in WITH_RELIC,
             )
-            for s in new.sets
-            for card in s.cards
-        }
-        Card.objects.bulk_create(cards.values(), batch_size=BATCH)
-        _add_people_and_teams(new, cards)
-        _add_variants(new, sets, cards)
-    return release, cards
+    Card.objects.bulk_create(added.values(), batch_size=BATCH)
+    cards |= added
 
 
 def _add_people_and_teams(new: NewRelease, cards: dict[tuple[str, str], Card]) -> None:
@@ -73,7 +94,11 @@ def _add_people_and_teams(new: NewRelease, cards: dict[tuple[str, str], Card]) -
                 CardPerson(card=saved, position=n, person_id=person, printed_name=name, signed=s.kind in SIGNED)
                 for n, (person, name) in enumerate(names.items(), 1)
             ]
-            teams += [CardTeam(card=saved, team_id=p.team_id, person_id=p.person_id) for p in card.people]
+            teams += [
+                CardTeam(card=saved, team_id=p.team_id, person_id=p.person_id) for p in card.people if p.team_id
+            ]
+            if card.team_id:
+                teams.append(CardTeam(card=saved, team_id=card.team_id))
     CardPerson.objects.bulk_create(people, batch_size=BATCH)
     CardTeam.objects.bulk_create(teams, batch_size=BATCH)
 
@@ -87,7 +112,9 @@ def _add_variants(new: NewRelease, sets: dict[str, CardSet], cards: dict[tuple[s
         parallels.append(regular)
         made.append((regular, [cards[s.name, number] for number in numbers]))
         for order, p in enumerate(s.parallels, 1):
-            parallel = Parallel(set=card_set, name=p.name, print_run=p.print_run, sort_order=order)
+            parallel = Parallel(
+                set=card_set, name=p.name, print_run=p.print_run, found_in=list(p.found_in), sort_order=order
+            )
             parallels.append(parallel)
             made.append((parallel, [cards[s.name, number] for number in numbers if number in p.numbers]))
     Parallel.objects.bulk_create(parallels, batch_size=BATCH)

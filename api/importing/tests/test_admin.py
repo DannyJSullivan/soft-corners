@@ -138,6 +138,40 @@ def test_a_team_can_be_a_new_name_for_another(browser, batch):
     assert (team.name, team.franchise.name) == ("ACL Owls", "Springfield Owls")
 
 
+def test_a_team_can_be_an_old_name_for_another(browser, batch):
+    (acl,) = ids(ImportTeam, batch, printed_team="ACL Owls")
+    field = f"team-{acl}"
+
+    # Refused, and what was typed stays.
+    answer = {field: "old", f"{field}-old": "Springfield Owls", f"{field}-first": "1957", f"{field}-last": "19x"}
+    page = text(browser.post(url(batch, "review/teams"), answer))
+    assert "ACL Owls: type the first and last year it had this name" in page
+    assert f'name="{field}" value="old" checked' in page
+    assert all(f'name="{box}" value="{value}"' in page for box, value in answer.items() if box != field)
+    # Typing counts without picking the choice.
+    page = text(browser.post(url(batch, "review/teams"), {f"{field}-first": "1932"}))
+    assert "ACL Owls: type another name of the club" in page
+
+    browser.post(url(batch, "review/teams"), answer | {field: "old", f"{field}-first": "1932", f"{field}-last": "1957"})
+    team = ImportTeam.objects.get(pk=acl).team
+    assert (team.first_year, team.last_year, team.franchise.name) == (1932, 1957, "Springfield Owls")
+
+
+def test_the_pages_say_no_team_and_which_set_varies(browser):
+    sheet = "release: 2025 Example\n## A | base\n1 Ada Example - Springfield Owls\n2 [Guest] Ben Sample - no team"
+    sheet += "\n## B | variation | varies A\n1 Ada Example - Springfield Owls"
+    batch = services.save_sheet(sheet, "Example Site")
+    services.match_names(batch.pk)
+
+    page = text(browser.get(url(batch, "review/names")))
+    assert "<legend>Ben Sample - no team</legend>" in page and "shows no team to check it against" in page
+    assert "<h2>Suggested</h2>" not in page and "checked" not in page
+    assert 'Variation <span class="quiet">of A</span>' in text(browser.get(url(batch, "check")))
+
+    services.save_answers(batch.pk, {pk: services.Answer(new=True) for pk in ids(ImportName, batch, printed_team="")}, {})
+    assert "<strong>Ben Sample - no team</strong>" in text(browser.get(url(batch, "review/linked-names")))
+
+
 def test_a_sheet_that_is_already_saved_links_to_the_other_import(browser, batch):
     batch.refresh_from_db()
     other = services.save_page(PAGE, "Example Site", category_id=1)

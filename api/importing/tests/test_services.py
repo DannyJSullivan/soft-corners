@@ -26,6 +26,7 @@ def test_saves_every_line_and_each_name_once():
     assert rows.get(line_no=7).parsed == {
         "type": "card",
         "number": "EX-2",
+        "title": "",
         "player": "Ben Sample",
         "team": "Rivertown Otters",
         "rookie": True,

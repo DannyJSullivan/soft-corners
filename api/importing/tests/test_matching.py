@@ -4,9 +4,9 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from importing.models import BatchStatus, Decision, ImportBatch, ImportName
-from importing.queries import WHY, NameCounts, links_to_check, name_counts, pending_names
+from importing.queries import WHY, WHY_WITHOUT_TEAM, NameCounts, links_to_check, name_counts, pending_names
 from importing.services import ImportRefused, confirm_name, match_names, save_sheet
-from people.models import Person, PersonAlias, PersonExternalId
+from people.models import Person, PersonAlias
 from people.ports import RegisterPerson, Roster, RosterPlayer
 from people.rules import Evidence
 from people.services import load_register, load_rosters
@@ -80,7 +80,7 @@ def test_links_what_is_certain_and_leaves_the_rest_pending():
 
 def test_a_reason_ends_without_a_period():
     # The pages add one.
-    assert not [why for why in WHY.values() if why.endswith(".")]
+    assert not [why for why in [*WHY.values(), WHY_WITHOUT_TEAM] if why.endswith(".")]
 
 
 def test_a_roster_from_another_year_proves_nothing():
@@ -97,6 +97,39 @@ def test_a_player_from_other_seasons_is_not_suggested():
     assert name.suggested_id == person("4").pk
     (name,) = pending_names(matched("Cy Tester - ACL Owls", release="2024 Example Baseball"))
     assert name.suggested_id is None
+
+
+def test_a_retired_player_is_suggested_when_the_card_shows_a_team():
+    load_register(
+        [
+            RegisterPerson("20", "Old Timer", last_year=1956),
+            RegisterPerson("21", "Common Name", last_year=1930),
+            RegisterPerson("22", "Common Name", last_year=1990),
+        ]
+    )
+    batch = matched("Old Timer - Rivertown Robins", "Old Timer - no team", "Common Name - Rivertown Robins")
+
+    names = {(name.printed, name.suggested_id) for name in pending_names(batch)}
+    assert names == {
+        ("Old Timer - Rivertown Robins", person("20").pk),
+        ("Old Timer - no team", None),
+        ("Common Name - Rivertown Robins", None),
+    }
+    # It stays a suggestion.
+    assert name_counts(batch).linked == 0
+    assert {name.why for name in pending_names(batch) if not name.printed_team} == {WHY_WITHOUT_TEAM}
+
+
+def test_a_name_without_a_team_is_asked_about_on_every_sheet():
+    confirm_name(only(matched("Ben Sample - no team")).pk, person("3").pk)
+
+    again = matched("Ben Sample - no team", release="2025 Example Update")
+
+    assert only(again).decision == Decision.PENDING
+    # An answer is still kept when its own sheet is matched again.
+    confirm_name(only(again).pk, person("3").pk)
+    match_names(again)
+    assert only(again).decision == Decision.CONFIRMED
 
 
 def test_matching_again_uses_new_rosters_and_keeps_your_decisions():

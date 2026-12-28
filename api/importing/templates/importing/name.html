@@ -1,8 +1,8 @@
 {% if decided %}<details class="panel decision">
-  <summary><strong>{{ row.printed_name }}</strong> - {{ row.printed_team }} {% include "importing/decision.html" %}
+  <summary><strong>{{ row.printed }}</strong> {% include "importing/decision.html" %}
     {% for choice in row.choices %}{% if choice.person.id == row.person_id %}<span class="linked">{{ choice.person.name }} {% include "importing/person.html" with person=choice.person %}</span>{% endif %}{% endfor %}</summary>
 {% else %}<fieldset class="panel decision">
-  <legend>{{ row.printed_name }} - {{ row.printed_team }}</legend>
+  <legend>{{ row.printed }}</legend>
   <p class="quiet">{{ row.why }}.</p>
 {% endif %}
 {% if not batch.is_finished %}
@@ -11,7 +11,7 @@
     {% include "importing/person.html" with person=choice.person %}</div>
   {% endfor %}
   <label class="choice"><input type="radio" name="{{ field }}" value="typed" {% if picked == "typed" %}checked{% endif %}> Someone else, with MLB ID:
-    <input type="text" name="{{ field }}-typed" value="{{ typed }}" inputmode="numeric" autocomplete="off" aria-label="MLB ID"></label>
+    <input type="text" name="{{ field }}-typed" value="{{ boxes.typed }}" inputmode="numeric" autocomplete="off" aria-label="MLB ID"></label>
   <label class="choice"><input type="radio" name="{{ field }}" value="new" {% if picked == "new" %}checked{% endif %}> Add “{{ row.printed_name }}” as a new person</label>
   {% if row.suggested_id %}<label class="choice"><input type="radio" name="{{ field }}" value="" {% if not picked %}checked{% endif %}> Decide later</label>{% endif %}
 {% endif %}

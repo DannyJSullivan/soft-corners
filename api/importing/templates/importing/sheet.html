@@ -3,6 +3,19 @@
 <form class="panel" method="post">{% csrf_token %}
   <h2><label for="sheet">The set sheet</label></h2>
   <p>A set starts with “## name | kind | 200 cards | /25”. Its parallels are on one line, and each card is on its own line.</p>
+  <details>
+    <summary>How to write each part</summary>
+    <ul class="problems">
+      <li>A variation set’s heading ends with the set it varies: “| varies Base Set”.</li>
+      <li>A parallel of only some cards: “Gold /50 [only: 1; 2]” or “Gold /50 [except: 3]”.</li>
+      <li>A parallel from another product’s boxes: “Gold /50 [found in: Example Mega]”.</li>
+      <li>A card: “1 Ada Example - Springfield Owls”. Another player on it goes on the next line, without a number.</li>
+      <li>A card with a title: “2 [League Leaders] Ada Example - Springfield Owls”.</li>
+      <li>A card that shows a team and no player: “3 [Team Card] - Springfield Owls”.</li>
+      <li>“no team” means the card shows none. “?” means the page didn’t say, so replace it with the team.</li>
+      <li>RC, 1st or Pro Debut at the end of a line marks the card.</li>
+    </ul>
+  </details>
   <textarea id="sheet" name="sheet" rows="32" wrap="off" spellcheck="false" {% if batch.is_finished %}readonly{% endif %}>
 {{ sheet }}</textarea>
   {% if not batch.is_finished %}<button class="button default">Save and check again</button>{% endif %}
