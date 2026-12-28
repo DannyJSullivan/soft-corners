@@ -1,10 +1,10 @@
-"""Loads people and rosters, and saves spellings. Loading the same data again adds nothing."""
+"""Loads people and rosters, and saves what an admin adds. Loading the same data again adds nothing."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
 from django.db import transaction
-from django.db.models import Max, Min, Q
+from django.db.models import Exists, Max, Min, OuterRef, ProtectedError, Q
 
 from people.models import (
     Category,
@@ -110,17 +110,96 @@ def load_rosters(category: str, source: str, rosters: Iterable[Roster]) -> Roste
     return report
 
 
-def add_spelling(person: Person, spelling: str) -> None:
-    """Saves another way to write this person's name, unless it only differs in punctuation."""
-    known = [person.display_name, *person.personalias_set.values_list("alias", flat=True)]
-    plain = {text: squash(name) for text, name in normed([spelling, *known]).items()}
-    if plain[spelling] not in {plain[name] for name in known}:
-        PersonAlias.objects.create(person=person, alias=spelling)
+def add_spellings(spellings: Collection[tuple[int, str]]) -> None:
+    """Saves other ways to write people's names, unless they only differ in punctuation."""
+    people = {person for person, _ in spellings}
+    known = [
+        *Person.objects.filter(pk__in=people).values_list("pk", "display_name"),
+        *PersonAlias.objects.filter(person__in=people).values_list("person_id", "alias"),
+    ]
+    plain = {text: squash(name) for text, name in normed([text for _, text in [*spellings, *known]]).items()}
+    seen, new = {(person, plain[name]) for person, name in known}, []
+    for person, spelling in spellings:
+        if (person, plain[spelling]) not in seen:
+            seen.add((person, plain[spelling]))
+            new.append(PersonAlias(person_id=person, alias=spelling))
+    PersonAlias.objects.bulk_create(new)
 
 
-def remove_spelling(person_id: int, spelling: str) -> None:
-    """For a spelling saved by mistake. If a roster uses it too, load_rosters adds it again."""
-    PersonAlias.objects.filter(person=person_id, alias=spelling).delete()
+def remove_spellings(spellings: Collection[tuple[int, str]]) -> None:
+    """For spellings saved by mistake. If a roster uses one too, load_rosters adds it again."""
+    aliases = PersonAlias.objects.filter(person__in={person for person, _ in spellings})
+    wrong = [pk for pk, *alias in aliases.values_list("pk", "person_id", "alias") if tuple(alias) in spellings]
+    PersonAlias.objects.filter(pk__in=wrong).delete()
+
+
+def add_people(names: Collection[str]) -> dict[str, int]:
+    """Adds people that no source has. Spellings of one name are one new person."""
+    plain = {text: squash(name) for text, name in normed(names).items()}
+    new = {}
+    for name in names:
+        new.setdefault(plain[name], Person(display_name=name))
+    Person.objects.bulk_create(new.values())
+    return {name: new[plain[name]].pk for name in names}
+
+
+def add_teams(category_id: int, names: Collection[str], year: int) -> dict[str, int]:
+    """Adds teams that no source has, such as rookie league ones, as they were named in this year."""
+    plain = {text: squash(name) for text, name in normed(names).items()}
+    first = {}
+    for name in names:
+        first.setdefault(plain[name], name)
+    saved = Franchise.objects.filter(category=category_id, name__in=first.values())
+    franchises = {franchise.name: franchise for franchise in saved}
+    new = [Franchise(category_id=category_id, name=name) for name in first.values() if name not in franchises]
+    Franchise.objects.bulk_create(new)
+    franchises |= {franchise.name: franchise for franchise in new}
+    teams = {key: Team(franchise=franchises[name], name=name, first_year=year) for key, name in first.items()}
+    Team.objects.bulk_create(teams.values())
+    return {name: teams[plain[name]].pk for name in names}
+
+
+def add_new_names(renamed: dict[str, int], year: int) -> dict[str, int]:
+    """Adds the name a club took in this year, given any team it was before. Returns the team of each name.
+
+    If the source changes the name too, load_rosters uses the same team.
+    """
+    clubs = dict(Team.objects.filter(pk__in=renamed.values()).values_list("pk", "franchise"))
+    saved = list(Team.objects.filter(franchise__in=clubs.values()).order_by("-pk"))
+    plain = {text: squash(name) for text, name in normed([*renamed, *(team.name for team in saved)]).items()}
+    teams = {(team.franchise_id, plain[team.name]): team for team in saved}
+    new = []
+    for name, old in renamed.items():
+        key = (clubs[old], plain[name])
+        if key not in teams:
+            teams[key] = Team(franchise_id=key[0], name=name, first_year=year)
+            new.append(teams[key])
+    Team.objects.bulk_create(new)
+    return {name: teams[clubs[old], plain[name]].pk for name, old in renamed.items()}
+
+
+def remove_if_unused(people: Collection[int] = (), teams: Collection[int] = ()) -> None:
+    """Takes back what add_people, add_teams and add_new_names added by mistake. It leaves anything that
+    is in use, and anything a source has an ID for."""
+    known = PersonExternalId.objects.filter(person=OuterRef("pk"))
+    for person in Person.objects.filter(~Exists(known), pk__in=people):
+        _delete_if_unused(person)
+    known = FranchiseExternalId.objects.filter(franchise=OuterRef("franchise"))
+    other_name = Team.objects.filter(franchise=OuterRef("franchise")).exclude(pk=OuterRef("pk"))
+    # A source's own team is in use by its rosters.
+    removable = Team.objects.filter(~Exists(known) | Exists(other_name), pk__in=teams)
+    for team in removable.select_related("franchise"):
+        if _delete_if_unused(team):
+            _delete_if_unused(team.franchise)
+
+
+def _delete_if_unused(row: Person | Team | Franchise) -> bool:
+    try:
+        with transaction.atomic():
+            row.delete()
+    except ProtectedError:
+        return False
+    return True
 
 
 def _bring_up_to_date(person: Person, entry: RegisterPerson) -> bool:

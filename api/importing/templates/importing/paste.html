@@ -1,0 +1,15 @@
+{% extends "importing/base.html" %}
+{% block page %}
+<form class="panel" method="post" enctype="multipart/form-data">{% csrf_token %}
+  {% include "importing/form.html" %}
+  <button class="button default">Save the page</button>
+</form>
+{% endblock %}
+{% block aside %}
+<section class="panel">
+  <h2>Which page to use</h2>
+  <p>Use one with every card on it, as lines like “1 Player - Team”. The card lines are copied from the page itself, so
+    they are never retyped.</p>
+  <p>A saved page or its HTML works best, because its headings show where each set starts.</p>
+</section>
+{% endblock %}

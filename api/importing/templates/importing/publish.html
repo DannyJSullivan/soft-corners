@@ -1,0 +1,28 @@
+{% extends "importing/base.html" %}
+{% block page %}
+{% if batch.is_finished %}
+<section class="panel"><p>This import is finished.</p></section>
+{% else %}
+<form class="panel" method="post">{% csrf_token %}
+  <h2>{{ title }}</h2>
+  <p>This adds the release, its cards and all their parallels to the catalog at once. If anything fails, nothing is saved.</p>
+  {% include "importing/form.html" %}
+  <datalist id="makers">{% for maker in makers %}<option value="{{ maker }}"></option>{% endfor %}</datalist>
+  <button class="button default" {% if blockers %}disabled{% endif %}>Publish release</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block aside %}
+{% if not batch.is_finished %}
+<section class="panel{% if blockers %} notice{% endif %}">
+  {% if blockers %}
+  <h2>Before you can publish</h2>
+  <ul class="problems">{% for blocker in blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>
+  <p><a class="button" href="{% url "admin:importing_importbatch_change" batch.pk %}">Go to what is left</a></p>
+  {% else %}
+  <h2>Ready</h2>
+  <p>Every name and team is decided, and the sheet has nothing to fix.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

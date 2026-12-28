@@ -112,7 +112,9 @@ People and teams are linked to cards through two separate tables, `card_person` 
 
 `card_person` also stores the name exactly as printed and whether that person signed the card, which dual autographs need. A person is not tied to a sport, so a two-sport athlete stays one person.
 
-The complete schema is in [schema.sql](schema.sql). It was tested in Postgres 16, and the app now runs on 18. Test data for all four card types above loaded correctly, and ten kinds of bad data were rejected as intended.
+A card also stores whether it is a rookie card, and a list of other marks: Bowman’s “1st” and Pro Debut. They are separate because one card can have several. Many checklists don’t print them, so a card without a mark can mean that nobody said.
+
+The migrations are the real schema. Its first version is in [schema.sql](schema.sql), which was tested in Postgres 16. The app now runs on 18. Test data for all four card types above loaded correctly, and ten kinds of bad data were rejected as intended.
 
 ## Inventory data model
 
@@ -146,7 +148,7 @@ Ben Sample - Rivertown Otters
 - The heading gives the set, its type, the number of cards the source claims, and the print run of the regular card.
 - A line without a card number adds another player to the card above it.
 - A parallel with no number, such as X-Fractor, has no slash.
-- RC at the end of a line marks a rookie card.
+- RC at the end of a line marks a rookie card. `1st` and `Pro Debut` there mark a card with Bowman’s “1st” or the Pro Debut mark, and a card can have several.
 - A parallel that covers part of a set lists its cards, as in `Gold /50 [only: 1; 2]`.
 
 The 2025 Topps Pro Debut spreadsheet was the test. Its 896 cards took 216 KB as a CSV file and 40 KB as a set sheet. The corrected sheet has 17 sets and 907 cards, and it loaded into the database as 9,467 card and parallel combinations in about a second.
@@ -165,12 +167,12 @@ Some mistakes still need a person. Dual Autographs had lost its Red and FoilFrac
 
 ### The import helper
 
-The helper is a small part of the API, in `importing/rules/page.py`, that will sit behind the admin import page. It needs no AI account, and it works like this:
+The helper is a small part of the API, in `importing/rules/page.py`, that sits behind the admin import pages. It needs no AI account, and it works like this:
 
 1. It reads the saved page and copies every card line itself.
 2. It writes a prompt with the headings, the notes on parallels, and three sample cards per section.
 3. AI answers with each section’s name, type, print run and parallels, or says to skip it.
-4. The tool joins that answer to the copied cards, writes the set sheet and lists anything to check.
+4. The tool joins that answer to the copied cards, writes the set sheet and lists anything to check. The admin can correct the sheet on its own page, and it is checked again.
 
 Because the AI never retypes a card, it cannot drop or misspell one. The tool also flags a print run or parallel that is not on the page, and compares the result with the page’s own team lists.
 
@@ -181,11 +183,11 @@ On the live [2025 Pro Debut page](https://www.checklistinsider.com/2025-topps-pr
 ### Import steps
 
 1. **Paste.** The admin pastes the page’s HTML or text, or uploads the saved page. The app keeps it, so every check can be repeated. The import has no release yet, because only publishing writes to the catalog.
-2. **Label.** The app shows a prompt to copy into any AI chat and a box for the answer. If the admin has added a Claude API key, one button does both. By estimate, that costs 10 to 25 cents a release.
+2. **Label.** The app shows a prompt to copy into any AI, such as a chat or a local model, and a box for the answer. It needs no account or key. The answer is saved with the import.
 3. **Check.** The checks above run, and problems are listed by line.
-4. **Match names.** Each distinct name and team is matched once per sheet, not once per card.
-5. **Review.** The admin sees the problems, each set’s parallels, and the uncertain names with candidates and reasons.
-6. **Publish.** The release, cards and variants are created together. If anything fails, nothing is saved.
+4. **Match names.** Each distinct name and team is matched once per sheet, not once per card. Teams come first, because a team is the evidence for its players.
+5. **Review.** The admin sees the problems, each set’s parallels, and the uncertain names with candidates and reasons. Teams that aren’t in the database are matched to one that is, or created.
+6. **Publish.** The admin adds the maker, the brand and the release date, if known. The release, cards and variants are created together. If anything fails, nothing is saved. A finished import can be read but not changed.
 
 Use the card maker’s own checklist for the cards when there is one, and hobby sites to fill in parallels. Topps lists [each league leader on a separate line](https://cdn.shopify.com/s/files/1/0662/9749/5709/files/2025_Topps_Series_1_BB_Checklist_-_updated.pdf?v=1784567528), so lines that share a card number are combined. Copy only facts such as names, numbers and print runs, not a site’s articles or pictures, and do not get around a paywall.
 
@@ -202,7 +204,11 @@ A name alone is never enough to link a player. There are two active Max Muncys, 
 | Only the suffix differs, such as a missing “Jr.” | Sent to review |
 | Nobody fits | Sent to review, with similar names from that team and a button to create the person |
 
+When a name goes to review, the page selects a suggestion if exactly one person has that name and they were on any team’s roster in those two years. The admin sees the suggested names together, can change or skip each one, and nothing is linked until they save. In Pro Debut that covers 51 of the 67 names left after the teams are decided.
+
 Accents, capitals, spaces and punctuation are ignored in names and teams. The year before counts because cards often show last year’s team: 79 of the 190 automatic links in Pro Debut needed it.
+
+Teams are matched the same way. One is linked when exactly one team had that name in the set’s year or the year before, or when you already answered for that name. The rest go to review, where the admin picks a team or creates it. A club that changed its name, such as the Tennessee Smokies becoming the Knoxville Smokies, gets a second team in the same franchise, so each card keeps the name it was printed with.
 
 Each confirmed spelling is saved as an alias, so the queue should shrink with every import. An alias still needs the team and year to agree. That would never happen for a rookie league team or a retired star, so the answer for a name and team is also reused, with no limit on the year. If a duplicate person slips through, an admin can merge the two and their cards move together.
 
@@ -321,7 +327,7 @@ The periods, minimum games and minimum sales are guesses until there is data to 
 Postgres is fast enough to handle search without a separate search server. In a test with made-up data for 300,000 cards and 3 million variants, every search took under 30 milliseconds on a 4-core machine.
 
 - **One box.** “2026 topps ohtani gold /50” is split into year, brand, player, color and print run. Anything not recognized is searched as text.
-- **Filters.** Year, brand, set, player, team, rookie, autograph, relic, color, print run, and “only cards I own”.
+- **Filters.** Year, brand, set, player, team, rookie, “1st”, Pro Debut, autograph, relic, color, print run, and “only cards I own”.
 - **Results by card.** Each card appears once, and its parallels open beneath it. Otherwise one player’s base card could fill several pages.
 - **Typos.** Misspelled names are matched by similarity. “ohtni” found Shohei Ohtani in the test, after loosening Postgres’s default match level.
 - **Player pages.** Because each player is one record, all their cards are one lookup, including leader and dual cards.
@@ -366,7 +372,7 @@ The cost is that public card and player pages would rank less well in search eng
 
 Java with Spring Boot would also work, but it has no ready-made admin screens, and those matter most in the first stage. TypeScript would give one language across the app. Python’s head start is worth more here.
 
-The schema has 35 tables, and Django can use all of them. Its admin cannot use tables whose key spans several columns, so every table now has a single `id`. Five foreign keys that span two columns stay as plain SQL in the first migrations. The database checks them at the end of each transaction, because Django deletes related rows one table at a time.
+The schema has 36 tables, and Django can use all of them. Its admin cannot use tables whose key spans several columns, so every table now has a single `id`. Five foreign keys that span two columns stay as plain SQL in the first migrations. The database checks them at the end of each transaction, because Django deletes related rows one table at a time.
 
 ### One repo
 
@@ -431,6 +437,7 @@ Photos should come early, because scanning and eBay listing both depend on them.
 - **Scanning.** Read the year and card number from the back, search the catalog, and ask the user to confirm. Telling parallels apart is the weak spot: CardSight AI marks [its own parallel detection as beta and baseball only](https://github.com/CardSightAI/cardsightai-sdk-node). The app should always ask which parallel it is.
 - **eBay listing.** The user connects their own eBay account, and the app fills in the title, photos, condition and grade. When the card sells, the sale details are filled in on the inventory item.
 - **Player news.** After each stats run, simple rules look for standout games, such as three home runs, ten strikeouts or a first MLB game. Each match becomes a short item on the player page, written from our own numbers. NatStat’s articles are not used. Users who own that player’s cards can choose to be told in the app, and later by email.
+- **Player scores.** Users score the players on a checklist, then sort by score to choose who to go after and track which of those cards they have. They pick a scale of 1–5, 1–10 or 1–100, and maybe one of their own. Scores are private to the user who gave them. Still to decide: whether a player has one score everywhere or one per checklist, and what happens to saved scores when the scale changes.
 - **Other sports.** Add a category and its teams, then link players to that sport’s stats. The card tables stay the same.
 - **Trading card games.** Sets, cards, finishes, inventory and prices carry over. Characters would need one new table, and game details such as cost or rarity fit in the card’s `attributes` field.
 

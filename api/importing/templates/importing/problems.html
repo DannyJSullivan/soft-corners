@@ -1,0 +1,6 @@
+{% comment %}`problems` in a list. One about a line links to that line in the sheet, while it can still change.{% endcomment %}
+<ul class="problems">
+  {% for problem in problems %}
+  <li>{% if problem.line %}{% if batch.is_finished %}Line {{ problem.line }}{% else %}<a href="{% url "admin:importing_sheet" batch.pk %}?line={{ problem.line|stringformat:"d" }}" data-line="{{ problem.line|stringformat:"d" }}">Line {{ problem.line }}</a>{% endif %}: {% endif %}{{ problem.text }}</li>
+  {% endfor %}
+</ul>

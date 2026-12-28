@@ -17,12 +17,12 @@ class Command(BaseCommand):
             batch = services.save_sheet(text, source_name)
         except UnicodeDecodeError:
             raise CommandError("The sheet is not a UTF-8 text file.") from None
-        except services.SheetRefused as error:
+        except services.ImportRefused as error:
             raise CommandError(str(error)) from None
 
         saved = queries.batch_summary(batch.pk)
         self.stdout.write(
-            f"Import {batch.pk}: {saved.sets} sets, {saved.cards} cards and {saved.combinations} card and "
+            f"Import {batch.pk}: {len(saved.sets)} sets, {saved.cards} cards and {saved.combinations} card and "
             f"parallel combinations, from {saved.lines} lines with {saved.names} different names"
         )
         self.stdout.write(f"{len(saved.problems)} things to check")

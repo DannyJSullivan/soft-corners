@@ -13,6 +13,6 @@ class Command(BaseCommand):
     def handle(self, name_id, person_id, **options):
         try:
             name = services.confirm_name(name_id, person_id)
-        except services.MatchRefused as error:
+        except services.ImportRefused as error:
             raise CommandError(str(error)) from None
         self.stdout.write(f"{name.printed_name} - {name.printed_team} is {name.person.display_name}")

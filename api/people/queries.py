@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
@@ -5,8 +6,8 @@ from datetime import date
 from django.db import connection
 from django.db.models import Func
 
-from people.models import Person, PersonAlias, PersonExternalId, PersonTeamSeason, Team
-from people.rules import Candidate, People, roster_seasons, squash
+from people.models import Category, Person, PersonAlias, PersonExternalId, PersonTeamSeason, Team
+from people.rules import Candidate, KnownTeam, People, pick_team, roster_seasons, squash, team_candidates
 
 MLB_ID = "mlbam"
 
@@ -22,6 +23,25 @@ class PersonSummary:
     last_year: int | None
     mlb_id: str | None = None
     teams: list[tuple[str, int]] = field(default_factory=list)  # (team, season), oldest first
+
+    @property
+    def seasons(self) -> str:
+        """'Hillview Herons 2024, 2025; Springfield Owls 2025'"""
+        by_team = {}
+        for team, season in self.teams:
+            by_team.setdefault(team, []).append(str(season))
+        return "; ".join(f"{team} {', '.join(years)}" for team, years in by_team.items())
+
+    @property
+    def page_url(self) -> str:
+        """Their page on MiLB.com, which majors players have too. "" = no MLB ID."""
+        return f"https://www.milb.com/player/{self.mlb_id}" if self.mlb_id else ""
+
+
+@dataclass(frozen=True)
+class TeamMatch:
+    team_id: int | None  # None = an admin has to decide
+    candidates: list[int]  # best first
 
 
 def norm(field_name: str) -> Func:
@@ -42,8 +62,14 @@ def missing_rosters(year: int) -> list[int]:
     return sorted(set(seasons) - set(loaded.distinct()))
 
 
-def find_people(printed: Collection[tuple[str, str]], year: int) -> dict[tuple[str, str], list[Candidate]]:
-    """Who each printed name and team could be, for a release from this year."""
+def find_people(
+    printed: Collection[tuple[str, str]], year: int, teams: dict[str, int] | None = None
+) -> dict[tuple[str, str], list[Candidate]]:
+    """Who each printed name and team could be, for a release from this year.
+
+    `teams` says which team a printed team is. One that isn't there is looked up by its name.
+    """
+    teams = teams or {}
     plain = normed([text for pair in printed for text in pair])
 
     # Everyone, because spaces, punctuation and suffixes are compared in rules.py. That is about
@@ -52,14 +78,53 @@ def find_people(printed: Collection[tuple[str, str]], year: int) -> dict[tuple[s
         *Person.objects.filter(merged_into=None).values_list("pk", norm("display_name")),
         *PersonAlias.objects.filter(person__merged_into=None).values_list("person_id", norm("alias")),
     ]
-    wanted = {squash(plain[team]) for _, team in printed}
-    teams = {pk: name for pk, name in Team.objects.values_list("pk", norm("name")) if squash(name) in wanted}
+    printed_as, wanted = defaultdict(set), defaultdict(set)  # the printed names of each team, and each spelling
+    for team in {team for _, team in printed}:
+        if team in teams:
+            printed_as[teams[team]].add(plain[team])
+        else:
+            wanted[squash(plain[team])].add(plain[team])
+    for pk, name in Team.objects.values_list("pk", norm("name")):
+        if squash(name) in wanted:
+            printed_as[pk] |= wanted[squash(name)]
     rosters = PersonTeamSeason.objects.filter(
-        team__in=teams, season__in=roster_seasons(year), person__merged_into=None
+        team__in=printed_as, season__in=roster_seasons(year), person__merged_into=None
     ).values_list("team_id", "person_id")
 
-    people = People(names, [(teams[team], person) for team, person in rosters])
+    people = People(names, [(name, person) for team, person in rosters for name in printed_as[team]])
     return {(name, team): people.candidates(plain[name], plain[team]) for name, team in printed}
+
+
+def find_teams(printed: Collection[str], category_id: int, year: int) -> dict[str, TeamMatch]:
+    """Which team each printed one is, for a release from this year."""
+    plain = normed(printed)
+    fields = ("pk", norm("name"), "first_year", "last_year")
+    teams = Team.objects.filter(franchise__category=category_id).order_by("pk")
+    known = [KnownTeam(*row) for row in teams.values_list(*fields)]
+    return {
+        name: TeamMatch(pick_team(plain[name], known, year), team_candidates(plain[name], known))
+        for name in printed
+    }
+
+
+def team_names(category_id: int) -> dict[int, str]:
+    """Every team of a sport."""
+    teams = Team.objects.filter(franchise__category=category_id).order_by("name", "pk")
+    return dict(teams.values_list("pk", "name"))
+
+
+def categories() -> list[tuple[int, str]]:
+    return list(Category.objects.order_by("pk").values_list("pk", "name"))
+
+
+def people_by_mlb_id(mlb_ids: Collection[str]) -> dict[str, int]:
+    ids = PersonExternalId.objects.filter(source=MLB_ID, external_id__in=mlb_ids, person__merged_into=None)
+    return dict(ids.values_list("external_id", "person_id"))
+
+
+def existing_people(person_ids: Collection[int]) -> set[int]:
+    """Which of these can be linked to a card. Someone merged into another person can't."""
+    return set(Person.objects.filter(pk__in=person_ids, merged_into=None).values_list("pk", flat=True))
 
 
 def person_summaries(person_ids: Collection[int]) -> dict[int, PersonSummary]:

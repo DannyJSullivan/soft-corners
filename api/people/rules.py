@@ -40,6 +40,14 @@ class Confirmed:
     offered: frozenset[int]  # everyone they could choose from
 
 
+@dataclass(frozen=True)
+class KnownTeam:
+    id: int
+    name: str
+    first_year: int
+    last_year: int | None  # None = current
+
+
 def roster_seasons(year: int) -> tuple[int, int]:
     """The seasons that prove a team for a release. Cards often show last year's team."""
     return year - 1, year
@@ -47,6 +55,10 @@ def roster_seasons(year: int) -> tuple[int, int]:
 
 def squash(text: str) -> str:
     return re.sub(r"[\W_]", "", text)
+
+
+def _similarity(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b).ratio()
 
 
 def _without_suffix(name: str) -> str:
@@ -93,9 +105,7 @@ class People:
         return Evidence.TEAM if person in on_team else Evidence.OTHER_TEAM
 
     def _is_similar(self, person: int, printed: str) -> bool:
-        return any(
-            difflib.SequenceMatcher(None, name, printed).ratio() >= SIMILAR for name in self._names[person]
-        )
+        return any(_similarity(name, printed) >= SIMILAR for name in self._names[person])
 
 
 def pick(candidates: Collection[Candidate], confirmed: Confirmed | None = None) -> int | None:
@@ -110,3 +120,39 @@ def pick(candidates: Collection[Candidate], confirmed: Confirmed | None = None) 
     if len(on_team) == 1 and on_team[0].evidence == Evidence.TEAM:
         return on_team[0].person_id
     return None
+
+
+def suggest(candidates: Collection[Candidate], on_roster: Collection[int]) -> int | None:
+    """Who to offer an admin for a name that pick() left open: the only person with exactly this name,
+    if they were on any team in the seasons that count. It is never enough to link them."""
+    if len(candidates) != 1:
+        return None
+    (only,) = candidates
+    exact = only.evidence in (Evidence.OTHER_TEAM, Evidence.NO_ROSTER)
+    return only.person_id if exact and only.person_id in on_roster else None
+
+
+def team_candidates(printed: str, teams: Iterable[KnownTeam]) -> list[int]:
+    """The teams with this name, or the closest names when there are none. Best first."""
+    name = squash(printed)
+    if not name:
+        return []
+    known = [(squash(team.name), team.id) for team in teams]
+    if same := [pk for other, pk in known if other == name]:
+        return same
+    # "Scranton/Wilkes-Barre" is short for a longer name.
+    close = [(1.0 if other.startswith(name) else _similarity(other, name), pk) for other, pk in known]
+    return [pk for score, pk in sorted(close, key=lambda c: (-c[0], c[1])) if score >= SIMILAR]
+
+
+def pick_team(printed: str, teams: Iterable[KnownTeam], year: int) -> int | None:
+    """The only team with this name in the seasons that count for a release, or None."""
+    first, last = roster_seasons(year)
+    same = [
+        team.id
+        for team in teams
+        if squash(team.name) == squash(printed)
+        and team.first_year <= last
+        and (team.last_year is None or team.last_year >= first)
+    ]
+    return same[0] if len(same) == 1 else None
