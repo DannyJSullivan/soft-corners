@@ -1,6 +1,6 @@
 import pytest
 
-from people.rules import Candidate, Confirmed, Evidence, People, pick, roster_seasons, suggest
+from people.rules import Candidate, Confirmed, Evidence, People, is_likely, pick, roster_seasons, suggest
 
 ADA, BEN, CY, OTHER_ADA = 1, 2, 3, 4
 
@@ -98,14 +98,32 @@ def test_an_answer_is_reused_until_the_rosters_show_someone_new():
 
 @pytest.mark.parametrize("evidence", [Evidence.OTHER_TEAM, Evidence.NO_ROSTER])
 def test_the_only_person_with_the_name_is_suggested(evidence):
-    assert suggest([Candidate(ADA, evidence, False)], {ADA}) == ADA
+    assert suggest([Candidate(ADA, evidence, False)], "owls", {ADA}) == ADA
+    # A celebrity can share a name with a player.
+    assert suggest([Candidate(ADA, evidence, False)], "", {ADA}) is None
 
 
 @pytest.mark.parametrize(
-    ("candidates", "on_roster"),
+    ("seasons", "last_year", "likely"),
+    [
+        ([2024], 2024, True),
+        ([2025], None, True),
+        ([], 1957, True),  # retired
+        ([2022, 2023], 2023, True),  # retired just before
+        ([], 2024, False),  # still played then, so a roster should show it
+        ([], None, False),
+        ([2030], 2031, False),  # not on cards yet
+    ],
+)
+def test_a_release_shows_who_played_then_or_had_retired(seasons, last_year, likely):
+    assert is_likely(2025, seasons, last_year) is likely
+
+
+@pytest.mark.parametrize(
+    ("candidates", "likely"),
     [
         ([], {ADA}),
-        ([Candidate(ADA, Evidence.OTHER_TEAM, False)], {BEN}),  # not playing then, such as a retired star
+        ([Candidate(ADA, Evidence.OTHER_TEAM, False)], {BEN}),  # not someone it would show
         ([Candidate(ADA, Evidence.OTHER_TEAM, False), Candidate(OTHER_ADA, Evidence.OTHER_TEAM, False)], {ADA}),
         ([Candidate(ADA, Evidence.SUFFIX, False)], {ADA}),
         ([Candidate(ADA, Evidence.SIMILAR, True)], {ADA}),
@@ -113,5 +131,5 @@ def test_the_only_person_with_the_name_is_suggested(evidence):
         ([Candidate(ADA, Evidence.TEAM, True)], {ADA}),
     ],
 )
-def test_nobody_is_suggested_when_it_is_less_certain(candidates, on_roster):
-    assert suggest(candidates, on_roster) is None
+def test_nobody_is_suggested_when_it_is_less_certain(candidates, likely):
+    assert suggest(candidates, "owls", likely) is None

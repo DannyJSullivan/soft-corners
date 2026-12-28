@@ -122,14 +122,22 @@ def pick(candidates: Collection[Candidate], confirmed: Confirmed | None = None) 
     return None
 
 
-def suggest(candidates: Collection[Candidate], on_roster: Collection[int]) -> int | None:
-    """Who to offer an admin for a name that pick() left open: the only person with exactly this name,
-    if they were on any team in the seasons that count. It is never enough to link them."""
-    if len(candidates) != 1:
+def is_likely(year: int, seasons: Collection[int], last_year: int | None) -> bool:
+    """Whether a release from this year would show someone, given the seasons they were on a roster: they
+    were playing around then, or had retired before."""
+    recent = roster_seasons(year)
+    return any(season in recent for season in seasons) or (last_year is not None and last_year < min(recent))
+
+
+def suggest(candidates: Collection[Candidate], team: str, likely: Collection[int]) -> int | None:
+    """Who to offer an admin for a name that pick() left open: the only person with exactly this name, if
+    is_likely() says so. It is never enough to link them. Without a printed team nobody is suggested,
+    because a celebrity can share a name with a player."""
+    if not team or len(candidates) != 1:
         return None
     (only,) = candidates
     exact = only.evidence in (Evidence.OTHER_TEAM, Evidence.NO_ROSTER)
-    return only.person_id if exact and only.person_id in on_roster else None
+    return only.person_id if exact and only.person_id in likely else None
 
 
 def team_candidates(printed: str, teams: Iterable[KnownTeam]) -> list[int]:

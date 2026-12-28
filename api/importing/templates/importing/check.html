@@ -19,7 +19,7 @@
   {% for set, kind, notes in sets %}
   <tr{% if set.stated_count is not None and set.stated_count != set.cards|length %} class="differs"{% endif %}>
     <th scope="row">{{ set.name }}</th>
-    <td>{{ kind }}</td>
+    <td>{{ kind }}{% if set.varies %} <span class="quiet">of {{ set.varies }}</span>{% endif %}</td>
     <td class="number">{{ set.cards|length }}</td>
     <td class="number">{{ set.stated_count|default_if_none:"Doesn’t say" }}</td>
     <td class="number">{{ set.parallels|length|default:"None" }}</td>

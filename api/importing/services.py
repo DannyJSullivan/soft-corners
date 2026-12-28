@@ -16,10 +16,11 @@ from importing.queries import DECIDED, confirmed_names, confirmed_teams, publish
 from importing.rules import page
 from importing.rules.sheet import Sheet, assemble, check, parse, read_lines, render
 from people.models import Category
+from people.ports import ClubName
 from people.queries import existing_people, find_people, find_teams, missing_rosters, people_by_mlb_id, team_names
 from people.rules import pick
 from people.services import (
-    add_new_names,
+    add_club_names,
     add_people,
     add_spellings,
     add_teams,
@@ -30,6 +31,7 @@ from people.services import (
 UNDECIDED = (Decision.PENDING, Decision.AUTO)  # matching again leaves the others alone
 
 BATCH = 1000
+EARLIEST_YEAR = 1850  # before any club on a card, so an earlier year is a typing mistake
 
 
 class ImportRefused(Exception):
@@ -41,6 +43,15 @@ class ImportRefused(Exception):
 
 
 @dataclass(frozen=True)
+class OldName:
+    """What an admin typed for a team that is an older name of a club we have."""
+
+    club: str  # any other name the club has
+    first_year: int | None  # None = left out, or not a year
+    last_year: int | None
+
+
+@dataclass(frozen=True)
 class Answer:
     """What an admin picked for one printed name or team. Exactly one of these is set."""
 
@@ -48,6 +59,7 @@ class Answer:
     typed: str = ""  # a player's MLB ID, or a team's name
     new: bool = False
     renamed: str = ""  # for a team that is new: the name of the team it was before
+    old: OldName | None = None  # for a team that is new to us, but gone or renamed since
 
 
 # --- the page and its sheet ------------------------------------------------------------
@@ -146,8 +158,7 @@ def _save_sheet(batch: ImportBatch, text: str) -> None:
 
 def _save_printed_names(batch: ImportBatch, sheet: Sheet) -> None:
     """One row for each name and team in the sheet. The ones that were there before keep their decisions."""
-    # In the order they are printed, and once each.
-    names = dict.fromkeys(name for s in sheet.sets for card in s.cards for name in card.people)
+    names = dict.fromkeys(sheet.names)
     saved = {
         (name, team): pk
         for pk, name, team in ImportName.objects.filter(batch=batch).values_list("pk", "printed_name", "printed_team")
@@ -157,7 +168,7 @@ def _save_printed_names(batch: ImportBatch, sheet: Sheet) -> None:
         [ImportName(batch=batch, printed_name=n, printed_team=t) for n, t in names if (n, t) not in saved],
         batch_size=BATCH,
     )
-    ImportTeam.objects.filter(batch=batch).exclude(printed_team__in={team for _, team in names}).delete()
+    ImportTeam.objects.filter(batch=batch).exclude(printed_team__in=sheet.teams).delete()
 
 
 # --- names and teams -------------------------------------------------------------------
@@ -201,7 +212,7 @@ def _match(batch: ImportBatch) -> None:
     year = _year(batch)
     if missing := missing_rosters(year):
         raise ImportRefused(f"Load the rosters for {' and '.join(map(str, missing))} first.")
-    _match_teams(batch, year)
+    _match_teams(batch, parse(batch.sheet).teams, year)
     decided = ImportTeam.objects.filter(batch=batch, team__isnull=False)
     team_ids = dict(decided.values_list("printed_team", "team_id"))
 
@@ -219,11 +230,10 @@ def _match(batch: ImportBatch) -> None:
     batch.save(update_fields=["status"])
 
 
-def _match_teams(batch: ImportBatch, year: int) -> None:
-    printed = ImportName.objects.filter(batch=batch).order_by("pk").values_list("printed_team", flat=True)
+def _match_teams(batch: ImportBatch, printed: list[str], year: int) -> None:
     saved = set(ImportTeam.objects.filter(batch=batch).values_list("printed_team", flat=True))
     ImportTeam.objects.bulk_create(
-        [ImportTeam(batch=batch, printed_team=team) for team in dict.fromkeys(printed) if team not in saved]
+        [ImportTeam(batch=batch, printed_team=team) for team in printed if team not in saved]
     )
     teams = list(ImportTeam.objects.filter(batch=batch, decision__in=UNDECIDED).order_by("pk"))
     names = {team.printed_team for team in teams}
@@ -290,19 +300,27 @@ def _confirm_teams(batch: ImportBatch, answers: dict[int, Answer]) -> int:
     )
 
     problems, named = [], {}  # named: the team that was typed for each row
+    club_names = {}
     for row in rows:
-        if name := answers[row.pk].typed or answers[row.pk].renamed:
+        answer = answers[row.pk]
+        if name := answer.typed or answer.renamed or (answer.old.club if answer.old else ""):
             same = by_name[name]
             named[row.pk] = same[0] if len(same) == 1 else None
             if len(same) != 1:
                 problems.append(f"{row.printed_team}: {len(same) or 'no'} teams are called “{name}”.")
-    renamed = {row.printed_team: named[row.pk] for row in rows if answers[row.pk].renamed and named[row.pk]}
-    new |= add_new_names(renamed, _year(batch)) if renamed else {}
+        if answer.old and (wrong := _wrong_in_old_name(answer.old, _year(batch))):
+            problems.append(f"{row.printed_team}: {wrong}.")
+        elif answer.old and named[row.pk]:
+            club_names[row.printed_team] = ClubName(named[row.pk], answer.old.first_year, answer.old.last_year)
+        elif answer.renamed and named[row.pk]:
+            club_names[row.printed_team] = ClubName(named[row.pk], _year(batch))
+    new |= add_club_names(club_names)
 
     changed, before = [], set()
     for row in rows:
         answer = answers[row.pk]
-        if answer.new or answer.renamed:
+        created = answer.new or answer.renamed or answer.old
+        if created:
             team = new.get(row.printed_team)
         elif answer.typed:
             team = named[row.pk]
@@ -313,7 +331,6 @@ def _confirm_teams(batch: ImportBatch, answers: dict[int, Answer]) -> int:
         if team != row.team_id or row.decision in UNDECIDED:
             if row.decision in DECIDED:
                 before.add(row.team_id)
-            created = answer.new or answer.renamed
             row.team_id, row.decision = team, Decision.CREATED if created else Decision.CONFIRMED
             changed.append(row)
     if problems:
@@ -322,6 +339,17 @@ def _confirm_teams(batch: ImportBatch, answers: dict[int, Answer]) -> int:
     if before:
         remove_if_unused(teams=before)
     return len(changed)
+
+
+def _wrong_in_old_name(old: OldName, year: int) -> str | None:
+    """Why an old name can't be saved for a release from this year."""
+    if not old.club:
+        return "type another name of the club"
+    if not (old.first_year and old.last_year):
+        return "type the first and last year it had this name, such as 1932 and 1957"
+    if not EARLIEST_YEAR <= old.first_year <= old.last_year <= year:
+        return f"the years have to run from the first to the last, between {EARLIEST_YEAR} and {year}"
+    return None
 
 
 def _rows(model, batch: ImportBatch, answers: Collection[int]) -> list:
@@ -370,7 +398,12 @@ def _new_sets(batch: ImportBatch, sheet: Sheet) -> Iterable[NewSet]:
             kind=s.kind,
             print_run=s.run,
             parallels=tuple(
-                NewParallel(p.name, p.run, frozenset(c.number for c in s.cards if p.applies_to(c.number)))
+                NewParallel(
+                    p.name,
+                    p.run,
+                    frozenset(card.number for card in s.cards if p.applies_to(card.number)),
+                    tuple(p.found_in),
+                )
                 for p in s.parallels
             ),
             cards=tuple(
@@ -378,10 +411,16 @@ def _new_sets(batch: ImportBatch, sheet: Sheet) -> Iterable[NewSet]:
                     card.number,
                     card.rookie,
                     tuple(card.marks),
-                    tuple(NewPerson(people[name, team], name, teams[team]) for name, team in card.people),
+                    tuple(
+                        NewPerson(people[name, team], name, teams[team] if team else None)
+                        for name, team in card.people
+                    ),
+                    card.title,
+                    None if card.people or not card.team else teams[card.team],
                 )
                 for card in s.cards
             ),
+            varies=s.varies,
         )
 
 

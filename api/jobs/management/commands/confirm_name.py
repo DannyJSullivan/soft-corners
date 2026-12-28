@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from importing import services
+from importing.rules.sheet import name_and_team
 
 
 class Command(BaseCommand):
@@ -15,4 +16,4 @@ class Command(BaseCommand):
             name = services.confirm_name(name_id, person_id)
         except services.ImportRefused as error:
             raise CommandError(str(error)) from None
-        self.stdout.write(f"{name.printed_name} - {name.printed_team} is {name.person.display_name}")
+        self.stdout.write(f"{name_and_team(name.printed_name, name.printed_team)} is {name.person.display_name}")

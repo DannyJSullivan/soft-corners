@@ -23,12 +23,12 @@ class Command(BaseCommand):
             f"{counts.review} to review and {counts.not_found} not found"
         )
         order = list(queries.WHY)
-        names = sorted(queries.pending_names(import_id), key=lambda name: order.index(name.evidence))
-        for evidence, group in groupby(names, key=lambda name: name.evidence):
+        names = sorted(queries.pending_names(import_id), key=lambda name: (order.index(name.evidence), name.why))
+        for why, group in groupby(names, key=lambda name: name.why):
             group = list(group)
-            self.stdout.write(f"\n{queries.WHY[evidence]} ({len(group)})")
+            self.stdout.write(f"\n{why} ({len(group)})")
             for name in group:
-                self.stdout.write(f"  name {name.id}: {name.printed_name} - {name.printed_team}")
+                self.stdout.write(f"  name {name.id}: {name.printed}")
                 for choice in name.choices:
                     self.stdout.write(f"    person {describe(choice.person)}")
 

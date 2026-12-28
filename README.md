@@ -45,7 +45,8 @@ Open the admin site, choose Imports, then Add. The pages take a release from a c
    the AI only says what each section is.
 3. **Check** the sets and parallels against the page, and correct the sheet if something is wrong.
 4. **Review** the teams, then the names, that could not be linked for certain. This needs the rosters for the
-   set's year and the year before.
+   set's year and the year before. A club's old name, such as the Brooklyn Dodgers, is saved with the years it
+   was used, and stays the same club.
 5. **Publish.** This adds everything to the catalog at once, or nothing if there is an error.
 
 Card data is not covered by this repo's license, so keep checklists and set sheets out of it.

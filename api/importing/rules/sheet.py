@@ -15,7 +15,15 @@
 A line without a card number adds another player to the card above it. "RC" at the
 end of a line marks a rookie card, and "1st" or "Pro Debut" a card with that mark.
 A parallel that exists for only some cards is written "Gold /50 [only: 1; 2]" or
-"Gold /50 [except: 3]".
+"Gold /50 [except: 3]". One from another product's boxes ends with "[found in: Example Mega]".
+
+    ## Example Variations | variation | 25 cards | varies Base Set
+    12 [Team Card] - Springfield Owls
+    13 [League Leaders] Ada Example - Springfield Owls
+    Ben Sample - no team
+
+A card's title is in brackets, and a card with one can leave out the player. "no team" means
+the card shows none. "?" means nobody has said yet, which has to be fixed before publishing.
 """
 
 import collections
@@ -28,12 +36,18 @@ from catalog.rules import BASE, MARKS, slug
 
 CARD_NUMBER = re.compile(r"^#?((?:[A-Z0-9]+(?:-[A-Z0-9]+)+|[A-Z]{0,4}\d+[A-Za-z]?|NNO))\.?$")
 PARALLEL = re.compile(
-    r"^(?P<name>.*?)\s*(?:/(?P<run>\d+))?\s*(?:\[(?P<rule>only|except):\s*(?P<cards>.+)\])?$"
+    r"^(?P<name>.*?)\s*(?:/(?P<run>\d+))?\s*(?:\[(?P<rule>only|except):\s*(?P<cards>[^\]]+)\])?"
+    r"\s*(?:\[found in:\s*(?P<found_in>[^\]]+)\])?$"
 )
+TITLE = re.compile(r"^\[(?P<title>[^\[\]]+)\]\s*")
 MARK = re.compile(rf"\s+\(?(?P<mark>RC|{'|'.join(MARKS)})(?: Bowman)?\)?$")
 YEAR = re.compile(r"\b(?:18|19|20)\d\d\b")
 SEASON = re.compile(r"\b(?:18|19|20)\d\d(?:-\d\d)?\b")
 VARIATION = "variation"
+VARIES = "varies "  # in a heading, before the name of the set it varies
+NO_TEAM = "no team"  # how a sheet writes a team of ""
+UNKNOWN_TEAM = "?"
+SOME = 5  # how many card numbers a problem about many cards gives
 
 
 @dataclass(frozen=True)
@@ -70,22 +84,36 @@ class Parallel:
     run: int | None = None
     rule: str | None = None  # None, "only" or "except"
     cards: list[str] = field(default_factory=list)
+    found_in: list[str] = field(default_factory=list)  # the other products whose boxes have it
 
     def applies_to(self, number: str) -> bool:
         return self.rule is None or (number in self.cards) == (self.rule == "only")
 
     def __str__(self):
         text = self.name + (f" /{self.run}" if self.run is not None else "")
-        return text + (f" [{self.rule}: {'; '.join(self.cards)}]" if self.rule else "")
+        text += f" [{self.rule}: {'; '.join(self.cards)}]" if self.rule else ""
+        return text + (f" [found in: {'; '.join(self.found_in)}]" if self.found_in else "")
 
 
 @dataclass
 class Card:
     number: str
-    people: list[tuple[str, str]] = field(default_factory=list)  # (player, team)
+    people: list[tuple[str, str]] = field(default_factory=list)  # (player, team). "" = shown without a team
     rookie: bool = False
     marks: list[str] = field(default_factory=list)  # from MARKS in catalog/rules.py
+    title: str = ""  # such as "League Leaders"
+    team: str = ""  # only for a card that shows no player, such as a team card
     line: int | None = _line_field()
+
+    @property
+    def shown(self) -> list[tuple[str, str]]:
+        """Each player with their team, or the team alone with "" for the player."""
+        return self.people or [("", self.team)]
+
+    @property
+    def subjects(self) -> list[str]:
+        """Who the card is about: its players, or its team when it shows no player."""
+        return sorted(player or team for player, team in self.shown)
 
 
 @dataclass
@@ -94,6 +122,7 @@ class CardSet:
     kind: str
     stated_count: int | None = None
     run: int | None = None
+    varies: str | None = None  # for a variation set, the name of the set it varies
     parallels: list[Parallel] = field(default_factory=list)
     cards: list[Card] = field(default_factory=list)
     line: int | None = _line_field()
@@ -125,6 +154,23 @@ class Sheet:
         """The season as the release's name writes it: "2025" or "2025-26"."""
         season = SEASON.search(self.release)
         return season[0] if season else ""
+
+    @property
+    def names(self) -> list[tuple[str, str]]:
+        """Each player and team once, as printed. One whose team isn't known yet is left out."""
+        people = (person for s in self.sets for card in s.cards for person in card.people)
+        return list(dict.fromkeys(person for person in people if person[1] != UNKNOWN_TEAM))
+
+    @property
+    def teams(self) -> list[str]:
+        """Each team once, as printed."""
+        teams = (team for s in self.sets for card in s.cards for _, team in card.shown)
+        return list(dict.fromkeys(team for team in teams if team not in ("", UNKNOWN_TEAM)))
+
+
+def name_and_team(player: str, team: str) -> str:
+    """'Ada Example - Springfield Owls', '- Springfield Owls' for a team card, or 'Ada Example - no team'."""
+    return f"{player} - {team or NO_TEAM}".strip()
 
 
 def split_number(line: str) -> tuple[str | None, str]:
@@ -174,6 +220,7 @@ def _heading(line: str) -> dict:
         "kind": parts[1] if len(parts) > 1 else "",
         "stated_count": next((int(m[1]) for p in parts[2:] if (m := re.match(r"(\d+) cards?$", p))), None),
         "run": next((int(p[1:]) for p in parts[2:] if re.match(r"/\d+$", p)), None),
+        "varies": next((p.removeprefix(VARIES).strip() for p in parts[2:] if p.startswith(VARIES)), None),
     }
 
 
@@ -182,19 +229,29 @@ def _parallels(line: str) -> dict:
     for item in line.removeprefix("parallels:").split(","):
         if item.strip():
             m = PARALLEL.match(item.strip())
-            cards = [c.strip() for c in m["cards"].split(";")] if m["cards"] else []
-            parallels.append(asdict(Parallel(m["name"], int(m["run"]) if m["run"] else None, m["rule"], cards)))
+            cards, found_in = _items(m["cards"]), _items(m["found_in"])
+            run = int(m["run"]) if m["run"] else None
+            parallels.append(asdict(Parallel(m["name"], run, m["rule"], cards, found_in)))
     return {"type": "parallels", "parallels": parallels}
+
+
+def _items(text: str | None) -> list[str]:
+    return [item.strip() for item in (text or "").split(";") if item.strip()]
 
 
 def _person(line: str, on_card: bool) -> dict | None:
     number, rest = split_number(line)
     rest, rookie, marks = split_marks(rest)
-    player, dash, team = rest.rpartition(" - ")
-    if not dash or (number is None and not on_card):
+    title = TITLE.match(rest)
+    # The space is for a line without a player, which starts with the dash.
+    player, dash, team = f" {rest[title.end():] if title else rest}".rpartition(" - ")
+    player, team = player.strip(), team.strip()
+    if not dash or not team or not (player or title):
         return None
-    person = {"player": player.strip(), "team": team.strip(), "rookie": rookie, "marks": marks}
-    return {"type": "person", **person} if number is None else {"type": "card", "number": number, **person}
+    person = {"player": player, "team": "" if team == NO_TEAM else team, "rookie": rookie, "marks": marks}
+    if number is None:
+        return {"type": "person", **person} if on_card and not title else None
+    return {"type": "card", "number": number, "title": title["title"].strip() if title else "", **person}
 
 
 def assemble(lines: Iterable[Line]) -> Sheet:
@@ -215,8 +272,12 @@ def assemble(lines: Iterable[Line]) -> Sheet:
         else:
             cards = sheet.sets[-1].cards
             if kind == "card":
-                cards.append(Card(parsed["number"], line=line.number))
-            cards[-1].people.append((parsed["player"], parsed["team"]))
+                # Rows saved before step 8 have no title.
+                cards.append(Card(parsed["number"], title=parsed.get("title", ""), line=line.number))
+            if parsed["player"]:
+                cards[-1].people.append((parsed["player"], parsed["team"]))
+            else:
+                cards[-1].team = parsed["team"]
             cards[-1].rookie |= parsed["rookie"]
             # Rows saved before step 7 have no marks.
             cards[-1].marks += [mark for mark in parsed.get("marks", []) if mark not in cards[-1].marks]
@@ -235,15 +296,17 @@ def render(sheet: Sheet) -> str:
             title.append(f"{s.stated_count} cards")
         if s.run is not None:
             title.append(f"/{s.run}")
+        if s.varies:
+            title.append(VARIES + s.varies)
         out += ["", "## " + " | ".join(title)]
         if s.parallels:
             out.append("parallels: " + ", ".join(map(str, s.parallels)))
         for card in s.cards:
-            for i, (player, team) in enumerate(card.people):
-                line = f"{player} - {team}"
+            for i, (player, team) in enumerate(card.shown):
+                line = name_and_team(player, team)
                 if i == 0:
-                    line = f"{card.number} {line}"
-                if i == len(card.people) - 1:
+                    line = " ".join([card.number, *[f"[{card.title}]"] * bool(card.title), line])
+                if i == len(card.shown) - 1:
                     line = " ".join([line, *card.marks, *["RC"] * card.rookie])
                 out.append(line)
     return "\n".join(out) + "\n"
@@ -253,12 +316,14 @@ def check(lines: Collection[Line], kinds: Collection[str]) -> list[Problem]:
     """Everything the sheet itself shows to be wrong or unlikely. `kinds` are the allowed kinds of set."""
     sheet = assemble(lines)
     problems = must_fix(lines, kinds)
+    by_name = {s.name: s for s in sheet.sets}
     for s in sheet.sets:
         problems += _look_at_set(s)
+        if s.varies in by_name:
+            problems += _look_at_variation(s, by_name[s.varies])
     players = {p for s in sheet.sets for c in s.cards for p, _ in c.people}
-    teams = {t for s in sheet.sets for c in s.cards for _, t in c.people}
     problems += [Problem(f"similar players: {a} / {b}") for a, b in _similar(players, 0.9)]
-    problems += [Problem(f"similar teams: {a} / {b}") for a, b in _similar(teams, 0.93)]
+    problems += [Problem(f"similar teams: {a} / {b}") for a, b in _similar(set(sheet.teams), 0.93)]
     return problems
 
 
@@ -268,6 +333,7 @@ def must_fix(lines: Collection[Line], kinds: Collection[str]) -> list[Problem]:
     sets = assemble(lines).sets
     for s in sets:
         problems += [Problem(f"{s.name}: {text}", line, must_fix=True) for text, line in _wrong_in_set(s, kinds)]
+        problems += [Problem(f"{s.name}: {text}", s.line, must_fix=True) for text in _wrong_parent(s, sets)]
     # The catalog tells sets apart by their slugs.
     titles = collections.defaultdict(list)
     for s in sets:
@@ -285,8 +351,6 @@ def _wrong_in_set(s: CardSet, kinds: Collection[str]) -> Iterable[tuple[str, int
         yield "the set has no name", s.line
     if s.kind not in kinds:
         yield f'unknown kind "{s.kind}"', s.line
-    if s.kind == VARIATION:
-        yield "variation sets can't be published yet, because a sheet can't say which set they vary", s.line
     if s.run == 0:
         yield "the set has a print run of 0", s.line
 
@@ -295,6 +359,8 @@ def _wrong_in_set(s: CardSet, kinds: Collection[str]) -> Iterable[tuple[str, int
             yield f"parallel {name} is listed {n} times", s.parallels_line
         if not name:
             yield "a parallel has no name", s.parallels_line
+        if "[" in name:
+            yield f'the brackets in "{name}" can\'t be read', s.parallels_line
         if name == BASE.lower():
             yield f"no parallel can be called {BASE}, because that is the regular card", s.parallels_line
     numbers = collections.Counter(c.number for c in s.cards)
@@ -309,13 +375,32 @@ def _wrong_in_set(s: CardSet, kinds: Collection[str]) -> Iterable[tuple[str, int
         if card.number in seen:
             yield f"card {card.number} appears {numbers[card.number]} times", card.line
         seen.add(card.number)
+        for player, team in card.shown:
+            if team == UNKNOWN_TEAM:
+                who = f"the team of {player}" if player else "the team"
+                yield f'card {card.number} doesn\'t say {who}. Write it, or "{NO_TEAM}"', card.line
+
+
+def _wrong_parent(s: CardSet, sets: Collection[CardSet]) -> Iterable[str]:
+    if s.kind != VARIATION:
+        if s.varies:
+            yield f"only a {VARIATION} set can vary another one"
+    elif not s.varies:
+        yield f'the sheet doesn\'t say which set it varies. Add "| {VARIES}Base Set" to its heading'
+    else:
+        parent = next((other for other in sets if other.name == s.varies), None)
+        if parent is None:
+            yield f"it varies {s.varies}, which is not in the sheet"
+        elif parent.kind == VARIATION:
+            yield f"it varies {s.varies}, which is a variation too"
 
 
 def _look_at_set(s: CardSet) -> list[Problem]:
     problems = []
     if s.stated_count is not None and s.stated_count != len(s.cards):
         problems.append(Problem(f"{s.name}: source says {s.stated_count} cards, found {len(s.cards)}", s.line))
-    if len({len(c.people) for c in s.cards}) > 1:
+    # A card with a title, such as a team card or league leaders, is expected to differ.
+    if len({len(c.people) for c in s.cards if not c.title}) > 1:
         problems.append(Problem(f"{s.name}: cards have different numbers of players", s.line))
     problems += [
         Problem(f"{s.name}: card {card.number} has several players on one line: {player}", card.line)
@@ -324,6 +409,16 @@ def _look_at_set(s: CardSet) -> list[Problem]:
         if "/" in player
     ]
     return problems
+
+
+def _look_at_variation(s: CardSet, parent: CardSet) -> list[Problem]:
+    regular = {card.number: card.subjects for card in parent.cards}
+    differ = [card.number for card in s.cards if card.subjects != regular.get(card.number)]
+    if not differ:
+        return []
+    some = ", ".join(differ[:SOME]) + (" and more" if len(differ) > SOME else "")
+    text = f"{len(differ)} of {len(s.cards)} cards aren't linked to a card in {parent.name}, because none there has the"
+    return [Problem(f"{s.name}: {text} same number and player: {some}", s.line)]
 
 
 def _similar(names: set[str], cutoff: float) -> list[tuple[str, str]]:

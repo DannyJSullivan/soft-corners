@@ -69,7 +69,7 @@ price\_point · A raw copy, one source, one day
 | --- | --- |
 | `manufacturer`, `release` | A maker, and a product such as 2026 Topps Series 1 |
 | `card_set` | A checklist inside a release: base, insert, autograph or variation |
-| `card` | One numbered card, whether it is a rookie card, and any other marks such as Bowman’s “1st”. A photo variation is its own card. |
+| `card` | One numbered card, its title such as “League Leaders”, whether it is a rookie card, and any other marks such as Bowman’s “1st”. A photo variation is its own card. |
 | `card_person`, `card_team` | Who and which teams appear on a card, so a card can have several |
 | `parallel` | A version of a whole set, such as Gold, 50 made |
 | `card_variant` | One card in one parallel: the thing you own and price |
@@ -203,7 +203,7 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Which marks a card can have | `MARKS` in `catalog/rules.py` |
 | How a card’s name is written out, and how releases, sets and cards are ordered and told apart | `catalog/rules.py` |
 | What a card cost you, with or without grading fees | `inventory/rules.py` |
-| When two names are the same player, or the same team | `people/rules.py` |
+| When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
 | Which inventory columns exist | `inventory/rules.py`. The web app asks the API for the list. |
 | Colors | One file in `web/src/ui/` |

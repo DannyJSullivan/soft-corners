@@ -13,6 +13,6 @@ class Command(BaseCommand):
 
     def handle(self, import_id, count, **options):
         for number, link in enumerate(queries.links_to_check(import_id, count), 1):
-            self.stdout.write(f"{number}. {link.printed_name} - {link.printed_team} (name {link.id})")
+            self.stdout.write(f"{number}. {link.printed} (name {link.id})")
             self.stdout.write(f"   {describe(link.person)}")
             self.stdout.write(f"   {link.person.page_url}")

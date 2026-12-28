@@ -8,9 +8,13 @@
   <label class="choice"><input type="radio" name="{{ field }}" value="{{ id|stringformat:"d" }}" {% if picked == id|stringformat:"d" %}checked{% endif %}> {{ name }}</label>
   {% endfor %}
   <label class="choice"><input type="radio" name="{{ field }}" value="typed" {% if picked == "typed" %}checked{% endif %}> Another team:
-    <input type="text" name="{{ field }}-typed" value="{{ typed }}" list="teams" autocomplete="off" aria-label="Name of another team"></label>
+    <input type="text" name="{{ field }}-typed" value="{{ boxes.typed }}" list="teams" autocomplete="off" aria-label="Name of another team"></label>
   <label class="choice"><input type="radio" name="{{ field }}" value="renamed" {% if picked == "renamed" %}checked{% endif %}> Create it as a new name for:
-    <input type="text" name="{{ field }}-renamed" value="{{ renamed }}" list="teams" autocomplete="off" aria-label="The club’s name before"></label>
+    <input type="text" name="{{ field }}-renamed" value="{{ boxes.renamed }}" list="teams" autocomplete="off" aria-label="The club’s name before"></label>
+  <div class="choice"><label><input type="radio" name="{{ field }}" value="old" {% if picked == "old" %}checked{% endif %}> Create it as an old name for:</label>
+    <input type="text" name="{{ field }}-old" value="{{ boxes.old }}" list="teams" autocomplete="off" aria-label="The club’s name now">
+    <span class="years">from <input type="text" class="year" name="{{ field }}-first" value="{{ boxes.first }}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="First year it had this name">
+    to <input type="text" class="year" name="{{ field }}-last" value="{{ boxes.last }}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Last year it had this name"></span></div>
   <label class="choice"><input type="radio" name="{{ field }}" value="new" {% if picked == "new" %}checked{% endif %}> Create “{{ row.printed_team }}”</label>
 {% endif %}
 {% if decided %}</details>{% else %}</fieldset>{% endif %}

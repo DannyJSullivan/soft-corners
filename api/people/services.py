@@ -16,7 +16,7 @@ from people.models import (
     PersonTeamSeason,
     Team,
 )
-from people.ports import RegisterPerson, Roster, RosterPlayer
+from people.ports import ClubName, RegisterPerson, Roster, RosterPlayer
 from people.queries import MLB_ID, normed
 from people.rules import squash
 
@@ -159,27 +159,39 @@ def add_teams(category_id: int, names: Collection[str], year: int) -> dict[str, 
     return {name: teams[plain[name]].pk for name in names}
 
 
-def add_new_names(renamed: dict[str, int], year: int) -> dict[str, int]:
-    """Adds the name a club took in this year, given any team it was before. Returns the team of each name.
+def add_club_names(names: dict[str, ClubName]) -> dict[str, int]:
+    """Adds other names of clubs we have, older or newer. Returns the team of each name.
 
-    If the source changes the name too, load_rosters uses the same team.
+    A club that already has the name keeps that team. An old name's years are corrected, unless rosters
+    use the team, because load_rosters sets its years then. If a source has the name too, load_rosters
+    uses the same team.
     """
-    clubs = dict(Team.objects.filter(pk__in=renamed.values()).values_list("pk", "franchise"))
-    saved = list(Team.objects.filter(franchise__in=clubs.values()).order_by("-pk"))
-    plain = {text: squash(name) for text, name in normed([*renamed, *(team.name for team in saved)]).items()}
+    if not names:
+        return {}
+    clubs = dict(
+        Team.objects.filter(pk__in={club.team_id for club in names.values()}).values_list("pk", "franchise")
+    )
+    on_roster = Exists(PersonTeamSeason.objects.filter(team=OuterRef("pk")))
+    saved = list(Team.objects.filter(franchise__in=clubs.values()).annotate(on_roster=on_roster).order_by("-pk"))
+    plain = {text: squash(name) for text, name in normed([*names, *(team.name for team in saved)]).items()}
     teams = {(team.franchise_id, plain[team.name]): team for team in saved}
-    new = []
-    for name, old in renamed.items():
-        key = (clubs[old], plain[name])
-        if key not in teams:
-            teams[key] = Team(franchise_id=key[0], name=name, first_year=year)
+    new, changed = [], []
+    for name, club in names.items():
+        key, years = (clubs[club.team_id], plain[name]), (club.first_year, club.last_year)
+        team = teams.get(key)
+        if team is None:
+            teams[key] = Team(franchise_id=key[0], name=name, first_year=years[0], last_year=years[1])
             new.append(teams[key])
+        elif team.pk and club.last_year and not team.on_roster and years != (team.first_year, team.last_year):
+            team.first_year, team.last_year = years
+            changed.append(team)
     Team.objects.bulk_create(new)
-    return {name: teams[clubs[old], plain[name]].pk for name, old in renamed.items()}
+    Team.objects.bulk_update(changed, ["first_year", "last_year"])
+    return {name: teams[clubs[club.team_id], plain[name]].pk for name, club in names.items()}
 
 
 def remove_if_unused(people: Collection[int] = (), teams: Collection[int] = ()) -> None:
-    """Takes back what add_people, add_teams and add_new_names added by mistake. It leaves anything that
+    """Takes back what add_people, add_teams and add_club_names added by mistake. It leaves anything that
     is in use, and anything a source has an ID for."""
     known = PersonExternalId.objects.filter(person=OuterRef("pk"))
     for person in Person.objects.filter(~Exists(known), pk__in=people):
