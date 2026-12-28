@@ -1,0 +1,37 @@
+# Soft Corners
+
+An open source sports card inventory app, starting with baseball.
+
+## Run it
+
+You need Docker.
+
+```sh
+docker compose up
+```
+
+Open http://localhost:5173. The API is at http://localhost:8000/api/hello.
+To change a port or a key, copy `.env.example` to `.env`.
+
+After changing the packages in `api/` or `web/`, run `docker compose up --build -V`.
+
+## Check it
+
+With the app running:
+
+```sh
+docker compose exec api pytest
+docker compose exec api lint-imports
+docker compose exec api python manage.py makemigrations --check --dry-run
+docker compose exec web npm run build
+```
+
+After changing an API endpoint, run `scripts/generate-types` to rebuild `web/src/api`.
+
+## Read more
+
+- [Design](docs/design.md)
+- [Data model and code structure](docs/architecture.md)
+- [Build plan](docs/build-plan.md)
+
+The code uses the [MIT license](LICENSE). Card data is not included.
