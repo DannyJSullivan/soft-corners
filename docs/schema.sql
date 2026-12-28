@@ -411,7 +411,7 @@ CREATE TABLE card_search (           -- one flat row per card, rebuilt when its 
   release_id   bigint NOT NULL,
   year         smallint NOT NULL,
   number       text NOT NULL,
-  doc          text NOT NULL,                 -- norm(year brand set title players teams number)
+  doc          text NOT NULL,                 -- norm(year brand release set title players teams number)
   tsv          tsvector GENERATED ALWAYS AS (to_tsvector('simple', doc)) STORED
 );
 CREATE INDEX card_search_tsv  ON card_search USING gin (tsv);
