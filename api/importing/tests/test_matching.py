@@ -64,12 +64,14 @@ def test_links_what_is_certain_and_leaves_the_rest_pending():
         (person("2").pk, Decision.AUTO),
         *[(None, Decision.PENDING)] * 5,
     ]
-    assert [name.evidence for name in pending_names(batch)] == [
-        Evidence.OTHER_TEAM,
-        Evidence.NO_ROSTER,
-        Evidence.SUFFIX,
-        None,
-        Evidence.SIMILAR,
+    # The ones with a suggestion come last.
+    ben = person("3").pk
+    assert [(name.evidence, name.suggested_id) for name in pending_names(batch)] == [
+        (Evidence.SUFFIX, None),
+        (None, None),
+        (Evidence.SIMILAR, None),
+        (Evidence.OTHER_TEAM, ben),
+        (Evidence.NO_ROSTER, ben),
     ]
     # A similar name is only a suggestion, so it still counts as not found.
     assert name_counts(batch) == NameCounts(linked=2, confirmed=0, review=3, not_found=2)
@@ -86,6 +88,15 @@ def test_a_roster_from_another_year_proves_nothing():
     play("Springfield Owls", 2026, "4")
 
     assert only(matched("Cy Tester - Springfield Owls")).decision == Decision.PENDING
+
+
+def test_a_player_from_other_seasons_is_not_suggested():
+    play("Springfield Owls", 2023, "1")  # Cy only has a roster from 2025
+
+    (name,) = pending_names(matched("Cy Tester - ACL Owls", release="2025 Example Baseball"))
+    assert name.suggested_id == person("4").pk
+    (name,) = pending_names(matched("Cy Tester - ACL Owls", release="2024 Example Baseball"))
+    assert name.suggested_id is None
 
 
 def test_matching_again_uses_new_rosters_and_keeps_your_decisions():

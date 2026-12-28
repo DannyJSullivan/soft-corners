@@ -14,6 +14,8 @@ from importing.queries import batch_summary, publish_blockers
 from importing.services import Answer, ImportRefused
 from importing.tests.conftest import ANSWER, PAGE
 from people.models import Franchise, Person, PersonAlias, Team
+from people.ports import Roster, RosterPlayer
+from people.services import load_rosters
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("rosters")]
 
@@ -108,6 +110,35 @@ def test_changing_an_answer_takes_back_what_it_created(batch):
     assert not Team.objects.filter(name="ACL Owls").exists() and not Franchise.objects.filter(name="ACL Owls").exists()
     assert ImportTeam.objects.get(batch=batch, printed_team="ACL Owls").team == owls
     assert PersonAlias.objects.filter(person=ada, alias="Max New").exists()
+
+
+def test_a_club_with_a_new_name_is_still_one_club(batch):
+    def rename(answer):
+        services.save_answers(batch.pk, {}, {pk: answer for pk in ids(ImportTeam, batch, printed_team="ACL Owls")})
+
+    # First created as a club of its own, which the right answer then takes back.
+    rename(Answer(new=True))
+    rename(Answer(renamed="Springfield Owls"))
+
+    team = ImportTeam.objects.get(batch=batch, printed_team="ACL Owls")
+    assert (team.decision, team.team.name, team.team.first_year) == (Decision.CREATED, "ACL Owls", 2025)
+    assert team.team.franchise == Franchise.objects.get() and Team.objects.count() == 2
+
+    # The rosters start to use the new name.
+    player = RosterPlayer("n1", "1", "Ada Example")
+    load_rosters("baseball", "natstat:milb", [Roster("7", "ACL Owls", "ACL Owls", 2026, (player,))])
+    assert Franchise.objects.get().name == "ACL Owls" and Team.objects.count() == 2
+
+
+def test_a_new_name_given_by_mistake_can_be_taken_back(batch):
+    acl = ids(ImportTeam, batch, printed_team="ACL Owls")
+    with pytest.raises(ImportRefused, match="no teams are called “Nobody”"):
+        services.save_answers(batch.pk, {}, {pk: Answer(renamed="Nobody") for pk in acl})
+    services.save_answers(batch.pk, {}, {pk: Answer(renamed="Springfield Owls") for pk in acl})
+
+    services.save_answers(batch.pk, {}, {pk: Answer(typed="Springfield Owls") for pk in acl})
+
+    assert Team.objects.get().name == Franchise.objects.get().name == "Springfield Owls"
 
 
 def test_one_answer_that_cannot_be_used_saves_none(batch):

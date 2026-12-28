@@ -1,6 +1,6 @@
 import pytest
 
-from people.rules import Candidate, Confirmed, Evidence, People, pick, roster_seasons
+from people.rules import Candidate, Confirmed, Evidence, People, pick, roster_seasons, suggest
 
 ADA, BEN, CY, OTHER_ADA = 1, 2, 3, 4
 
@@ -94,3 +94,24 @@ def test_an_answer_is_reused_until_the_rosters_show_someone_new():
     assert pick([known], confirmed) == ADA
     assert pick([offered, known], confirmed) == ADA
     assert pick([new, known], confirmed) is None
+
+
+@pytest.mark.parametrize("evidence", [Evidence.OTHER_TEAM, Evidence.NO_ROSTER])
+def test_the_only_person_with_the_name_is_suggested(evidence):
+    assert suggest([Candidate(ADA, evidence, False)], {ADA}) == ADA
+
+
+@pytest.mark.parametrize(
+    ("candidates", "on_roster"),
+    [
+        ([], {ADA}),
+        ([Candidate(ADA, Evidence.OTHER_TEAM, False)], {BEN}),  # not playing then, such as a retired star
+        ([Candidate(ADA, Evidence.OTHER_TEAM, False), Candidate(OTHER_ADA, Evidence.OTHER_TEAM, False)], {ADA}),
+        ([Candidate(ADA, Evidence.SUFFIX, False)], {ADA}),
+        ([Candidate(ADA, Evidence.SIMILAR, True)], {ADA}),
+        # On this team, but not linked: someone new appeared since an admin decided.
+        ([Candidate(ADA, Evidence.TEAM, True)], {ADA}),
+    ],
+)
+def test_nobody_is_suggested_when_it_is_less_certain(candidates, on_roster):
+    assert suggest(candidates, on_roster) is None

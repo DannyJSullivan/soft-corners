@@ -9,6 +9,8 @@
   {% endfor %}
   <label class="choice"><input type="radio" name="{{ field }}" value="typed" {% if picked == "typed" %}checked{% endif %}> Another team:
     <input type="text" name="{{ field }}-typed" value="{{ typed }}" list="teams" autocomplete="off" aria-label="Name of another team"></label>
+  <label class="choice"><input type="radio" name="{{ field }}" value="renamed" {% if picked == "renamed" %}checked{% endif %}> Create it as a new name for:
+    <input type="text" name="{{ field }}-renamed" value="{{ renamed }}" list="teams" autocomplete="off" aria-label="The club’s name before"></label>
   <label class="choice"><input type="radio" name="{{ field }}" value="new" {% if picked == "new" %}checked{% endif %}> Create “{{ row.printed_team }}”</label>
 {% endif %}
 {% if decided %}</details>{% else %}</fieldset>{% endif %}

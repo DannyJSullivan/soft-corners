@@ -17,12 +17,16 @@
 </section>
 {% else %}
 <form method="post">{% csrf_token %}
-  {% for row, field, picked, typed in rows %}
+  {% for row, field, picked, typed, renamed in rows %}
+  {% ifchanged %}{% if row.suggested_id %}<h2>Suggested</h2>
+  <p>Each of these names belongs to one person we know of, who was on another team’s roster around then. They are already
+    selected, so change any that are wrong before you save.</p>{% endif %}{% endifchanged %}
   {% if kind == "team" %}{% include "importing/team.html" %}{% else %}{% include "importing/name.html" %}{% endif %}
   {% endfor %}
   {% if not batch.is_finished %}
   <div class="save-bar"><button class="button default">Save answers</button>
-    <span class="quiet">You can leave some for later.</span></div>
+    <span class="quiet">{% if suggestions %}This also saves the {{ suggestions }} suggested below the others, except the
+      ones you set to “Decide later”.{% else %}You can leave some for later.{% endif %}</span></div>
   {% endif %}
 </form>
 {% if kind == "team" %}
@@ -40,7 +44,8 @@
   {% elif kind == "team" %}
   <h2>Teams come first</h2>
   <p>A player is only linked when the team agrees too, so naming a team can settle some of its players.</p>
-  <p>Create a team when it isn’t in the list, such as a rookie league team. Your answer is used on later sheets too.</p>
+  <p>Create a team when it isn’t in the list, such as a rookie league team. If the club had another
+    name before, say which, so that both names stay one club. Your answer is used on later sheets too.</p>
   {% else %}
   <h2>Who is on the card?</h2>
   <p>The same name isn’t enough. Check the team, the years and the birth date.</p>

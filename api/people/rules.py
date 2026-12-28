@@ -122,6 +122,16 @@ def pick(candidates: Collection[Candidate], confirmed: Confirmed | None = None) 
     return None
 
 
+def suggest(candidates: Collection[Candidate], on_roster: Collection[int]) -> int | None:
+    """Who to offer an admin for a name that pick() left open: the only person with exactly this name,
+    if they were on any team in the seasons that count. It is never enough to link them."""
+    if len(candidates) != 1:
+        return None
+    (only,) = candidates
+    exact = only.evidence in (Evidence.OTHER_TEAM, Evidence.NO_ROSTER)
+    return only.person_id if exact and only.person_id in on_roster else None
+
+
 def team_candidates(printed: str, teams: Iterable[KnownTeam]) -> list[int]:
     """The teams with this name, or the closest names when there are none. Best first."""
     name = squash(printed)

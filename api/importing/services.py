@@ -18,7 +18,14 @@ from importing.rules.sheet import Sheet, assemble, check, parse, read_lines, ren
 from people.models import Category
 from people.queries import existing_people, find_people, find_teams, missing_rosters, people_by_mlb_id, team_names
 from people.rules import pick
-from people.services import add_people, add_spellings, add_teams, remove_if_unused, remove_spellings
+from people.services import (
+    add_new_names,
+    add_people,
+    add_spellings,
+    add_teams,
+    remove_if_unused,
+    remove_spellings,
+)
 
 UNDECIDED = (Decision.PENDING, Decision.AUTO)  # matching again leaves the others alone
 
@@ -26,7 +33,11 @@ BATCH = 1000
 
 
 class ImportRefused(Exception):
-    """Nothing was changed. The message says why."""
+    """Nothing was changed. The message says why, and `batch_id` is another import that is in the way."""
+
+    def __init__(self, message: str, batch_id: int | None = None):
+        super().__init__(message)
+        self.batch_id = batch_id
 
 
 @dataclass(frozen=True)
@@ -36,6 +47,7 @@ class Answer:
     id: int | None = None  # a person or team we have
     typed: str = ""  # a player's MLB ID, or a team's name
     new: bool = False
+    renamed: str = ""  # for a team that is new: the name of the team it was before
 
 
 # --- the page and its sheet ------------------------------------------------------------
@@ -97,8 +109,9 @@ def _save_sheet(batch: ImportBatch, text: str) -> None:
         raise ImportRefused("There are no cards in this sheet.")
     sha256 = hashlib.sha256(text.encode()).hexdigest()
     same = ImportBatch.objects.filter(sheet_sha256=sha256).exclude(status=BatchStatus.DISCARDED)
-    if saved := same.exclude(pk=batch.pk).values_list("pk", flat=True).first():
-        raise ImportRefused(f"This sheet is already saved, as import {saved}.")
+    if saved := same.exclude(pk=batch.pk).first():
+        advice = "" if saved.is_finished else " To use this one, discard that one first, then save this again."
+        raise ImportRefused(f"This sheet is already saved, as import {saved.pk}.{advice}", saved.pk)
 
     problems = check(lines, SetKind.values)
     if batch.label_answer:
@@ -276,16 +289,23 @@ def _confirm_teams(batch: ImportBatch, answers: dict[int, Answer]) -> int:
         batch.category_id, [row.printed_team for row in rows if answers[row.pk].new], _year(batch)
     )
 
-    changed, before, problems = [], set(), []
+    problems, named = [], {}  # named: the team that was typed for each row
+    for row in rows:
+        if name := answers[row.pk].typed or answers[row.pk].renamed:
+            same = by_name[name]
+            named[row.pk] = same[0] if len(same) == 1 else None
+            if len(same) != 1:
+                problems.append(f"{row.printed_team}: {len(same) or 'no'} teams are called “{name}”.")
+    renamed = {row.printed_team: named[row.pk] for row in rows if answers[row.pk].renamed and named[row.pk]}
+    new |= add_new_names(renamed, _year(batch)) if renamed else {}
+
+    changed, before = [], set()
     for row in rows:
         answer = answers[row.pk]
-        if answer.new:
-            team = new[row.printed_team]
+        if answer.new or answer.renamed:
+            team = new.get(row.printed_team)
         elif answer.typed:
-            same = by_name[answer.typed]
-            team = same[0] if len(same) == 1 else None
-            if team is None:
-                problems.append(f"{row.printed_team}: {len(same) or 'no'} teams are called “{answer.typed}”.")
+            team = named[row.pk]
         else:
             team = answer.id if answer.id in known else None
             if team is None:
@@ -293,7 +313,8 @@ def _confirm_teams(batch: ImportBatch, answers: dict[int, Answer]) -> int:
         if team != row.team_id or row.decision in UNDECIDED:
             if row.decision in DECIDED:
                 before.add(row.team_id)
-            row.team_id, row.decision = team, Decision.CREATED if answer.new else Decision.CONFIRMED
+            created = answer.new or answer.renamed
+            row.team_id, row.decision = team, Decision.CREATED if created else Decision.CONFIRMED
             changed.append(row)
     if problems:
         raise ImportRefused(" ".join(problems))

@@ -159,14 +159,36 @@ def add_teams(category_id: int, names: Collection[str], year: int) -> dict[str, 
     return {name: teams[plain[name]].pk for name in names}
 
 
+def add_new_names(renamed: dict[str, int], year: int) -> dict[str, int]:
+    """Adds the name a club took in this year, given any team it was before. Returns the team of each name.
+
+    If the source changes the name too, load_rosters uses the same team.
+    """
+    clubs = dict(Team.objects.filter(pk__in=renamed.values()).values_list("pk", "franchise"))
+    saved = list(Team.objects.filter(franchise__in=clubs.values()).order_by("-pk"))
+    plain = {text: squash(name) for text, name in normed([*renamed, *(team.name for team in saved)]).items()}
+    teams = {(team.franchise_id, plain[team.name]): team for team in saved}
+    new = []
+    for name, old in renamed.items():
+        key = (clubs[old], plain[name])
+        if key not in teams:
+            teams[key] = Team(franchise_id=key[0], name=name, first_year=year)
+            new.append(teams[key])
+    Team.objects.bulk_create(new)
+    return {name: teams[clubs[old], plain[name]].pk for name, old in renamed.items()}
+
+
 def remove_if_unused(people: Collection[int] = (), teams: Collection[int] = ()) -> None:
-    """Takes back what add_people and add_teams added by mistake. It leaves anything that is in use,
-    and anything a source has an ID for."""
+    """Takes back what add_people, add_teams and add_new_names added by mistake. It leaves anything that
+    is in use, and anything a source has an ID for."""
     known = PersonExternalId.objects.filter(person=OuterRef("pk"))
     for person in Person.objects.filter(~Exists(known), pk__in=people):
         _delete_if_unused(person)
     known = FranchiseExternalId.objects.filter(franchise=OuterRef("franchise"))
-    for team in Team.objects.filter(~Exists(known), pk__in=teams).select_related("franchise"):
+    other_name = Team.objects.filter(franchise=OuterRef("franchise")).exclude(pk=OuterRef("pk"))
+    # A source's own team is in use by its rosters.
+    removable = Team.objects.filter(~Exists(known) | Exists(other_name), pk__in=teams)
+    for team in removable.select_related("franchise"):
         if _delete_if_unused(team):
             _delete_if_unused(team.franchise)
 
