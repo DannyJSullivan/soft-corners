@@ -42,8 +42,15 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 3. Put it online
 
-- **Build:** the database on Neon in Northern Virginia, the API on the Pi behind Tailscale Funnel, the admin site as a second container that only Tailscale can reach, and Vercel forwarding `/api` with a secret header. Add the firewall rule and the nightly encrypted backup. Doing this while the app is empty makes hosting problems easier to find.
-- **Done when:** the Vercel address works from a phone with Tailscale off and the admin address does not. A request without the secret header is refused, the API container cannot open your router’s page, and one backup has been restored. The database goes to sleep when nobody uses the site, and a page still loads after it wakes.
+- **Build:** the database on Neon in Ohio (Postgres 18, `us-east-2`), the API on the Pi behind Tailscale Funnel, the admin site as a second container that only Tailscale can reach, and Vercel forwarding `/api` with a secret header. The nightly backup waits until step 6, because the database is empty until then. Doing this while the app is empty makes hosting problems easier to find.
+- **The `prod` branch:** `main` flows into `prod`, and only `prod` is deployed. It changes only by a pull request from `main`, joined with a normal merge and not a squash. Protect it like `main` and run the same checks on it. Vercel and the Pi deploy only from `prod`, and migrations run on the live database at that point. Vercel’s builds of other branches must never reach live data.
+- **Sign-in settings:** set `WEB_ORIGIN` to the Vercel address, or every sign-in is refused. Leave `SIGNUP_ENABLED` unset until step 18.
+- **Visitor IP addresses:** sign-in attempts are limited by IP address, and behind Vercel and Funnel every visitor could appear to share one. Set `ALLAUTH_TRUSTED_CLIENT_IP_HEADER` to `X-Real-IP`, which Vercel sets. `ALLAUTH_TRUSTED_PROXY_COUNT` won’t work, because Funnel replaces `X-Forwarded-For` with the address that called it. Trust the header only on requests that carry the secret one, and check it from two networks.
+- **On the Pi:** its own Compose project, containers that can’t change their own files, and Docker networks that the Pi’s firewall keeps away from the home network. The API and the admin site each get a network and a secret key of their own. Funnel has only three public ports, so share one by path: only `/api` goes to Soft Corners. Try first whether Vercel can forward to a port other than 443.
+- **Deploying:** GitHub runs the checks on each new `prod` commit, builds the image and publishes it. The Pi never builds. It looks for a new image every five minutes, then downloads it, migrates and restarts. It tries each image once, and a failed build or migration leaves the old version running. The image is public, so no key may ever go in it.
+- **Keys:** they live in a password manager, never in the repo or the image. A script copies them from a file that git ignores to the Pi over Tailscale. Port numbers and names that belong to one machine go in the same file. The steps are in [deploy/pi](../deploy/pi/README.md).
+- **Postgres 18 everywhere:** move local development and the GitHub checks from 16 to 18.
+- **Done when:** the Vercel address works from a phone with Tailscale off and the admin address does not. A request without the secret header is refused, and the API container cannot open your router’s page. The Pi’s other apps still work, and a merge to `prod` reaches the Pi by itself. The database goes to sleep when nobody uses the site, and a page still loads after it wakes.
 
 ## Stage 2: Catalog
 
@@ -60,8 +67,8 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 6. Match names
 
-- **Build:** the matching rules from the design doc. Link a name automatically only when the team and year agree, and send everything else to review with the reason.
-- **Done when:** Pro Debut reports how many names were linked, sent to review and not found. Check 50 automatic links by hand and find none wrong. A spelling you confirm is not asked about again.
+- **Build:** the matching rules from the design doc. Link a name automatically only when the team and year agree, and send everything else to review with the reason. Add the nightly encrypted backup before the first review, because those decisions are the first data that is hard to recreate.
+- **Done when:** Pro Debut reports how many names were linked, sent to review and not found. Check 50 automatic links by hand and find none wrong. A spelling you confirm is not asked about again. One backup has been restored.
 
 ### Step 7. Build the import pages
 

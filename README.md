@@ -10,7 +10,8 @@ You need Docker.
 docker compose up
 ```
 
-Open http://localhost:5173. The API is at http://localhost:8000/api/hello.
+Open http://localhost:5173. The API is at http://localhost:8000/api/hello, and the admin site is at
+http://localhost:8001.
 To change a port or a key, copy `.env.example` to `.env`.
 
 Starting the app also updates the database tables. Emails are not sent: they appear in
@@ -41,5 +42,6 @@ After changing an API endpoint or a sign-in setting, run `scripts/generate-types
 - [Design](docs/design.md)
 - [Data model and code structure](docs/architecture.md)
 - [Build plan](docs/build-plan.md)
+- [Putting it online](deploy/pi/README.md)
 
 The code uses the [MIT license](LICENSE). Card data is not included.

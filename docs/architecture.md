@@ -166,6 +166,7 @@ soft-corners/
     features/        catalog/  inventory/  players/  account/
     ui/              shared table, button, chart and colors
     api/             generated from the API, never edited by hand
+  deploy/pi/         what runs the API and the admin site on the Pi
   docs/
 ```
 
@@ -210,7 +211,7 @@ Two pieces of code that look alike but change for different reasons should also 
 
 ## Where the database lives
 
-Start on Neon’s free plan, in its Northern Virginia region. It is standard Postgres, it supports the two search extensions the schema uses, and the free plan doesn’t expire.
+Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18. It is standard Postgres, it supports the two search extensions the schema uses, and the free plan doesn’t expire.
 
 | Option | Cost | Storage | Main limit |
 | --- | --- | --- | --- |
@@ -228,9 +229,9 @@ Start on Neon’s free plan, in its Northern Virginia region. It is standard Pos
 - **No background job queue at first.** Neon counts the time the database is awake, not how much is written. It sleeps after 5 minutes without a query, and even “is there any work?” is a query. Asking every few seconds would keep it awake all month and use up the free hours in about 17 days. A queue can be added later, because it would call the same services.
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. Start with 10 PM, 1 AM, 4 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
-- **Few queries per page.** Every query now travels from the Pi to Virginia and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
+- **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake.
-- **Backups still go to Cloudflare R2 every night.** Neon’s free plan only goes back 6 hours.
+- **Backups go to Cloudflare R2 every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours.
 - **The Pi can be replaced.** It holds the app and its keys. If it fails, start the same containers on another machine.
 
 **When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.

@@ -3,7 +3,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, prod]
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         working-directory: api
     services:
       db:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: soft_corners
           POSTGRES_PASSWORD: local-only
@@ -83,3 +83,28 @@ jobs:
         run: npm run build
       - name: The generated types and route list are current
         run: git diff --exit-code
+
+  # Every pull request builds the Pi's image, and only a push to prod publishes it. The Pi downloads
+  # it from there, so it waits for every other check.
+  image:
+    needs: [api, imports, importer, web]
+    runs-on: ubuntu-24.04-arm # the Pi's kind of processor
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/dannyjsullivan/soft-corners-api
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build
+        run: >-
+          docker build --target live --tag "$IMAGE:prod" --tag "$IMAGE:$GITHUB_SHA"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" api
+      - name: Publish
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/prod' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push --all-tags "$IMAGE"

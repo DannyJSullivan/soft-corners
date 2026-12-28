@@ -4,20 +4,22 @@ name: soft-corners
 
 services:
   db:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_USER: soft_corners
       POSTGRES_PASSWORD: local-only
       POSTGRES_DB: soft_corners
     ports: ["127.0.0.1:${DB_PORT:-5442}:5432"]
-    volumes: ["db:/var/lib/postgresql/data"]
+    volumes: ["db18:/var/lib/postgresql"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "soft_corners"]
       interval: 2s
       retries: 30
 
   api:
-    build: api
+    build: &api-build
+      context: api
+      target: dev
     # Only local development updates the tables on its own.
     command: sh -c "python manage.py migrate && exec python manage.py runserver 0.0.0.0:8000"
     environment:
@@ -38,6 +40,22 @@ services:
       start_period: 30s
       start_interval: 1s
 
+  admin:
+    build: *api-build
+    command: python manage.py runserver 0.0.0.0:8000
+    environment:
+      DATABASE_URL: postgresql://soft_corners:local-only@db:5432/soft_corners
+      DJANGO_SETTINGS_MODULE: config.admin_settings
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-only-not-a-secret}
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      ADMIN_ORIGIN: http://localhost:${ADMIN_PORT:-8001}
+    ports: ["127.0.0.1:${ADMIN_PORT:-8001}:8000"]
+    volumes: ["./api:/app"]
+    depends_on:
+      # The API updates the tables first.
+      api: { condition: service_healthy }
+
   web:
     build: web
     environment:
@@ -48,4 +66,5 @@ services:
       api: { condition: service_healthy }
 
 volumes:
-  db:
+  # Postgres can't open files from another major version, so a new version needs a new name here.
+  db18:

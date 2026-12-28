@@ -1,8 +1,11 @@
 """Django settings. Everything that differs between machines comes from the environment."""
 
 import os
+from pathlib import Path
 
 import dj_database_url
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
@@ -11,8 +14,12 @@ ALLOWED_HOSTS = [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").spl
 # Where people open the web app. Its forms and email links come from this address, not the API's.
 WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:5173")
 
+# Vercel sends this with every request, and the API refuses a request without it. Empty turns the
+# check off, for local development and the admin site. deploy/pi/compose.yaml won't start without it.
+API_SECRET = os.environ.get("API_SECRET", "")
+
 INSTALLED_APPS = [
-    # The admin has no address yet. Step 3 gives it a container of its own.
+    # Only admin_settings.py gives the admin an address. The public API has none for it.
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -33,6 +40,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.middleware.only_from_vercel",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "config.middleware.private_unless_public",
@@ -62,7 +70,15 @@ TEMPLATES = [
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URL"])}
+DATABASES = {
+    "default": dj_database_url.parse(
+        os.environ["DATABASE_URL"],
+        # Connecting to Neon takes several trips, so keep a connection for the next request. An idle
+        # one lets Neon sleep. Neon sleeps after 5 minutes and closes it, so stop using it before that.
+        conn_max_age=0 if DEBUG else 240,
+        conn_health_checks=True,
+    )
+}
 
 TIME_ZONE = "UTC"
 
@@ -80,6 +96,10 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 CSRF_TRUSTED_ORIGINS = [WEB_ORIGIN]
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
+
+# Sign-in attempts are limited by IP address. Behind Vercel and Funnel, only this header has the
+# visitor's own, and only a request with the secret can be trusted to say so.
+ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP" if API_SECRET else None
 
 ACCOUNT_SIGNUP_ENABLED = os.environ.get("SIGNUP_ENABLED") == "1"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*"]

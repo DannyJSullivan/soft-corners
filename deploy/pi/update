@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Downloads the newest image that GitHub built from prod, updates the live database and restarts.
+# The Pi runs this every few minutes. It tries each image once: `sudo ./update --again` tries the
+# same one again, and also applies changed settings.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+readonly REMOTE=ghcr.io/dannyjsullivan/soft-corners-api:prod
+readonly APP=soft-corners-api
+
+stop() { printf '%s\n' "$1" >&2; exit 1; }
+image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
+start() { docker compose up --detach --wait --wait-timeout 120; }
+
+[[ $EUID -eq 0 ]] || stop 'Run this with sudo.'
+
+# Wait for a run that is already going.
+exec 9>.lock
+flock 9
+
+docker pull --quiet "$REMOTE" >/dev/null
+new=$(image_id "$REMOTE")
+if [[ ${1:-} != --again && $new == "$(cat tried 2>/dev/null)" ]]; then exit 0; fi
+echo "$new" >tried
+
+echo 'Updating the database'
+docker tag "$new" "$APP:next"
+TAG=next docker compose run --rm --no-deps -T api python manage.py migrate --noinput ||
+  stop 'The database update failed, so the old version is still running.'
+
+echo 'Starting the new version'
+old=$(image_id "$APP:live")
+docker tag "$new" "$APP:live"
+if ! start; then
+  docker compose logs --tail 40
+  [[ -n $old && $old != "$new" ]] || stop 'It did not start. The reason should be above.'
+  docker tag "$old" "$APP:live"
+  start || stop 'Neither the new version nor the old one starts. The reasons should be above.'
+  stop 'The new version did not start, so the old one is running again. The reason should be above.'
+fi
+
+# Remove what this update replaced, so updates don't fill the disk.
+if [[ -n $old && $old != "$new" ]]; then docker image rm "$old" >/dev/null || true; fi
+echo "Running $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$new")"
