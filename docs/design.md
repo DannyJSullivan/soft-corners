@@ -33,15 +33,15 @@ NatStat covers the three things the design needs. This comes from its documentat
 | Baseball coverage | [MLB back to 1920](https://natstat.com/api-v4/docs/introduction), NPB to 1960, KBO to 2010, and the minors and Division I college to 2012 |
 | Player IDs | Two per player. NatStat’s own ID differs between the minors and MLB. The second is MLB’s ID, which stayed the same in the sample |
 | Birth dates and past teams | [Interstat’s player record](https://natstat.com/interstat/docs/endpoints) has date of birth and the team for each season |
-| Rosters | [Player lists by team and season](https://natstat.com/interstat/docs/ranges) |
+| Rosters | API v4’s [player lists by team and season](https://natstat.com/api-v4/docs/endpoints/players), with the MLB ID and birth date of each player. NatStat has no rookie league teams, such as the ACL Dodgers or FCL Yankees |
 | Stats by game | [`playerperfs`](https://natstat.com/api-v4/docs/endpoints/playerperfs) can be filtered by date, team or player |
 | Limits | [500 calls an hour](https://natstat.com/subscribe) on the smallest API v4 plan, up to 2,500 on the largest. Interstat has no hourly limit |
 | Use of the data | Using the service [grants a non-exclusive commercial license](https://natstat.com/api-v4/docs/colophon) for the data retrieved |
 
-**Use Interstat v2 for players, rosters and game stats, and API v4 for pitch data, which Interstat’s docs do not list. API v4 is also the backup for the rest.** Interstat v2 [connects with a token](https://natstat.com/interstat-v2/docs/connecting), so it works from a cloud host. It has no paging and includes NatStat’s score for each performance. It is [in beta until March 2027](https://natstat.com/interstat-v2/docs), so the code that calls it should be easy to swap.
+**Use Interstat v2 for game stats, and API v4 for rosters and pitch data.** Interstat’s docs do not list pitch data, and its player list ignores the team for the minors and leaves some players out. Interstat v2 [connects with a token](https://natstat.com/interstat-v2/docs/connecting), so it works from a cloud host. It has no paging and includes NatStat’s score for each performance. It is [in beta until March 2027](https://natstat.com/interstat-v2/docs), so the code that calls it should be easy to swap.
 
 - **Tokens expire** after 24 hours without a call, or after 30 days. The nightly job should request a new one when needed.
-- **One connection at a time.** Connecting a laptop by another method cuts off the server. Interstat v1 can run beside it from a registered home address.
+- **One connection at a time.** A new token cuts off the last one, and more than 6 connection changes in an hour pauses the account. Connecting a laptop by another method cuts off the server. Interstat v1 can run beside it from a registered home address.
 - **One person per account.** Only the server should call NatStat. Visitors read the stored copy.
 
 The sample responses changed nine details of the design:
@@ -50,9 +50,9 @@ The sample responses changed nine details of the design:
 | --- | --- |
 | Max Muncy of the Athletics is 47087221 in MLB and 46468665 in the minors, but 691777, [his MLB.com ID](https://www.mlb.com/player/691777), in both | Stores all three IDs and links on the MLB ID first |
 | “player-code” in game stats is NatStat’s ID, while “code” on a player is the MLB ID | Names each ID by its source when it is imported |
-| The Athletics appear as both OAK and ATH, with team ID 45 each time | Matches teams by ID, never by abbreviation |
+| The Athletics appear as both OAK and ATH, with team ID 45 each time | Matches teams by ID, never by abbreviation. Asks for a roster only with a code from NatStat’s own team list, because for ATH it ignores the season and sends today’s players |
 | A hitter who also pitched has two rows for one game | Stores batting and pitching separately |
-| Interstat v2 games and rosters list NatStat’s player IDs but not the MLB IDs | Looks up each new player once and saves the MLB ID |
+| Interstat v2 games and rosters list NatStat’s player IDs but not the MLB IDs | Takes the MLB IDs from API v4’s rosters, which list both |
 | Team pitching totals add innings as plain decimals, so nine innings came back as 7.6 | Adds up outs from the player rows and ignores NatStat’s innings totals |
 | Each game includes a written story and an AI recap. One recap gave a pitcher four runs allowed when the stats say eight | Uses the numbers only and shows neither text |
 | One player is “Ken Griffey Jr.” on a roster and “Ken Griffey” on his own record, which is also his father’s name | Links on IDs and saves both spellings as aliases |

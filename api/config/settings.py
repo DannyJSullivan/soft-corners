@@ -18,6 +18,9 @@ WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:5173")
 # check off, for local development and the admin site. deploy/pi/compose.yaml won't start without it.
 API_SECRET = os.environ.get("API_SECRET", "")
 
+# For the commands that call NatStat. Empty everywhere else, including the public API.
+NATSTAT_KEY = os.environ.get("NATSTAT_KEY", "")
+
 INSTALLED_APPS = [
     # Only admin_settings.py gives the admin an address. The public API has none for it.
     "django.contrib.admin",
@@ -37,6 +40,8 @@ INSTALLED_APPS = [
     "pricing",
     "stats",
     "inventory",
+    # No tables, only the commands that connect a feature to an outside service.
+    "jobs",
 ]
 
 MIDDLEWARE = [

@@ -24,6 +24,18 @@ docker compose exec api python manage.py changepassword <username>
 
 After changing the packages in `api/` or `web/`, run `docker compose up --build -V`.
 
+## Load people and rosters
+
+People come from the [Chadwick Bureau register](https://github.com/chadwickbureau/register) (ODC-BY
+license), and rosters from NatStat. Rosters need your own `NATSTAT_KEY` in `.env`. Load people first.
+Both can be repeated safely.
+
+```sh
+docker compose exec admin python manage.py load_people
+docker compose exec admin python manage.py load_rosters mlb 2024 2025
+docker compose exec admin python manage.py load_rosters milb 2024 2025
+```
+
 ## Check it
 
 With the app running:

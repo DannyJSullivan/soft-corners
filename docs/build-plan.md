@@ -56,8 +56,8 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 4. Load people and rosters
 
-- **Build:** the Chadwick register as the starting list of people, then NatStat rosters by team and season. Put all NatStat calls in one module, because Interstat v2 is in beta until March 2027. Rosters come before import, because they are the evidence for matching names.
-- **Check first:** the 1997 Mariners roster worked, but no minor league roster has been tried. Pro Debut is mostly minor leaguers, so try one before writing the rest.
+- **Build:** the Chadwick register as the starting list of people, then NatStat rosters by team and season. From the register, take the people with an MLB ID who reached MLB or played professionally since 2005, about 72,000 of 528,000. Put all NatStat calls in one module, because Interstat v2 is in beta until March 2027. Rosters come before import, because they are the evidence for matching names.
+- **Checked first:** Interstat v2 can’t list a minor league team’s players for a season, but API v4 can, with every MLB ID. Rosters therefore come from API v4. NatStat has no rookie league teams, so players whose card names an ACL or FCL team go to review in step 6.
 - **Done when:** the two Max Muncys are two people on the right teams, Ken Griffey Jr. and his father are separate, and running the load twice adds nothing.
 
 ### Step 5. Read set sheets
@@ -131,7 +131,7 @@ Then fit the box again on more games and update these numbers.
 
 ### Step 16. Build player pages
 
-- **Build:** the player page from the screens, with the main stats, swing decisions, advanced stats, season by season table and your cards of that player. Show the Retrosheet credit line.
+- **Build:** the player page from the screens, with the main stats, swing decisions, advanced stats, season by season table and your cards of that player. Show the credit lines for Retrosheet and the Chadwick register.
 - **Done when:** five players’ season lines match MLB.com, including one pitcher and one player traded during the season.
 
 ## Stage 5: Launch

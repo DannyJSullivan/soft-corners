@@ -159,7 +159,7 @@ soft-corners/
     inventory/       inventories, owned cards, photos, daily values
     stats/           game lines, season totals, formulas
     integrations/    natstat/  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py
+    jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people and rosters
     shared/          small helpers with no feature of their own, such as money
   web/src/
     routes/          one file per page, which puts features together
