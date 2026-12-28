@@ -330,8 +330,8 @@ The periods, minimum games and minimum sales are guesses until there is data to 
 
 Postgres is fast enough to handle search without a separate search server. In a test with made-up data for 300,000 cards and 3 million variants, every search took under 30 milliseconds on a 4-core machine.
 
-- **One box.** “2026 topps ohtani gold /50” is split into year, brand, player, color and print run. Anything not recognized is searched as text.
-- **Filters.** Year, brand, set, player, team, rookie, “1st”, Pro Debut, autograph, relic, color, print run, and “only cards I own”.
+- **One box.** “2026 topps ohtani gold /50” is split into year, brand, player, color and print run. Anything not recognized is searched as text, which includes the release’s name. Series 1, Series 2 and Update share the brand Topps, so “series 1” is what tells them apart.
+- **Filters.** Year, brand, release, set, player, team, rookie, “1st”, Pro Debut, autograph, relic, color, print run, and “only cards I own”.
 - **Results by card.** Each card appears once, and its parallels open beneath it. Otherwise one player’s base card could fill several pages.
 - **Typos.** Misspelled names are matched by similarity. “ohtni” found Shohei Ohtani in the test, after loosening Postgres’s default match level.
 - **Player pages.** Because each player is one record, all their cards are one lookup, including leader and dual cards.

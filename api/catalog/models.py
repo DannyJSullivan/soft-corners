@@ -243,7 +243,7 @@ class CardSearch(models.Model):
     release_id = models.BigIntegerField()
     year = models.SmallIntegerField()
     number = models.CharField()
-    doc = models.TextField()  # norm(year brand set title players teams number)
+    doc = models.TextField()  # norm(year brand release set title players teams number)
     tsv = models.GeneratedField(
         expression=SearchVector("doc", config="simple"), output_field=SearchVectorField(), db_persist=True
     )
