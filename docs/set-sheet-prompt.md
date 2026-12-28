@@ -1,27 +1,28 @@
 # Checklist to set sheet, for any AI chat
 
-Use this when there is no web page to feed the tool, such as a PDF, a photo or a forum post.
-With a web page, use `checklist_tool.py` instead. There the AI never retypes a card.
+Use this when there is no web page to read, such as a PDF, a photo or a forum post.
+From step 7, the import pages read web pages themselves, and there the AI never retypes a card.
 
 Paste everything between the lines, then the checklist. For a big release, send one
-section at a time. Then run `python checklist_tool.py check sheet.txt` on the result.
+section at a time. Then save the result with
+`load_sheet`, which lists anything to check. The command is in the main README.
 
 ---
 
 Convert the trading card checklist below into this exact text format:
 
-    release: 2025 Topps Pro Debut Baseball
+    release: 2025 Example Baseball
     source: <the page address or file name>
 
     ## Base Set | base | 200 cards
     parallels: X-Fractor, Gold Foil /50, FoilFractor /1
-    PD-1 Nick Kurtz - Midland Rockhounds
-    PD-2 Tai Peete - Modesto Nuts RC
+    EX-1 Ada Example - Springfield Owls
+    EX-2 Ben Sample - Rivertown Otters RC
 
     ## Dual Autographs | autograph | 11 cards | /25
-    parallels: Red Foil /10 [only: PDD-CA; PDD-CE], FoilFractor /1
-    PDD-CA Kristian Campbell - Worcester Red Sox
-    Franklin Arias - Salem Red Sox
+    parallels: Red Foil /10 [only: EXD-AB; EXD-CD], FoilFractor /1
+    EXD-AB Ada Example - Springfield Owls
+    Ben Sample - Rivertown Otters
 
 Rules:
 - Start each set with "## name | kind | N cards". Add "| /25" when every card in the set is numbered to 25.

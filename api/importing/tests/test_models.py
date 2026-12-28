@@ -1,17 +1,27 @@
 import pytest
 
 from conftest import refused_by
-from importing.models import Decision, ImportBatch, ImportName
+from importing.models import BatchStatus, Decision, ImportBatch, ImportName
 
 
 @pytest.fixture
-def batch(release):
-    return ImportBatch.objects.create(release=release, source_text="x", sheet="x", sheet_sha256="abc")
+def batch(db):
+    return ImportBatch.objects.create(source_name="x", sheet="x", sheet_sha256="abc")
 
 
 def test_the_same_sheet_cannot_be_loaded_twice(batch, release):
-    with refused_by("import_batch_key"):
-        ImportBatch.objects.create(release=release, source_text="x", sheet="x", sheet_sha256="abc")
+    for other_release in (None, release):
+        with refused_by("import_batch_key"):
+            ImportBatch.objects.create(release=other_release, source_name="y", sheet="x", sheet_sha256="abc")
+
+
+def test_a_published_batch_has_a_release(batch, release):
+    batch.status = BatchStatus.PUBLISHED
+    with refused_by("import_batch_published_has_release"):
+        batch.save()
+
+    batch.release = release
+    batch.save()
 
 
 def test_a_decided_name_has_a_person_and_a_pending_one_does_not(batch, person):

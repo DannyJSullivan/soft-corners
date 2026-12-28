@@ -81,8 +81,8 @@ price\_point · A raw copy, one source, one day
 
 | Table | One row is |
 | --- | --- |
-| `import_batch` | One pasted checklist, with its original text kept |
-| `import_row` | One line of it |
+| `import_batch` | One pasted checklist, with its original text and its set sheet. It gets its release when published. |
+| `import_row` | One line of the set sheet, what it says and what is wrong with it |
 | `import_name` | One printed name, who it might be and what you decided |
 
 ### Accounts and inventory
@@ -159,7 +159,7 @@ soft-corners/
     inventory/       inventories, owned cards, photos, daily values
     stats/           game lines, season totals, formulas
     integrations/    natstat/  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people and rosters
+    jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people, rosters and set sheets
     shared/          small helpers with no feature of their own, such as money
   web/src/
     routes/          one file per page, which puts features together
@@ -196,6 +196,7 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Tables and allowed values | Django models. The API description and the web app’s types are generated from them. |
 | AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name and number format |
 | What counts as a swing, and the strike zone | `stats/rules.py` |
+| How a set sheet is read and checked | `importing/rules/` |
 | How a card’s name is written out | `catalog/rules.py` |
 | What a card cost you, with or without grading fees | `inventory/rules.py` |
 | When two names are the same player | `people/rules.py` |

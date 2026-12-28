@@ -137,10 +137,10 @@ Every checklist becomes a short text file called a set sheet, and the app checks
 Parallels and print runs are written once per set instead of once per card:
 
 ```
-## Pro Debut Dual Autographs | autograph | 11 cards | /25
+## Dual Autographs | autograph | 11 cards | /25
 parallels: Red /10, FoilFractor /1
-PDD-BM Travis Bazzana - Lake County Captains
-Christian Moore - Rocket City Trash Pandas
+EXD-AB Ada Example - Springfield Owls
+Ben Sample - Rivertown Otters
 ```
 
 - The heading gives the set, its type, the number of cards the source claims, and the print run of the regular card.
@@ -165,7 +165,7 @@ Some mistakes still need a person. Dual Autographs had lost its Red and FoilFrac
 
 ### The import helper
 
-The helper is a small Python tool that will sit behind the admin import page. It needs no AI account, and it works like this:
+The helper is a small part of the API, in `importing/rules/page.py`, that will sit behind the admin import page. It needs no AI account, and it works like this:
 
 1. It reads the saved page and copies every card line itself.
 2. It writes a prompt with the headings, the notes on parallels, and three sample cards per section.
@@ -176,16 +176,16 @@ Because the AI never retypes a card, it cannot drop or misspell one. The tool al
 
 On the live [2025 Pro Debut page](https://www.checklistinsider.com/2025-topps-pro-debut-baseball), it found all 17 sets and 907 cards, and every set matched the page’s own count. It flagged two misspellings that are on the page itself. The section labels in that test were written by Claude while building the tool, so other AI tools are untested. It also read the card lines on the 2025 Stadium Club page without changes. Other sites will need small additions.
 
-A second prompt covers PDFs, photos and anything else without a web page. There the AI does retype the cards, so its result needs a closer look.
+[A second prompt](set-sheet-prompt.md) covers PDFs, photos and anything else without a web page. There the AI does retype the cards, so its result needs a closer look.
 
 ### Import steps
 
-1. **Paste.** The admin picks the release and pastes the page’s HTML or text, or uploads the saved page. The app keeps it, so every check can be repeated.
+1. **Paste.** The admin pastes the page’s HTML or text, or uploads the saved page. The app keeps it, so every check can be repeated. The import has no release yet, because only publishing writes to the catalog.
 2. **Label.** The app shows a prompt to copy into any AI chat and a box for the answer. If the admin has added a Claude API key, one button does both. By estimate, that costs 10 to 25 cents a release.
 3. **Check.** The checks above run, and problems are listed by line.
 4. **Match names.** Each distinct name and team is matched once per sheet, not once per card.
 5. **Review.** The admin sees the problems, each set’s parallels, and the uncertain names with candidates and reasons.
-6. **Publish.** Cards and variants are created together. If anything fails, nothing is saved.
+6. **Publish.** The release, cards and variants are created together. If anything fails, nothing is saved.
 
 Use the card maker’s own checklist for the cards when there is one, and hobby sites to fill in parallels. Topps lists [each league leader on a separate line](https://cdn.shopify.com/s/files/1/0662/9749/5709/files/2025_Topps_Series_1_BB_Checklist_-_updated.pdf?v=1784567528), so lines that share a card number are combined. Copy only facts such as names, numbers and print runs, not a site’s articles or pictures, and do not get around a paywall.
 
@@ -373,7 +373,6 @@ api/            the Django API, one folder per feature
 web/            the React app
 deploy/pi/      what runs the API and the admin site on the Pi
 docs/           this design, the architecture, the build plan and the screens
-importer/       the set sheet reader, until step 5 moves it into api/
 CLAUDE.md       the rules Claude Code follows
 ```
 
