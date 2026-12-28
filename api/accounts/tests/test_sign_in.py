@@ -1,0 +1,118 @@
+"""Sign-up, sign-in and sign-out, through the addresses the web app calls."""
+
+import json
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.cache import cache
+from django.test import Client
+
+AUTH = "/api/auth/browser/v1/auth"
+PASSWORD = "a-long-test-password"
+ACCOUNT = {"username": "DannyS", "email": "Danny@Example.com", "password": PASSWORD}
+
+
+class Browser(Client):
+    """Sends the CSRF token the way the web app does."""
+
+    def __init__(self):
+        super().__init__(enforce_csrf_checks=True)
+        self.get(f"{AUTH}/session")
+
+    def send(self, method, path, body=None):
+        return self.generic(
+            method,
+            AUTH + path,
+            "" if body is None else json.dumps(body),
+            content_type="application/json",
+            headers={"X-CSRFToken": self.cookies["csrftoken"].value, "Origin": "http://localhost:5173"},
+        )
+
+    def is_signed_in(self):
+        return self.get(f"{AUTH}/session").status_code == 200
+
+
+@pytest.fixture
+def browser(db, settings):
+    settings.ACCOUNT_SIGNUP_ENABLED = True
+    cache.clear()  # allauth counts attempts there
+    return Browser()
+
+
+@pytest.fixture
+def signed_up(browser):
+    response = browser.send("POST", "/signup", ACCOUNT)
+    assert response.status_code == 200, response.content
+    return browser
+
+
+def test_signing_up_signs_you_in(signed_up):
+    session = signed_up.get(f"{AUTH}/session").json()
+
+    assert session["data"]["user"]["username"] == "DannyS"
+    assert session["data"]["user"]["email"] == "danny@example.com"
+    assert get_user_model().objects.get().role == "member"
+    assert "http://localhost:5173/verify-email/" in mail.outbox[0].body
+
+
+@pytest.mark.parametrize(
+    "name",
+    [{"username": "DannyS"}, {"username": "dannys"}, {"email": "danny@example.com"}, {"email": "DANNY@example.com"}],
+)
+def test_you_can_sign_out_and_back_in_with_either_name(signed_up, name):
+    signed_up.send("DELETE", "/session")
+    assert not signed_up.is_signed_in()
+
+    response = signed_up.send("POST", "/login", {**name, "password": PASSWORD})
+
+    assert response.status_code == 200
+    assert signed_up.is_signed_in()
+
+
+def test_a_wrong_password_is_refused(signed_up):
+    browser = Browser()
+
+    response = browser.send("POST", "/login", {"username": "DannyS", "password": "not-the-password"})
+
+    assert response.status_code == 400
+    assert not browser.is_signed_in()
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"email": "new@example.com", "username": "dannys"}, "username"),
+        ({"username": "someone-new"}, "email"),
+        ({"email": "new@example.com", "username": "someone@example.com"}, "username"),
+        ({"email": "new@example.com", "username": "ab"}, "username"),
+        ({"email": "new@example.com", "username": "someone-new", "password": "12345678"}, "password"),
+        ({"username": "someone-new", "email": ""}, "email"),
+        ({"email": "new@example.com", "username": ""}, "username"),
+    ],
+)
+def test_a_bad_sign_up_says_which_field_is_wrong(signed_up, change, field):
+    response = Browser().send("POST", "/signup", {**ACCOUNT, **change})
+
+    assert response.status_code == 400
+    assert field in {error["param"] for error in response.json()["errors"]}
+    assert get_user_model().objects.count() == 1
+
+
+def test_sign_up_can_be_closed(browser, settings):
+    settings.ACCOUNT_SIGNUP_ENABLED = False
+
+    assert browser.send("POST", "/signup", ACCOUNT).status_code == 403
+    assert not get_user_model().objects.exists()
+
+
+def test_another_site_cannot_send_our_forms(signed_up):
+    response = signed_up.delete(f"{AUTH}/session", headers={"Origin": "https://evil.example"})
+
+    assert response.status_code == 403
+    assert signed_up.is_signed_in()
+
+
+def test_signed_in_responses_are_never_cached(signed_up):
+    for path in (f"{AUTH}/session", "/api/hello"):
+        assert signed_up.get(path)["Cache-Control"] == "private, no-store"

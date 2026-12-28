@@ -1,4 +1,5 @@
--- Soft Corners, a sports card inventory app: first-draft schema, for review.
+-- Soft Corners, a sports card inventory app: the first design of the tables, kept for reference.
+-- The real schema is the Django models and migrations in api/. Change those, not this file.
 -- Postgres 16 or later. Baseball first; nothing in the catalog tables is baseball-only.
 -- Every table has a single-column key, because Django's admin cannot use composite primary keys.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -234,7 +235,7 @@ CREATE TABLE inventory (
   UNIQUE (id, user_id)
 );
 
-CREATE TABLE grader (                -- grading companies. seed-graders.sql fills this table and the next
+CREATE TABLE grader (                -- grading companies. A catalog migration fills this table and the next
   id             smallint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
   code           text NOT NULL UNIQUE,        -- PSA, BGS, SGC, CGC, TAG
   name           text NOT NULL,

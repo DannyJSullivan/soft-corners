@@ -13,6 +13,14 @@ docker compose up
 Open http://localhost:5173. The API is at http://localhost:8000/api/hello.
 To change a port or a key, copy `.env.example` to `.env`.
 
+Starting the app also updates the database tables. Emails are not sent: they appear in
+`docker compose logs api`. To make an admin, or set someone's password:
+
+```sh
+docker compose exec api python manage.py createsuperuser
+docker compose exec api python manage.py changepassword <username>
+```
+
 After changing the packages in `api/` or `web/`, run `docker compose up --build -V`.
 
 ## Check it
@@ -26,7 +34,7 @@ docker compose exec api python manage.py makemigrations --check --dry-run
 docker compose exec web npm run build
 ```
 
-After changing an API endpoint, run `scripts/generate-types` to rebuild `web/src/api`.
+After changing an API endpoint or a sign-in setting, run `scripts/generate-types` to rebuild `web/src/api`.
 
 ## Read more
 

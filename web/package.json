@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && tsc --noEmit",
-    "types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts"
+    "types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts && openapi-typescript src/api/auth-openapi.json -o src/api/auth-schema.d.ts"
   },
   "dependencies": {
     "@tanstack/react-router": "^1.172.1",

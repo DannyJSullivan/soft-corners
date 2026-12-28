@@ -1,0 +1,32 @@
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+
+import { AccountForm } from '../features/account/AccountForm'
+import { signUp } from '../features/account/session'
+
+export const Route = createFileRoute('/sign-up')({ component: SignUp })
+
+function SignUp() {
+  const router = useRouter()
+  return (
+    <main>
+      <AccountForm
+        title="Sign up"
+        fields={[
+          { name: 'username', label: 'Username', autoComplete: 'username' },
+          { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
+          { name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password' },
+        ]}
+        submit={({ username = '', email = '', password = '' }) =>
+          signUp(username.trim(), email.trim(), password)
+        }
+        onDone={async () => {
+          await router.invalidate()
+          await router.navigate({ to: '/' })
+        }}
+      />
+      <p>
+        Already have an account? <Link to="/sign-in">Sign in</Link>
+      </p>
+    </main>
+  )
+}

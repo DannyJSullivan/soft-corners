@@ -1,0 +1,53 @@
+import type { components } from '../../api/auth-schema'
+import { apiClient } from '../../apiClient'
+
+export type User = components['schemas']['User']
+
+/** What went wrong, by field name. The '' entry belongs to no field. */
+export type Problems = Record<string, string[]>
+
+const SESSION = '/api/auth/browser/v1/auth/session'
+
+/** The signed-in user, or null. */
+export async function getUser(): Promise<User | null> {
+  const { data, response } = await apiClient.GET(SESSION)
+  if (data) return data.data.user
+  if (response.status === 401) return null
+  throw new Error(`The API answered ${response.status}`)
+}
+
+export async function signUp(username: string, email: string, password: string) {
+  const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/signup', {
+    body: { username, email, password },
+  })
+  if (response.status === 403) return { '': ['Sign-up is closed for now.'] }
+  return problemsIn(response, error)
+}
+
+/** Takes a username or an email. Only an email can contain an @. */
+export async function signIn(name: string, password: string) {
+  const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/login', {
+    body: name.includes('@') ? { email: name, password } : { username: name, password },
+  })
+  return problemsIn(response, error)
+}
+
+export async function signOut() {
+  const { response } = await apiClient.DELETE(SESSION)
+  // allauth answers 401 here, meaning "you are now signed out".
+  if (response.status !== 401) throw new Error(`The API answered ${response.status}`)
+}
+
+/** Null when it worked. */
+function problemsIn(response: Response, error: unknown): Problems | null {
+  // 409 means this browser is already signed in.
+  if (response.ok || response.status === 409) return null
+  if (response.status === 429) return { '': ['Too many tries. Wait a few minutes.'] }
+
+  const problems: Problems = {}
+  if (response.status === 400) {
+    const { errors = [] } = error as components['schemas']['ErrorResponse']
+    for (const { param = '', message } of errors) (problems[param] ??= []).push(message)
+  }
+  return Object.keys(problems).length ? problems : { '': ['Something went wrong. Try again.'] }
+}
