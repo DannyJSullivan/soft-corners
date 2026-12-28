@@ -18,7 +18,7 @@ The reasons behind each choice are in the [design doc](design.md). This plan say
 
 ## Before step 1
 
-The design files are already in this repo: this folder, `api/.importlinter`, `importer/` and `CLAUDE.md`.
+The design files are already in this repo: this folder, `api/.importlinter`, `CLAUDE.md` and the set sheet reader, which step 5 moved into `api/importing/`.
 
 Keep these out of the repo, because it will be public:
 
@@ -62,7 +62,7 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 5. Read set sheets
 
-- **Build:** the code in `importer/` as part of the API, saving to the import tables but not yet to the catalog.
+- **Build:** the set sheet reader as part of the API, saving to the import tables but not yet to the catalog.
 - **Done when:** its tests pass, and the Pro Debut sheet gives 17 sets, 907 cards and 9,467 card and parallel combinations.
 
 ### Step 6. Match names
@@ -72,12 +72,15 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 7. Build the import pages
 
+- **Decide first:** which AI can label a page’s sections, and how the app uses it. Pasting the prompt into any chat needs no account and works either way. The first version of the reader also had an “ask Claude” command, which step 5 left out and git history keeps. Compare the options, what each costs and where its key would live before building a button.
+- **Decide first:** whether to save the AI’s answer. Without it, the checks against the page can’t be repeated later.
 - **Build:** the paste, label, check, review and publish pages. Put them in the admin site, so the public API has no way to change the catalog. Follow the layout of the import screen.
 - **Done when:** Pro Debut goes from a pasted page to published without using the command line, and an error during publishing saves nothing.
 
 ### Step 8. Load 2026 Topps Series 1
 
 - **Build:** nothing new unless the set does not fit. It has more than 50 base parallels, variations with their own parallels, and parallels that cover only some cards. Change the tables now if they need it, before anyone owns a card.
+- **Known gaps in the set sheet:** it can’t write a card without a player, such as a team card, or a card’s title, such as “Home Run Leaders”. It can’t say which set a variation set varies, which the catalog requires. League leaders listed on separate lines with the same number are reported, not combined.
 - **Done when:** the whole release is published, each variation is its own card, and no parallel exists for a card that was never made in it.
 
 ### Step 9. Add search and card pages

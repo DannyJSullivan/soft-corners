@@ -57,12 +57,22 @@ jobs:
       - run: uv sync --locked
       - run: uv run lint-imports
 
+  # The api job runs these tests too. main and prod require a check with this name, so take it off
+  # both lists before removing it here.
   importer:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    env:
+      # Settings ask for both. Reading a sheet uses neither.
+      DATABASE_URL: postgresql://unused
+      DJANGO_SECRET_KEY: only-for-tests
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uv run --no-project --python 3.13 --with pytest==9.2.0 pytest importer
+      - run: uv sync --locked
+      - run: uv run pytest importing/tests/test_sheet.py importing/tests/test_page.py
 
   web:
     runs-on: ubuntu-latest

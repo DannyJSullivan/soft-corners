@@ -36,6 +36,18 @@ docker compose exec admin python manage.py load_rosters mlb 2024 2025
 docker compose exec admin python manage.py load_rosters milb 2024 2025
 ```
 
+## Load a set sheet
+
+A set sheet is a short text file with a release's sets, parallels and cards. To make one, use
+[this prompt](docs/set-sheet-prompt.md) with any AI chat. This saves it for review, lists anything to
+check and adds nothing to the catalog:
+
+```sh
+docker compose exec -T admin python manage.py load_sheet "Where it came from" < sheet.txt
+```
+
+Card data is not covered by this repo's license, so keep set sheets out of it.
+
 ## Check it
 
 With the app running:
