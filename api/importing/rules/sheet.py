@@ -13,8 +13,9 @@
     Ben Sample - Rivertown Otters
 
 A line without a card number adds another player to the card above it. "RC" at the
-end of a line marks a rookie card. A parallel that exists for only some cards is
-written "Gold /50 [only: 1; 2]" or "Gold /50 [except: 3]".
+end of a line marks a rookie card, and "1st" or "Pro Debut" a card with that mark.
+A parallel that exists for only some cards is written "Gold /50 [only: 1; 2]" or
+"Gold /50 [except: 3]".
 """
 
 import collections
@@ -23,12 +24,16 @@ import re
 from collections.abc import Collection, Iterable
 from dataclasses import asdict, dataclass, field
 
+from catalog.rules import BASE, MARKS, slug
+
 CARD_NUMBER = re.compile(r"^#?((?:[A-Z0-9]+(?:-[A-Z0-9]+)+|[A-Z]{0,4}\d+[A-Za-z]?|NNO))\.?$")
 PARALLEL = re.compile(
     r"^(?P<name>.*?)\s*(?:/(?P<run>\d+))?\s*(?:\[(?P<rule>only|except):\s*(?P<cards>.+)\])?$"
 )
-ROOKIE = re.compile(r"\s+\(?RC\)?$")
+MARK = re.compile(rf"\s+\(?(?P<mark>RC|{'|'.join(MARKS)})(?: Bowman)?\)?$")
 YEAR = re.compile(r"\b(?:18|19|20)\d\d\b")
+SEASON = re.compile(r"\b(?:18|19|20)\d\d(?:-\d\d)?\b")
+VARIATION = "variation"
 
 
 @dataclass(frozen=True)
@@ -48,6 +53,10 @@ class Problem:
 
     text: str
     line: int | None = None  # None when it isn't about one line
+    must_fix: bool = field(default=False, compare=False)  # the catalog can't hold it
+
+    def __str__(self):
+        return f"line {self.line}: {self.text}" if self.line else self.text
 
 
 # Where something was in the sheet. Two sheets that say the same thing are equal without it.
@@ -75,6 +84,7 @@ class Card:
     number: str
     people: list[tuple[str, str]] = field(default_factory=list)  # (player, team)
     rookie: bool = False
+    marks: list[str] = field(default_factory=list)  # from MARKS in catalog/rules.py
     line: int | None = _line_field()
 
 
@@ -101,10 +111,20 @@ class Sheet:
     sets: list[CardSet] = field(default_factory=list)
 
     @property
+    def release(self) -> str:
+        return self.header.get("release", "")
+
+    @property
     def year(self) -> int | None:
         """The year in the release's name: 2025 for "2025 Example Baseball" and for "2025-26 Example"."""
-        year = YEAR.search(self.header.get("release", ""))
+        year = YEAR.search(self.release)
         return int(year[0]) if year else None
+
+    @property
+    def season_label(self) -> str:
+        """The season as the release's name writes it: "2025" or "2025-26"."""
+        season = SEASON.search(self.release)
+        return season[0] if season else ""
 
 
 def split_number(line: str) -> tuple[str | None, str]:
@@ -112,6 +132,15 @@ def split_number(line: str) -> tuple[str | None, str]:
     first, _, rest = line.partition(" ")
     match = CARD_NUMBER.match(first)
     return (match[1], rest.strip()) if match and rest.strip() else (None, line)
+
+
+def split_marks(text: str) -> tuple[str, bool, list[str]]:
+    """'Ada Example - Owls 1st RC' -> ('Ada Example - Owls', True, ['1st']). True = a rookie card."""
+    found = set()
+    while mark := MARK.search(text):
+        found.add(mark["mark"])
+        text = text[: mark.start()]
+    return text, "RC" in found, [mark for mark in MARKS if mark in found]
 
 
 def read_lines(text: str) -> list[Line]:
@@ -160,10 +189,11 @@ def _parallels(line: str) -> dict:
 
 def _person(line: str, on_card: bool) -> dict | None:
     number, rest = split_number(line)
-    player, dash, team = ROOKIE.sub("", rest).rpartition(" - ")
+    rest, rookie, marks = split_marks(rest)
+    player, dash, team = rest.rpartition(" - ")
     if not dash or (number is None and not on_card):
         return None
-    person = {"player": player.strip(), "team": team.strip(), "rookie": bool(ROOKIE.search(rest))}
+    person = {"player": player.strip(), "team": team.strip(), "rookie": rookie, "marks": marks}
     return {"type": "person", **person} if number is None else {"type": "card", "number": number, **person}
 
 
@@ -188,6 +218,8 @@ def assemble(lines: Iterable[Line]) -> Sheet:
                 cards.append(Card(parsed["number"], line=line.number))
             cards[-1].people.append((parsed["player"], parsed["team"]))
             cards[-1].rookie |= parsed["rookie"]
+            # Rows saved before step 7 have no marks.
+            cards[-1].marks += [mark for mark in parsed.get("marks", []) if mark not in cards[-1].marks]
     return sheet
 
 
@@ -211,8 +243,8 @@ def render(sheet: Sheet) -> str:
                 line = f"{player} - {team}"
                 if i == 0:
                     line = f"{card.number} {line}"
-                if card.rookie and i == len(card.people) - 1:
-                    line += " RC"
+                if i == len(card.people) - 1:
+                    line = " ".join([line, *card.marks, *["RC"] * card.rookie])
                 out.append(line)
     return "\n".join(out) + "\n"
 
@@ -220,12 +252,9 @@ def render(sheet: Sheet) -> str:
 def check(lines: Collection[Line], kinds: Collection[str]) -> list[Problem]:
     """Everything the sheet itself shows to be wrong or unlikely. `kinds` are the allowed kinds of set."""
     sheet = assemble(lines)
-    problems = [Problem("cannot be read", line.number) for line in lines if line.parsed is None]
+    problems = must_fix(lines, kinds)
     for s in sheet.sets:
-        problems += _check_set(s, kinds)
-
-    titles = collections.Counter(s.name.lower() for s in sheet.sets)
-    problems += [Problem(f"set {title} appears {n} times") for title, n in titles.items() if n > 1]
+        problems += _look_at_set(s)
     players = {p for s in sheet.sets for c in s.cards for p, _ in c.people}
     teams = {t for s in sheet.sets for c in s.cards for _, t in c.people}
     problems += [Problem(f"similar players: {a} / {b}") for a, b in _similar(players, 0.9)]
@@ -233,36 +262,67 @@ def check(lines: Collection[Line], kinds: Collection[str]) -> list[Problem]:
     return problems
 
 
-def _check_set(s: CardSet, kinds: Collection[str]) -> list[Problem]:
-    def add(text, line):
-        problems.append(Problem(f"{s.name}: {text}", line))
+def must_fix(lines: Collection[Line], kinds: Collection[str]) -> list[Problem]:
+    """What has to change in the sheet before it can be published."""
+    problems = [Problem("cannot be read", line.number, must_fix=True) for line in lines if line.parsed is None]
+    sets = assemble(lines).sets
+    for s in sets:
+        problems += [Problem(f"{s.name}: {text}", line, must_fix=True) for text, line in _wrong_in_set(s, kinds)]
+    # The catalog tells sets apart by their slugs.
+    titles = collections.defaultdict(list)
+    for s in sets:
+        titles[slug(s.name)].append(s.name.lower())
+    problems += [
+        Problem(f"set {names[0]} appears {len(names)} times", must_fix=True)
+        for names in titles.values()
+        if len(names) > 1
+    ]
+    return problems
 
-    problems = []
+
+def _wrong_in_set(s: CardSet, kinds: Collection[str]) -> Iterable[tuple[str, int | None]]:
+    if not slug(s.name):
+        yield "the set has no name", s.line
     if s.kind not in kinds:
-        add(f'unknown kind "{s.kind}"', s.line)
-    if s.stated_count is not None and s.stated_count != len(s.cards):
-        add(f"source says {s.stated_count} cards, found {len(s.cards)}", s.line)
-    if len({len(c.people) for c in s.cards}) > 1:
-        add("cards have different numbers of players", s.line)
+        yield f'unknown kind "{s.kind}"', s.line
+    if s.kind == VARIATION:
+        yield "variation sets can't be published yet, because a sheet can't say which set they vary", s.line
+    if s.run == 0:
+        yield "the set has a print run of 0", s.line
 
     for name, n in collections.Counter(p.name.lower() for p in s.parallels).items():
         if n > 1:
-            add(f"parallel {name} is listed {n} times", s.parallels_line)
+            yield f"parallel {name} is listed {n} times", s.parallels_line
+        if not name:
+            yield "a parallel has no name", s.parallels_line
+        if name == BASE.lower():
+            yield f"no parallel can be called {BASE}, because that is the regular card", s.parallels_line
     numbers = collections.Counter(c.number for c in s.cards)
     for p in s.parallels:
         if p.run == 0:
-            add(f"{p.name} has a print run of 0", s.parallels_line)
+            yield f"{p.name} has a print run of 0", s.parallels_line
         for missing in sorted(set(p.cards) - set(numbers)):
-            add(f"{p.name} names card {missing}, which is not in the set", s.parallels_line)
+            yield f"{p.name} names card {missing}, which is not in the set", s.parallels_line
 
     seen = set()
     for card in s.cards:
         if card.number in seen:
-            add(f"card {card.number} appears {numbers[card.number]} times", card.line)
+            yield f"card {card.number} appears {numbers[card.number]} times", card.line
         seen.add(card.number)
-        for player, _ in card.people:
-            if "/" in player:
-                add(f"card {card.number} has several players on one line: {player}", card.line)
+
+
+def _look_at_set(s: CardSet) -> list[Problem]:
+    problems = []
+    if s.stated_count is not None and s.stated_count != len(s.cards):
+        problems.append(Problem(f"{s.name}: source says {s.stated_count} cards, found {len(s.cards)}", s.line))
+    if len({len(c.people) for c in s.cards}) > 1:
+        problems.append(Problem(f"{s.name}: cards have different numbers of players", s.line))
+    problems += [
+        Problem(f"{s.name}: card {card.number} has several players on one line: {player}", card.line)
+        for card in s.cards
+        for player, _ in card.people
+        if "/" in player
+    ]
     return problems
 
 

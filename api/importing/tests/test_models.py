@@ -6,13 +6,15 @@ from importing.models import BatchStatus, Decision, ImportBatch, ImportName
 
 @pytest.fixture
 def batch(db):
-    return ImportBatch.objects.create(source_name="x", sheet="x", sheet_sha256="abc")
+    return ImportBatch.objects.create(category_id=1, source_name="x", sheet="x", sheet_sha256="abc")
 
 
 def test_the_same_sheet_cannot_be_loaded_twice(batch, release):
     for other_release in (None, release):
         with refused_by("import_batch_key"):
-            ImportBatch.objects.create(release=other_release, source_name="y", sheet="x", sheet_sha256="abc")
+            ImportBatch.objects.create(
+                category_id=1, release=other_release, source_name="y", sheet="x", sheet_sha256="abc"
+            )
 
 
 def test_a_published_batch_has_a_release(batch, release):

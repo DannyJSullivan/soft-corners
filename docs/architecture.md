@@ -2,7 +2,7 @@
 
 Dec 27, 2026
 
-- **Data model:** 35 tables in seven groups. Two tables hold it together: `card_variant` (one card in one parallel) and `person` (one real player).
+- **Data model:** 36 tables in seven groups. Two tables hold it together: `card_variant` (one card in one parallel) and `person` (one real player).
 - **Code:** one folder per group, with the same files in each. A check on every pull request stops code from reaching across the wrong way.
 - **Database:** free Postgres on Neon for the proof of concept. The Pi runs the app and stores nothing that can’t be replaced.
 
@@ -42,7 +42,7 @@ card\_variant · Number 1 in Gold Rainbow Foil\
 inventory\_item · Your copy, stamped 23/50\
 price\_point · A raw copy, one source, one day
 
-1. **Import.** You paste the checklist into the admin site. Its rows wait in `import_row`, and each printed name waits in `import_name`.
+1. **Import.** You paste the checklist into the admin site. Its rows wait in `import_row`, each printed name in `import_name` and each printed team in `import_team`.
 2. **Match.** “Shohei Ohtani, Dodgers, 2026” is linked to one `person` because the name, team and year all agree. Anything less certain goes to you for review.
 3. **Publish.** One transaction writes the release, set, cards and parallels, then one `card_variant` for each card in each parallel that exists.
 4. **Own.** You add your copy. `inventory_item` points at the variant and holds what is true only of your copy: 23/50, the SKU, what you paid and where it is stored.
@@ -69,7 +69,7 @@ price\_point · A raw copy, one source, one day
 | --- | --- |
 | `manufacturer`, `release` | A maker, and a product such as 2026 Topps Series 1 |
 | `card_set` | A checklist inside a release: base, insert, autograph or variation |
-| `card` | One numbered card. A photo variation is its own card. |
+| `card` | One numbered card, whether it is a rookie card, and any other marks such as Bowman’s “1st”. A photo variation is its own card. |
 | `card_person`, `card_team` | Who and which teams appear on a card, so a card can have several |
 | `parallel` | A version of a whole set, such as Gold, 50 made |
 | `card_variant` | One card in one parallel: the thing you own and price |
@@ -81,9 +81,10 @@ price\_point · A raw copy, one source, one day
 
 | Table | One row is |
 | --- | --- |
-| `import_batch` | One pasted checklist, with its original text and its set sheet. It gets its release when published. |
+| `import_batch` | One pasted checklist, with its original text, the AI’s answer and its set sheet. It gets its release when published. |
 | `import_row` | One line of the set sheet, what it says and what is wrong with it |
 | `import_name` | One printed name, who it might be and what you decided |
+| `import_team` | One printed team, which team it might be and what you decided. It is decided first, because it is the evidence for the names. |
 
 ### Accounts and inventory
 
@@ -118,7 +119,7 @@ price\_point · A raw copy, one source, one day
 | Kind of data | Examples | If it were lost |
 | --- | --- | --- |
 | Only users know it | Accounts, inventories, purchases, photos, saved prices, daily values | Gone for good, so it is backed up every night |
-| Your review decisions | Confirmed names, spellings | Hours of work to redo, so it is backed up too |
+| Your review decisions | Confirmed names and teams, spellings, and people and teams you created | Hours of work to redo, so it is backed up too |
 | Loaded from a source | Catalog, players, game stats | Load the set sheets and raw files again |
 | Worked out from other rows | Season totals from NatStat, search text | Run the calculation again |
 
@@ -196,10 +197,13 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Tables and allowed values | Django models. The API description and the web app’s types are generated from them. |
 | AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name and number format |
 | What counts as a swing, and the strike zone | `stats/rules.py` |
-| How a set sheet is read and checked | `importing/rules/` |
-| How a card’s name is written out | `catalog/rules.py` |
+| How a set sheet is read and checked | `importing/rules/sheet.py` |
+| How a pasted page is read, the prompt for the AI, and how its answer is checked | `importing/rules/page.py` |
+| What stops an import from being published | `publish_blockers` in `importing/queries.py` |
+| Which marks a card can have | `MARKS` in `catalog/rules.py` |
+| How a card’s name is written out, and how releases, sets and cards are ordered and told apart | `catalog/rules.py` |
 | What a card cost you, with or without grading fees | `inventory/rules.py` |
-| When two names are the same player | `people/rules.py` |
+| When two names are the same player, or the same team | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
 | Which inventory columns exist | `inventory/rules.py`. The web app asks the API for the list. |
 | Colors | One file in `web/src/ui/` |

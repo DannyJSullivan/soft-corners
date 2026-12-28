@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from importing.rules import page
 from importing.rules.sheet import check, parse, read_lines, render
 
@@ -44,7 +46,14 @@ def answer(**changes):
 
 
 def problems(reply):
-    return "\n".join(problem.text for problem in page.build(FOUND, reply)[1])
+    return "\n".join(problem.text for problem in made(reply)[1])
+
+
+def made(reply, found=FOUND, source=""):
+    """The sheet an answer makes, and what doesn't agree with the page."""
+    reply = page.read_answer(json.dumps(reply))
+    sheet = page.build(found, reply, source)
+    return sheet, page.compare(found, reply, parse(render(sheet)))
 
 
 def test_reads_cards_and_ignores_menus_scripts_and_notes():
@@ -71,7 +80,7 @@ def test_the_prompt_shows_headings_and_samples_but_not_every_card():
 
 
 def test_good_answer_builds_a_sheet_that_reads_back_the_same():
-    sheet, page_problems = page.build(FOUND, answer(), "https://example.com/checklist")
+    sheet, page_problems = made(answer(), source="https://example.com/checklist")
 
     assert sheet.header == {"release": "2025 Example Baseball", "source": "https://example.com/checklist"}
     assert [len(s.cards) for s in sheet.sets] == [4, 2, 2]
@@ -96,7 +105,7 @@ def test_an_answer_that_disagrees_with_the_page_is_reported():
 def test_a_card_only_in_the_pages_team_list_is_reported():
     extra = PAGE.replace("<script>", "<p>Base - 7 Dee Missing - Owls</p><p>Base - 1 Ada Example - Owls</p><script>")
 
-    _, found = page.build(page.sections(page.page_lines(extra)), answer())
+    _, found = made(answer(), page.sections(page.page_lines(extra)))
 
     assert [p.text for p in found] == ['the page also lists "Base - 7 Dee Missing - Owls", which is not in the sheet']
 
@@ -104,7 +113,7 @@ def test_a_card_only_in_the_pages_team_list_is_reported():
 def test_answer_can_be_wrapped_in_chat_text():
     reply = "Here it is:\n```json\n" + json.dumps(answer()) + "\n```\nDone"
 
-    assert page.read_answer(reply) == answer()
+    assert page.read_answer(reply) == page.read_answer(json.dumps(answer()))
 
 
 def test_pasted_text_works_too():
@@ -116,3 +125,39 @@ Insert Set
 I-1 Cy Tester - Lakeside Larks"""
 
     assert [len(s.cards) for s in page.sections(page.page_lines(text)) if s.cards] == [2, 1]
+
+
+@pytest.mark.parametrize(
+    "reply, reason",
+    [
+        ("Sorry, I can't", "no JSON"),
+        ('{"release": "x", "sections": [}', "can't be read"),
+        ('{"release": "x"}', 'list of "sections"'),
+        ('{"sections": []}', 'needs a "release"'),
+        ('{"release": "x", "sections": [{"section": "2"}]}', "needs its number"),
+        ('{"release": "x", "sections": [{"section": 2, "action": "keep"}]}', '"set" or "skip"'),
+        ('{"release": "x", "sections": [{"section": 2, "action": "set", "kind": "base"}]}', 'Section 2 needs a "name"'),
+    ],
+)
+def test_an_answer_with_the_wrong_shape_says_what_is_wrong(reply, reason):
+    with pytest.raises(page.AnswerError, match=reason):
+        page.read_answer(reply)
+
+
+def test_card_numbers_written_as_numbers_are_accepted():
+    sheet, _ = made(answer(_2={"parallels": [{"name": "Red", "print_run": 10, "only": [1, 2]}]}))
+
+    assert sheet.sets[0].parallels[0].cards == ["1", "2"]
+
+
+def test_a_sheet_changed_by_hand_is_compared_with_the_page_again():
+    reply = page.read_answer(json.dumps(answer()))
+    text = render(page.build(FOUND, reply)).replace("4 José Muestra - Hillview Herons\n", "")
+    text = text.replace("1 Ada Example - Springfield Owls", "1 Ada Example - Springfield Owlz", 1)
+
+    found = page.compare(FOUND, reply, parse(text))
+
+    assert [(p.text, p.line) for p in found] == [
+        ("Base Set: the page does not list 1 Ada Example - Springfield Owlz", 5),
+        ("2025 Example Baseball Checklist > Base Set Checklist: not in the sheet: 4", None),
+    ]

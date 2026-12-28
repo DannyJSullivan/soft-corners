@@ -1,0 +1,2 @@
+<span class="quiet">born {{ person.birth_date|date:"M j, Y"|default:"unknown" }} · played {{ person.first_year|default_if_none:"?" }} to {{ person.last_year|default_if_none:"?" }} · {{ person.seasons|default:"no rosters" }}</span>
+{% if person.page_url %}<a href="{{ person.page_url }}" target="_blank" rel="noopener noreferrer">Player page</a>{% endif %}

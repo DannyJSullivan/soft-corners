@@ -5,19 +5,18 @@ from django.test.utils import CaptureQueriesContext
 
 from importing.models import BatchStatus, Decision, ImportBatch, ImportName, ImportRow
 from importing.queries import batch_summary
-from importing.rules.sheet import Problem
-from importing.services import SheetRefused, save_sheet
+from importing.services import ImportRefused, save_sheet
 from importing.tests.test_sheet import SHEET
 
 pytestmark = pytest.mark.django_db
 
 
 def test_saves_every_line_and_each_name_once():
-    batch = save_sheet(SHEET, "Example Site", source_text="<p>the page</p>")
+    batch = save_sheet(SHEET, "Example Site")
 
     batch.refresh_from_db()
     assert (batch.source_name, batch.source_url) == ("Example Site", "https://example.com/checklist")
-    assert (batch.sheet, batch.source_text) == (SHEET, "<p>the page</p>")
+    assert (batch.sheet, batch.source_text) == (SHEET, "")
     assert (batch.status, batch.release, batch.problems) == (BatchStatus.PARSED, None, [])
 
     rows = ImportRow.objects.filter(batch=batch)
@@ -30,6 +29,7 @@ def test_saves_every_line_and_each_name_once():
         "player": "Ben Sample",
         "team": "Rivertown Otters",
         "rookie": True,
+        "marks": [],
     }
 
     names = ImportName.objects.filter(batch=batch).order_by("pk")
@@ -44,7 +44,7 @@ def test_the_summary_is_counted_from_the_saved_rows():
     batch = save_sheet(SHEET, "Example Site")
 
     summary = batch_summary(batch.pk)
-    assert (summary.lines, summary.sets, summary.cards, summary.combinations) == (13, 2, 5, 14)
+    assert (summary.lines, len(summary.sets), summary.cards, summary.combinations) == (13, 2, 5, 14)
     assert (summary.names, summary.problems) == (3, [])
 
     ImportRow.objects.get(batch=batch, line_no=8).delete()
@@ -62,7 +62,7 @@ def test_a_problem_is_saved_on_its_line_and_the_rest_on_the_batch():
         ]
     )
 
-    batch = save_sheet(text, "Example Site", page_problems=[Problem("the page never says /0")])
+    batch = save_sheet(text, "Example Site")
 
     rows = ImportRow.objects.filter(batch=batch, problem__isnull=False)
     assert dict(rows.values_list("line_no", "problem")) == {
@@ -71,13 +71,16 @@ def test_a_problem_is_saved_on_its_line_and_the_rest_on_the_batch():
         5: "cannot be read",
     }
     assert ImportRow.objects.get(batch=batch, line_no=5).parsed is None
-    assert batch.problems == ["the page never says /0", "similar players: Jaime Example / Jamie Example"]
-    assert batch_summary(batch.pk).problems == [
-        *batch.problems,
-        "line 1: Base Set: source says 9 cards, found 2",
+    assert batch.problems == ["similar players: Jaime Example / Jamie Example"]
+    summary = batch_summary(batch.pk)
+    assert [str(problem) for problem in summary.must_fix] == [
+        "line 5: cannot be read",
         "line 2: Base Set: parallel gold is listed 2 times",
         "line 2: Base Set: Gold has a print run of 0",
-        "line 5: cannot be read",
+    ]
+    assert [str(problem) for problem in summary.to_check] == [
+        *batch.problems,
+        "line 1: Base Set: source says 9 cards, found 2",
     ]
 
 
@@ -90,7 +93,7 @@ def test_every_kind_the_catalog_knows_is_accepted():
 def test_the_same_sheet_is_refused_the_second_time():
     batch = save_sheet(SHEET, "Example Site")
 
-    with pytest.raises(SheetRefused, match=f"already saved, as import {batch.pk}"):
+    with pytest.raises(ImportRefused, match=f"already saved, as import {batch.pk}"):
         save_sheet(SHEET, "Another Site")
 
     assert (ImportBatch.objects.count(), ImportRow.objects.count()) == (1, 13)
@@ -98,14 +101,14 @@ def test_the_same_sheet_is_refused_the_second_time():
 
 @pytest.mark.parametrize("text", ["", "release: x", "<html>not a sheet</html>", "## Base Set | base\nnothing"])
 def test_a_sheet_without_cards_is_refused(text):
-    with pytest.raises(SheetRefused, match="no cards"):
+    with pytest.raises(ImportRefused, match="no cards"):
         save_sheet(text, "Example Site")
 
     assert not ImportBatch.objects.exists()
 
 
 def test_nothing_is_saved_when_part_of_it_fails(monkeypatch):
-    def fail(names):
+    def fail(*args, **options):
         raise RuntimeError
 
     monkeypatch.setattr(ImportName.objects, "bulk_create", fail)

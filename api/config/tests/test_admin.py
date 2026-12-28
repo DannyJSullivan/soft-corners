@@ -1,30 +1,18 @@
 """The admin site, with the settings its own container uses."""
 
-import importlib
-
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
 
-from config import settings as api_settings
+from conftest import ADMIN_ORIGIN
 
 # Only the image has the collected styles.
 pytestmark = pytest.mark.filterwarnings("ignore:No directory at")
 
-ORIGIN = "https://admin.example"
 PASSWORD = "a-long-test-password"
 
 
-@pytest.fixture
-def admin_site(settings, monkeypatch):
-    monkeypatch.setenv("ADMIN_ORIGIN", ORIGIN)
-    admin_settings = importlib.import_module("config.admin_settings")
-    for name, value in vars(admin_settings).items():
-        if name.isupper() and value != getattr(api_settings, name, None):
-            setattr(settings, name, value)
-
-
-def sign_in(role, origin=ORIGIN):
+def sign_in(role, origin=ADMIN_ORIGIN):
     get_user_model().objects.create_user("someone", "someone@example.com", PASSWORD, role=role)
     browser = Client(enforce_csrf_checks=True)
     browser.get("/login/")

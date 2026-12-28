@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% comment %}The layout of every import page: the steps on top, the page itself, and a column beside it.{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "importing/import.css" %}">{% endblock %}
+{% block extrahead %}{{ block.super }}<script src="{% static "importing/import.js" %}" defer></script>{% endblock %}
+{% block bodyclass %}{{ block.super }} import-page{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url "admin:index" %}">Home</a></li>
+<li><a href="{% url "admin:importing_importbatch_changelist" %}">Imports</a></li>
+<li aria-current="page">{{ title }}</li>
+</ol>
+{% endblock %}
+
+{% block content_subtitle %}
+<p class="quiet">
+  {% if not batch %}Nothing is public until you publish.
+  {% elif batch.status == "published" %}Imported from {{ batch.source_name }}, and in the catalog.
+  {% elif batch.status == "discarded" %}Discarded. It was from {{ batch.source_name }}.
+  {% else %}Importing from {{ batch.source_name }}. Nothing is public until you publish.{% endif %}
+  {{ batch.source_url|default:""|urlize }}
+</p>
+{% endblock %}
+
+{% block content %}
+{% include "importing/steps.html" %}
+<div class="columns">
+  <div class="main-column">{% block page %}{% endblock %}</div>
+  <aside class="side-column">
+    {% block aside %}{% endblock %}
+    {% if batch and not batch.is_finished %}
+    <details class="panel">
+      <summary>Discard this import</summary>
+      <p>It can’t be opened again, but you can import the same page as new. Your answers for names and teams are
+        kept for later sheets.</p>
+      <form method="post" action="{% url "admin:importing_discard" batch.pk %}">{% csrf_token %}
+        <button class="button danger">Discard import</button>
+      </form>
+    </details>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "importing/base.html" %}
+{% block page %}
+<form class="panel" method="post">{% csrf_token %}
+  <h2><label for="sheet">The set sheet</label></h2>
+  <p>A set starts with “## name | kind | 200 cards | /25”. Its parallels are on one line, and each card is on its own line.</p>
+  <textarea id="sheet" name="sheet" rows="32" wrap="off" spellcheck="false" {% if batch.is_finished %}readonly{% endif %}>
+{{ sheet }}</textarea>
+  {% if not batch.is_finished %}<button class="button default">Save and check again</button>{% endif %}
+  <a class="button" href="{% url "admin:importing_check" batch.pk %}">Back to the check</a>
+</form>
+{% endblock %}
+{% block aside %}
+<section class="panel">
+  <h2>What the checks found</h2>
+  {% if summary.problems %}{% include "importing/problems.html" with problems=summary.problems %}
+  {% else %}<p>No problems.</p>{% endif %}
+  <p class="quiet">After a change, the names are matched again. Your decisions stay for names that are still in the sheet.</p>
+</section>
+{% endblock %}

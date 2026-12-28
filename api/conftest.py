@@ -1,5 +1,6 @@
 """Rows and helpers that the tests of several features share."""
 
+import importlib
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -8,7 +9,10 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 
 from catalog.models import Card, CardSet, CardVariant, Manufacturer, Parallel, Release, SetKind
+from config import settings as api_settings
 from people.models import Category, Franchise, Person, Team
+
+ADMIN_ORIGIN = "https://admin.example"
 
 
 @contextmanager
@@ -72,3 +76,13 @@ def make_set(release):
 @pytest.fixture
 def base(make_set):
     return make_set("base")
+
+
+@pytest.fixture
+def admin_site(settings, monkeypatch):
+    """The settings the admin site's own container uses."""
+    monkeypatch.setenv("ADMIN_ORIGIN", ADMIN_ORIGIN)
+    admin_settings = importlib.import_module("config.admin_settings")
+    for name, value in vars(admin_settings).items():
+        if name.isupper() and value != getattr(api_settings, name, None):
+            setattr(settings, name, value)

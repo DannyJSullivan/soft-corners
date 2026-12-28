@@ -15,10 +15,14 @@ CSRF_TRUSTED_ORIGINS = [os.environ["ADMIN_ORIGIN"]]
 SESSION_COOKIE_NAME = "soft_corners_admin_session"
 CSRF_COOKIE_NAME = "soft_corners_admin_csrf"
 
-# The admin site's own styles and scripts. The image collects them when it is built, and Django's
-# development server finds them by itself.
-INSTALLED_APPS = [*INSTALLED_APPS, "django.contrib.staticfiles"]
+# The admin site's own styles and scripts, and commas in large numbers. The image collects the styles
+# when it is built, and Django's development server finds them by itself.
+INSTALLED_APPS = [*INSTALLED_APPS, "django.contrib.staticfiles", "django.contrib.humanize"]
 if not DEBUG:
     MIDDLEWARE = ["whitenoise.middleware.WhiteNoiseMiddleware", *MIDDLEWARE]
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "static"
+
+# A saved checklist page can be several megabytes, and a review sends a few fields for every name.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 20_000

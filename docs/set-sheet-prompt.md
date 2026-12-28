@@ -1,11 +1,12 @@
 # Checklist to set sheet, for any AI chat
 
 Use this when there is no web page to read, such as a PDF, a photo or a forum post.
-From step 7, the import pages read web pages themselves, and there the AI never retypes a card.
+For a web page, use the import pages in the admin site instead: they copy the cards themselves, so the AI
+never retypes one.
 
 Paste everything between the lines, then the checklist. For a big release, send one
 section at a time. Then save the result with
-`load_sheet`, which lists anything to check. The command is in the main README.
+`load_sheet`, and finish the import in the admin site. The command is in the main README.
 
 ---
 
@@ -33,7 +34,7 @@ Rules:
 - For a parallel that exists on only some cards, add [only: 1; 2] or [except: 3].
 - Write one line per card: number, player, " - ", team. Copy names exactly, including accents and Jr.
 - For a card with several players, put each extra player on the next line, without a card number.
-- End the line with RC if the source marks the card as a rookie.
+- End the line with RC if the source marks the card as a rookie. In the same way, add 1st if the source marks it as a 1st Bowman card, and Pro Debut if it marks that. A card can have several, such as "1st RC". Only add what the source marks on that card, never what you know about the player or the name of the set.
 - Leave out lists that repeat the same cards by team or by player.
 - Include every card. If you run out of room, stop after a complete card and say which card is next.
 - Reply with the sheet only, in one code block. After it, list anything you were unsure about.

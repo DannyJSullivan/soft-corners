@@ -1,0 +1,31 @@
+{% extends "importing/base.html" %}
+{% block page %}
+{% if not prompt %}
+<section class="panel"><p>This import began as a set sheet, so it has no page to label.</p></section>
+{% elif batch.is_finished %}
+<section class="panel"><p>This import is finished, so its labels can’t change.</p></section>
+{% else %}
+<section class="panel">
+  <h2>1. Copy this prompt into any AI</h2>
+  <p>A chat, a coding tool or a local model all work. It holds the page’s headings, its notes and a few sample cards.</p>
+  <textarea id="prompt" rows="12" readonly aria-label="Prompt">
+{{ prompt }}</textarea>
+  <button type="button" class="button" data-copy="prompt">Copy the prompt</button>
+</section>
+<form class="panel" method="post">{% csrf_token %}
+  <h2><label for="answer">2. Paste its answer here</label></h2>
+  <textarea id="answer" name="answer" rows="12" required>
+{{ answer }}</textarea>
+  <button class="button default">Make the set sheet</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block aside %}
+{% if batch.sheet_start and not batch.is_finished %}
+<section class="panel notice">
+  <h2>Already labeled</h2>
+  <p>A new answer replaces the set sheet, along with any changes you made to it. Decisions stay for names that are still
+    in it.</p>
+</section>
+{% endif %}
+{% endblock %}
