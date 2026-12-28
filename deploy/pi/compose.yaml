@@ -1,0 +1,76 @@
+# deploy/pi/install copies this to the Pi. Edit it here, not there.
+name: soft-corners
+
+x-app: &app
+  # `update` downloads the image GitHub built and gives it this name once its migrations have run.
+  image: soft-corners-api:${TAG:-live}
+  pull_policy: never
+  restart: unless-stopped
+
+  # The firewall blocks the Pi's own DNS along with the rest of the home network.
+  dns: [1.1.1.1, 1.0.0.1]
+
+  mem_limit: 512m
+  cpus: 1.0
+
+  # Strangers can reach this app, so it can't change its own files or gain privileges.
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+      DJANGO_ALLOWED_HOSTS: ${PI_HOST:?},127.0.0.1
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      API_SECRET: ${API_SECRET:?}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-}
+    # Only the Pi itself can connect. Tailscale Funnel passes on what Vercel sends.
+    ports: ["127.0.0.1:18085:8000"]
+    networks: [api]
+    healthcheck: &healthcheck
+      # Neither health check makes a database query, so they never wake the database.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request as r; r.urlopen(r.Request('http://127.0.0.1:8000/api/hello', headers={'X-Api-Secret': os.environ['API_SECRET']}), timeout=5)"
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+      start_interval: 2s
+
+  admin:
+    <<: *app
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      # A key of its own, so nothing the public API signs is accepted here.
+      DJANGO_SECRET_KEY: ${ADMIN_SECRET_KEY:?}
+      DJANGO_SETTINGS_MODULE: config.admin_settings
+      DJANGO_ALLOWED_HOSTS: ${PI_HOST:?},127.0.0.1
+      ADMIN_ORIGIN: https://${PI_HOST:?}:${ADMIN_PORT:?}
+    # Only the Pi itself can connect. Tailscale Serve passes on what your own devices send.
+    ports: ["127.0.0.1:18086:8000"]
+    networks: [admin]
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/login/', timeout=5)"
+
+# The Pi's firewall keeps networks with these names away from the Pi, the home network and each other.
+networks:
+  api:
+    driver_opts: { com.docker.network.bridge.name: "${BLOCKED_PREFIX:?}sc-api" }
+  admin:
+    driver_opts: { com.docker.network.bridge.name: "${BLOCKED_PREFIX:?}sc-admin" }

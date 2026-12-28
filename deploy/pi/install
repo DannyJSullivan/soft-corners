@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run this on your computer. It copies the live settings and the files in this folder to the Pi over
+# Tailscale, then starts the site or applies what changed. Safe to run again.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+pi=${PI:-raspberrypi} # its name in ~/.ssh/config
+settings=$here/../../.env.prod
+folder=homelab/soft-corners
+
+stop() { printf '%s\n' "$1" >&2; exit 1; }
+
+[[ -f $settings ]] || stop 'Copy deploy/pi/env.example to .env.prod and fill it in first.'
+while IFS= read -r name; do
+  grep -qE "^$name=.+" "$settings" || stop "Fill in $name in .env.prod."
+done < <(grep -oE '^[A-Z_]+' "$here/env.example")
+! grep -q 'YOUR-' "$settings" || stop 'Some settings in .env.prod still say YOUR-.'
+
+ssh "$pi" "mkdir -p $folder"
+# Only you can read the settings, from the moment the file exists.
+ssh "$pi" "umask 077 && cat >$folder/.env.new && mv $folder/.env.new $folder/.env" <"$settings"
+scp -q "$here/compose.yaml" "$here/update" "$pi:$folder/"
+scp -q "$here"/soft-corners-update.{service,timer} "$pi:$folder/"
+
+ssh "$pi" "set -e
+  cd $folder
+  chmod 755 update
+  sudo ./update --again
+  sed -i \"s|FOLDER|\$PWD|\" soft-corners-update.service
+  sudo mv soft-corners-update.service soft-corners-update.timer /etc/systemd/system/
+  sudo chown root:root /etc/systemd/system/soft-corners-update.*
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now soft-corners-update.timer"

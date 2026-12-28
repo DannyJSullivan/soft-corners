@@ -1,8 +1,32 @@
 import pytest
 from django.contrib.sessions.backends.signed_cookies import SessionStore
+from django.core.exceptions import MiddlewareNotUsed
 from django.http import HttpResponse
 
-from config.middleware import private_unless_public
+from config.middleware import only_from_vercel, private_unless_public
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [({}, 403), ({"X-Api-Secret": ""}, 403), ({"X-Api-Secret": "wrong"}, 403), ({"X-Api-Secret": "right"}, 200)],
+)
+def test_only_a_request_with_the_secret_gets_in(rf, settings, headers, status):
+    settings.API_SECRET = "right"
+
+    response = only_from_vercel(lambda request: HttpResponse())(rf.get("/", headers=headers))
+
+    assert response.status_code == status
+
+
+def test_the_secret_is_checked_before_anything_else(settings):
+    assert settings.MIDDLEWARE[0] == "config.middleware.only_from_vercel"
+
+
+def test_the_check_is_off_without_a_secret(settings):
+    settings.API_SECRET = ""
+
+    with pytest.raises(MiddlewareNotUsed):
+        only_from_vercel(None)
 
 
 @pytest.mark.parametrize(

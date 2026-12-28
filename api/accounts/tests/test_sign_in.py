@@ -99,6 +99,21 @@ def test_a_bad_sign_up_says_which_field_is_wrong(signed_up, change, field):
     assert get_user_model().objects.count() == 1
 
 
+def test_one_visitor_guessing_passwords_does_not_lock_out_another(browser, settings):
+    settings.ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+
+    def guess(ip, number):
+        # A new name each time, because attempts on one name have a limit of their own.
+        browser.defaults["HTTP_X_REAL_IP"] = ip
+        body = {"username": f"nobody{number}", "password": "a-wrong-password"}
+        return browser.send("POST", "/login", body).json()["errors"][0]["code"]
+
+    first_visitor = [guess("203.0.113.1", number) for number in range(11)]
+
+    assert first_visitor == ["username_password_mismatch"] * 10 + ["too_many_login_attempts"]
+    assert guess("203.0.113.2", 11) == "username_password_mismatch"
+
+
 def test_sign_up_can_be_closed(browser, settings):
     settings.ACCOUNT_SIGNUP_ENABLED = False
 
