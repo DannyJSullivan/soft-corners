@@ -119,8 +119,8 @@ def test_problems_with_a_heading():
 
     assert found == [
         Problem('Base Set: unknown kind "shiny"', 1),
-        Problem("Base Set: source says 2 cards, found 1", 1),
         Problem("set base set appears 2 times"),
+        Problem("Base Set: source says 2 cards, found 1", 1),
     ]
 
 
@@ -131,3 +131,41 @@ def test_problems_with_a_heading():
 def test_the_year_comes_from_the_release_name(release, year):
     assert parse(f"release: {release}").year == year
     assert parse("source: x 2025").year is None
+
+
+def test_marks_at_the_end_of_a_line():
+    text = "## Base Set | base\n1 Ada Example - Owls 1st RC\n2 Ben Sample - Otters (Pro Debut)\n3 Cy Tester - Larks 1st Bowman\n"
+
+    cards = parse(text).sets[0].cards
+
+    assert [(c.people[0][1], c.rookie, c.marks) for c in cards] == [
+        ("Owls", True, ["1st"]),
+        ("Otters", False, ["Pro Debut"]),
+        ("Larks", False, ["1st"]),
+    ]
+    assert parse(render(parse(text))) == parse(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "## Base Set | base | /0\n1 Ada Example - Owls",
+        "## Base Set | shiny\n1 Ada Example - Owls",
+        "## Base Set | base\nparallels: Base /50\n1 Ada Example - Owls",
+        "## Base Set | base\nparallels: /50\n1 Ada Example - Owls",
+        "## Base-Set | base\n1 Ada Example - Owls\n## Base Set | base\n1 Ada Example - Owls",
+    ],
+)
+def test_what_the_catalog_cannot_hold_must_be_fixed(text):
+    assert [problem.must_fix for problem in problems(text)] == [True]
+
+
+def test_a_variation_set_cannot_be_published_yet():
+    found = check(read_lines("## Vars | variation\n1 Ada Example - Owls"), ("variation",))
+
+    assert [(problem.line, problem.must_fix) for problem in found] == [(1, True)]
+
+
+def test_the_season_is_written_as_the_release_writes_it():
+    assert parse("release: 2025-26 Example").season_label == "2025-26"
+    assert parse("release: 2025 Example").season_label == "2025"

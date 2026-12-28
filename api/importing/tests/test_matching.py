@@ -4,8 +4,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from importing.models import BatchStatus, Decision, ImportBatch, ImportName
-from importing.queries import NameCounts, links_to_check, name_counts, pending_names
-from importing.services import MatchRefused, confirm_name, match_names, save_sheet
+from importing.queries import WHY, NameCounts, links_to_check, name_counts, pending_names
+from importing.services import ImportRefused, confirm_name, match_names, save_sheet
 from people.models import Person, PersonAlias, PersonExternalId
 from people.ports import RegisterPerson, Roster, RosterPlayer
 from people.rules import Evidence
@@ -74,6 +74,11 @@ def test_links_what_is_certain_and_leaves_the_rest_pending():
     # A similar name is only a suggestion, so it still counts as not found.
     assert name_counts(batch) == NameCounts(linked=2, confirmed=0, review=3, not_found=2)
     assert ImportBatch.objects.get(pk=batch).status == BatchStatus.IN_REVIEW
+
+
+def test_a_reason_ends_without_a_period():
+    # The pages add one.
+    assert not [why for why in WHY.values() if why.endswith(".")]
 
 
 def test_a_roster_from_another_year_proves_nothing():
@@ -174,14 +179,14 @@ def test_a_merged_person_is_never_matched():
     batch = matched("Ben Sample - Springfield Owls")
 
     assert only(batch).candidates == []
-    with pytest.raises(MatchRefused, match="no person"):
+    with pytest.raises(ImportRefused, match="no person"):
         confirm_name(only(batch).pk, old.pk)
 
 
 def test_it_says_which_rosters_are_missing():
-    with pytest.raises(MatchRefused, match="rosters for 2022 and 2023"):
+    with pytest.raises(ImportRefused, match="rosters for 2022 and 2023"):
         match_names(sheet("Ben Sample - Owls", release="2023 Example"))
-    with pytest.raises(MatchRefused, match="no year"):
+    with pytest.raises(ImportRefused, match="no year"):
         match_names(sheet("Ben Sample - Owls", release="Example"))
 
 
@@ -189,9 +194,9 @@ def test_a_finished_import_cannot_change():
     batch = matched("Ben Sample - ACL Owls")
     ImportBatch.objects.filter(pk=batch).update(status=BatchStatus.DISCARDED)
 
-    with pytest.raises(MatchRefused, match="already discarded"):
+    with pytest.raises(ImportRefused, match="already discarded"):
         match_names(batch)
-    with pytest.raises(MatchRefused, match="already discarded"):
+    with pytest.raises(ImportRefused, match="already discarded"):
         confirm_name(only(batch).pk, person("3").pk)
 
 

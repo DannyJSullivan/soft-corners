@@ -72,8 +72,9 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 7. Build the import pages
 
-- **Decide first:** which AI can label a page’s sections, and how the app uses it. Pasting the prompt into any chat needs no account and works either way. The first version of the reader also had an “ask Claude” command, which step 5 left out and git history keeps. Compare the options, what each costs and where its key would live before building a button.
-- **Decide first:** whether to save the AI’s answer. Without it, the checks against the page can’t be repeated later.
+- **Decided: copy and paste first.** The label page gives you a prompt and a box for the answer, which can come from any chat, a coding tool or a local model. It needs no account or key. A button can be added later, and would fill in the same box.
+- **Decided: save the AI’s answer** with the import, so the checks against the page can be repeated.
+- **Decided: teams are reviewed too.** In Pro Debut, 28 of 112 team names match no team, mostly rookie league teams that NatStat doesn’t have. The review page lets you pick an existing team or create it, and remembers the answer for later sheets.
 - **Build:** the paste, label, check, review and publish pages. Put them in the admin site, so the public API has no way to change the catalog. Follow the layout of the import screen.
 - **Done when:** Pro Debut goes from a pasted page to published without using the command line, and an error during publishing saves nothing.
 

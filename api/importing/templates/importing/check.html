@@ -1,0 +1,84 @@
+{% extends "importing/base.html" %}
+{% load humanize %}
+{% block page %}
+<dl class="panel stats">
+  <div><dt>sets</dt><dd>{{ summary.sets|length }}</dd></div>
+  <div><dt>cards</dt><dd>{{ summary.cards|intcomma }}</dd></div>
+  <div><dt>versions</dt><dd>{{ summary.combinations|intcomma }}</dd></div>
+  <div><dt>people</dt><dd>{{ summary.people|intcomma }}</dd></div>
+  <div><dt>teams</dt><dd>{{ summary.teams|intcomma }}</dd></div>
+</dl>
+
+<div class="scroll">
+<table class="sets">
+  <thead><tr>
+    <th scope="col">Set</th><th scope="col">Type</th><th scope="col" class="number">Cards found</th>
+    <th scope="col" class="number">Page says</th><th scope="col" class="number">Parallels</th><th scope="col" class="number">Print run</th>
+  </tr></thead>
+  <tbody>
+  {% for set, kind, notes in sets %}
+  <tr{% if set.stated_count is not None and set.stated_count != set.cards|length %} class="differs"{% endif %}>
+    <th scope="row">{{ set.name }}</th>
+    <td>{{ kind }}</td>
+    <td class="number">{{ set.cards|length }}</td>
+    <td class="number">{{ set.stated_count|default_if_none:"Doesn’t say" }}</td>
+    <td class="number">{{ set.parallels|length|default:"None" }}</td>
+    <td class="number">{{ set.run|default_if_none:"Not numbered" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr>
+    <th scope="row">Total</th><td></td><td class="number">{{ summary.cards }}</td><td class="number">{{ summary.stated_cards }}</td><td></td><td></td>
+  </tr></tfoot>
+</table>
+</div>
+
+<h2>Parallels</h2>
+<p>Compare each set with what the page says. A missing parallel or a wrong print run is the mistake the checks can’t always
+  see.</p>
+<div class="scroll">
+<table class="parallels">
+  <thead><tr><th scope="col">Set</th><th scope="col">In the sheet</th><th scope="col">On the page</th></tr></thead>
+  <tbody>
+  {% for set, kind, notes in sets %}
+  <tr>
+    <th scope="row">{{ set.name }}{% if set.run %} <span class="quiet">/{{ set.run|stringformat:"d" }}</span>{% endif %}</th>
+    <td>{% for parallel in set.parallels %}<div>{{ parallel }}</div>{% empty %}<span class="quiet">None</span>{% endfor %}</td>
+    <td>{% for note in notes %}<div>{{ note }}</div>{% empty %}<span class="quiet">Nothing</span>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
+
+{% block aside %}
+<section class="panel">
+  {% if summary.must_fix %}
+  <h2>Fix first</h2>
+  <p>The catalog can’t hold these.</p>
+  {% include "importing/problems.html" with problems=summary.must_fix %}
+  {% endif %}
+  {% if summary.to_check %}
+  <h2>Worth a look</h2>
+  {% include "importing/problems.html" with problems=summary.to_check %}
+  {% endif %}
+  {% if not summary.problems %}<h2>Nothing to fix</h2><p>The checks found no problems.</p>{% endif %}
+  {% if not batch.is_finished %}<p><a class="button" href="{% url "admin:importing_sheet" batch.pk %}">Edit the sheet</a></p>{% endif %}
+</section>
+{% if not batch.is_finished %}
+<form class="panel" method="post" action="{% url "admin:importing_match" batch.pk %}">{% csrf_token %}
+  {% if batch.status == "in_review" %}
+  <h2>Names are matched</h2>
+  <p>Match again after loading more rosters. It keeps what you decided.</p>
+  <button class="button">Match again</button>
+  {% if waits_on == "publish" %}<a class="button default" href="{% url "admin:importing_publish" batch.pk %}">Go to publish</a>
+  {% else %}<a class="button default" href="{% url "admin:importing_importbatch_change" batch.pk %}">Go to review</a>{% endif %}
+  {% else %}
+  <h2>Next: match the names</h2>
+  <p>This links every name and team that can only be one, and asks you about the rest.</p>
+  <button class="button default">Match the names</button>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}

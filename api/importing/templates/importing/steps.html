@@ -1,0 +1,25 @@
+{% comment %}A step is a link once the import has reached it. `waits_on` is the one to do next.{% endcomment %}
+{% with status=batch.status %}
+<ol class="steps">
+  <li class="{% if batch %}done{% endif %} {% if step == "paste" %}current{% endif %}">
+    <strong>Paste</strong>
+    <span>{% if not batch %}Add the page{% elif batch.has_page %}Page saved{% else %}Began as a set sheet{% endif %}</span>
+  </li>
+  <li class="{% if batch.sheet_start %}done{% endif %} {% if step == "label" %}current{% endif %}">
+    {% if batch.has_page and not batch.is_finished %}<a href="{% url "admin:importing_label" batch.pk %}">Label</a>{% else %}<strong>Label</strong>{% endif %}
+    <span>{% if not batch.sheet_start %}Say what each section is{% elif batch.has_page %}Sections named{% else %}Not needed{% endif %}</span>
+  </li>
+  <li class="{% if status == "in_review" or status == "published" %}done{% endif %} {% if step == "check" or step == "sheet" %}current{% endif %}">
+    {% if batch.sheet_start %}<a href="{% url "admin:importing_check" batch.pk %}">Check</a>{% else %}<strong>Check</strong>{% endif %}
+    <span>{% if status == "in_review" or status == "published" %}Names matched{% else %}Compare with the page{% endif %}</span>
+  </li>
+  <li class="{% if waits_on == "publish" or status == "published" %}done{% endif %} {% if step == "review" %}current{% endif %}">
+    {% if status == "in_review" or status == "published" %}<a href="{% if batch.teams_left %}{% url "admin:importing_review" batch.pk "teams" %}{% elif batch.names_left %}{% url "admin:importing_review" batch.pk "names" %}{% else %}{% url "admin:importing_review" batch.pk "linked-names" %}{% endif %}">Review</a>{% else %}<strong>Review</strong>{% endif %}
+    <span>{% if status == "in_review" and batch.to_decide %}{{ batch.to_decide }} decision{{ batch.to_decide|pluralize }} left{% elif status == "in_review" or status == "published" %}Nothing left{% else %}Decide names and teams{% endif %}</span>
+  </li>
+  <li class="{% if status == "published" %}done{% endif %} {% if step == "publish" %}current{% endif %}">
+    {% if status == "in_review" %}<a href="{% url "admin:importing_publish" batch.pk %}">Publish</a>{% else %}<strong>Publish</strong>{% endif %}
+    <span>{% if status == "published" %}In the catalog{% else %}Adds it to the catalog{% endif %}</span>
+  </li>
+</ol>
+{% endwith %}

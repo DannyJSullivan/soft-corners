@@ -36,30 +36,40 @@ docker compose exec admin python manage.py load_rosters mlb 2024 2025
 docker compose exec admin python manage.py load_rosters milb 2024 2025
 ```
 
-## Load a set sheet
+## Import a release
 
-A set sheet is a short text file with a release's sets, parallels and cards. To make one, use
-[this prompt](docs/set-sheet-prompt.md) with any AI chat. This saves it for review, lists anything to
-check and adds nothing to the catalog:
+Open the admin site, choose Imports, then Add. The pages take a release from a checklist to the catalog:
+
+1. **Paste** the checklist page's HTML or text, or upload the saved page.
+2. **Label.** Copy the prompt into any AI and paste its answer back. The app copies the cards itself, so
+   the AI only says what each section is.
+3. **Check** the sets and parallels against the page, and correct the sheet if something is wrong.
+4. **Review** the teams, then the names, that could not be linked for certain. This needs the rosters for the
+   set's year and the year before.
+5. **Publish.** This adds everything to the catalog at once, or nothing if there is an error.
+
+Card data is not covered by this repo's license, so keep checklists and set sheets out of it.
+
+### Without a web page
+
+For a PDF or a photo, use [this prompt](docs/set-sheet-prompt.md) with any AI chat to make a set sheet, a
+short text file with the release's sets, parallels and cards. This saves it as an import to finish in the
+admin site:
 
 ```sh
 docker compose exec -T admin python manage.py load_sheet "Where it came from" < sheet.txt
 ```
 
-Card data is not covered by this repo's license, so keep set sheets out of it.
+### From the command line
 
-## Match its names
-
-`match_names` links each name to a player when the team and year agree, and lists the rest with the
-people they could be. It needs the rosters for the set's year and the year before. Use the numbers it
-shows to say who someone is. The same name and team are not asked about again:
+`match_names` and `confirm_name` do the same matching, and use the numbers that `match_names` shows.
+`check_names` lists 50 automatic links to check by hand, each with the player's page on MiLB.com:
 
 ```sh
 docker compose exec admin python manage.py match_names IMPORT
 docker compose exec admin python manage.py confirm_name NAME PERSON
+docker compose exec admin python manage.py check_names IMPORT
 ```
-
-`check_names IMPORT` lists 50 automatic links to check by hand, each with the player's page on MiLB.com.
 
 ## Check it
 

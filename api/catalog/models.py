@@ -11,6 +11,7 @@ from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
 from django.db.models import F, Q
 
+from catalog.rules import MARKS
 from people.models import Category, Person, Team
 
 
@@ -89,6 +90,8 @@ class Card(models.Model):
     variation_label = models.CharField(default="", blank=True)  # "" = the regular card
     variation_of_card = models.ForeignKey("self", models.RESTRICT, null=True, blank=True, db_index=False)
     is_rookie = models.BooleanField(default=False)
+    # From MARKS in rules.py. Many checklists leave them out, so an empty list can mean nobody said.
+    marks = ArrayField(models.CharField(), default=list, blank=True)
     has_autograph = models.BooleanField(default=False)
     has_relic = models.BooleanField(default=False)
     attributes = models.JSONField(default=dict, blank=True)  # the long tail, and TCG fields later
@@ -101,6 +104,7 @@ class Card(models.Model):
             models.CheckConstraint(
                 condition=~Q(variation_of_card=F("id")), name="card_not_variation_of_self"
             ),
+            models.CheckConstraint(condition=Q(marks__contained_by=list(MARKS)), name="card_marks_check"),
         ]
         indexes = [
             models.Index(
