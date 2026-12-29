@@ -11,7 +11,7 @@ export function ResultList({ cards, keeping }: { cards: Card[]; keeping?: Keepin
     <ul className="result-list">
       {cards.map((card) => {
         const { versions, version_count } = card
-        const owned = versions.reduce((sum, { id }) => sum + (keeping?.owned.get(id) ?? 0), 0)
+        const owned = versions.reduce((sum, { id }) => sum + (keeping?.owned.get(id)?.copies ?? 0), 0)
         const inside = (
           <>
             <CardPicture card={card} width={44} />

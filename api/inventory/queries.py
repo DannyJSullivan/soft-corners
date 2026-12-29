@@ -2,28 +2,56 @@
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
 
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db.models import Case, Count, Exists, F, IntegerField, Min, OuterRef, Q, QuerySet, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from accounts.models import User
 from catalog.models import CardPerson, CardTeam, GraderGrade
 from catalog.queries import CardInfo, Option, Version, get_versions
 from catalog.rules import grade_name, plain_words, slab_url
-from inventory.models import Condition, Inventory, InventoryItem
-from inventory.rules import CARD, Column, Screen, arrange, columns_preference, serial_text, sku_order, sku_text
+from inventory.models import Condition, Inventory, InventoryItem, InventoryValue
+from inventory.rules import (
+    CARD,
+    CONDITION_HINTS,
+    Column,
+    Screen,
+    arrange,
+    columns_preference,
+    serial_text,
+    sku_order,
+    sku_text,
+)
 from people.models import Team
 from people.queries import norm
+from pricing.queries import newest_sale
 from shared.errors import NotFound
 
 PAGE_SIZES = {"table": 50, "binder": 9}  # lines, not copies. A binder page has nine pockets.
 GRADED, RAW = "graded", "raw"
 UNSOLD = Q(sold_on__isnull=True)
+CHART_DAYS = timedelta(days=365)
 
 
 def _owned(user: User) -> QuerySet[InventoryItem]:
     return InventoryItem.objects.filter(UNSOLD, user=user)
+
+
+def _valued(items: QuerySet[InventoryItem]) -> QuerySet[InventoryItem]:
+    """What each card is worth and since when: the owner's estimate, or else the newest sale they saved for
+    that version and grade. Null = no price."""
+    sale = newest_sale(owner="user", variant="variant", grade="grade")
+    return items.annotate(
+        value=Coalesce("value_override", Subquery(sale.values("price"))),
+        valued_on=Coalesce("value_override_on", Subquery(sale.values("as_of"))),
+    )
+
+
+_NOT_PRICED = Count("pk", filter=Q(value__isnull=True))
 
 
 # --- what every inventory page needs ---------------------------------------------------
@@ -40,6 +68,7 @@ class InventorySummary:
 class ConditionOption:
     value: Condition
     label: str
+    hint: str
 
 
 @dataclass(frozen=True)
@@ -60,7 +89,7 @@ def get_overview(user: User) -> Overview:
         places=list(places.distinct().order_by("storage_location")),
         columns=_columns(user, Screen.DESKTOP),
         phone_columns=_columns(user, Screen.PHONE),
-        conditions=[ConditionOption(value, value.label.capitalize()) for value in Condition],
+        conditions=[ConditionOption(value, value.label.capitalize(), CONDITION_HINTS[value]) for value in Condition],
     )
 
 
@@ -73,12 +102,15 @@ class OwnedVersion:
     card_id: int
     version_id: int
     copies: int
+    value: Decimal | None  # of the copies that have a price
+    unpriced: int
 
 
 def owned_versions(user: User, card_ids: Collection[int]) -> list[OwnedVersion]:
-    """How many copies this user has of each version of these cards, in all of their inventories."""
-    rows = _owned(user).filter(variant__card__in=card_ids).values_list("variant__card", "variant")
-    return [OwnedVersion(*row) for row in rows.annotate(Count("pk")).order_by("variant")]
+    """What this user has of each version of these cards, in all of their inventories."""
+    items = _valued(_owned(user).filter(variant__card__in=card_ids))
+    rows = items.values_list("variant__card", "variant").annotate(Count("pk"), Sum("value"), unpriced=_NOT_PRICED)
+    return [OwnedVersion(*row) for row in rows.order_by("variant")]
 
 
 # --- one inventory ---------------------------------------------------------------------
@@ -106,12 +138,16 @@ class Item:
     cert_number: str | None
     slab_url: str | None
     notes: str | None
+    value: Decimal | None
+    valued_on: date | None
+    is_estimate: bool  # True = the value is the user's own. False = it comes from a sale, or there is none
 
 
 @dataclass(frozen=True)
 class Line:
-    """The copies that share a version, a condition or grade, and a place."""
+    """The copies that share an inventory, a version, a condition or grade, and a place."""
 
+    inventory_id: int
     card: CardInfo
     version: Version
     condition: Condition | None
@@ -119,6 +155,8 @@ class Line:
     has_slab_pages: bool  # False = the company only has a page where the number is typed in
     place: str | None
     copies: int
+    value: Decimal | None  # of the copies that have a price
+    unpriced: int
     skus: str
     serials: str
     items: list[Item]
@@ -153,6 +191,8 @@ class InventoryPage:
     name: str
     copies: int  # in the whole inventory
     players: int
+    value: Decimal | None  # of the cards in the whole inventory that have a price
+    unpriced: int
     found: int  # copies that fit the filters
     page_count: int
     lines: list[Line]
@@ -174,16 +214,8 @@ def get_inventory(user: User, inventory_id: int, filters: ItemFilters) -> Invent
     if inventory is None:
         raise NotFound("There is no such inventory.")
     everything = _owned(user).filter(inventory=inventory)
-    lines = (
-        _that_fit(everything, filters)
-        .values("variant_id", "condition", "grade_id", "storage_location")
-        .annotate(
-            copies=Count("pk"),
-            ids=ArrayAgg("pk"),
-            first_sku=Min(norm("sku")),
-            first_serial=Min("serial_number"),
-        )
-    )
+    worth = _valued(everything).aggregate(value_now=Sum("value"), unpriced=_NOT_PRICED)
+    lines = _lines(_that_fit(everything, filters))
     totals = lines.aggregate(lines=Count("*"), copies_found=Sum("copies"))
     size = PAGE_SIZES[filters.view]
     start = (filters.page - 1) * size
@@ -193,10 +225,30 @@ def get_inventory(user: User, inventory_id: int, filters: ItemFilters) -> Invent
         name=inventory.name,
         copies=inventory.copies,
         players=inventory.players,
+        value=worth["value_now"],
+        unpriced=worth["unpriced"],
         found=totals["copies_found"] or 0,
         page_count=-(-totals["lines"] // size),
         lines=_describe(user, list(page)),
         options=_options(everything),
+    )
+
+
+def owned_lines(user: User, card_id: int) -> list[Line]:
+    """This user's copies of every version of a card, in all of their inventories."""
+    return _describe(user, list(_lines(_owned(user).filter(variant__card=card_id)).order_by(*_LINE)))
+
+
+_LINE = ("variant_id", "condition", "grade_id", "inventory_id", "storage_location")
+
+
+def _lines(items: QuerySet[InventoryItem]) -> QuerySet:
+    return _valued(items).values(*_LINE).annotate(
+        copies=Count("pk"),
+        ids=ArrayAgg("pk"),
+        first_sku=Min(norm("sku")),
+        first_serial=Min("serial_number"),
+        worth=Sum("value"),
     )
 
 
@@ -244,6 +296,7 @@ SORTS = {
     "sku": (F("first_sku"),),
     "condition": (F("grade__grader__sort_order"), F("grade__sort_order"), _CONDITIONS),
     "copies": (F("copies"),),
+    "value": (F("worth"),),
     "place": (norm("storage_location"),),
     "serial": (F("first_serial"),),
     "team": (norm(_TEAM),),
@@ -255,13 +308,13 @@ def _order(sort: str) -> list:
     down = sort.startswith("-")
     asked = [(by.desc if down else by.asc)(nulls_last=True) for by in SORTS[sort.removeprefix("-")]]
     rest = [by.asc(nulls_last=True) for by in (_NAME, *_NUMBER)]
-    return [*asked, *rest, "variant_id", "condition", "grade_id", "storage_location"]
+    return [*asked, *rest, *_LINE]
 
 
 def _describe(user: User, lines: list[dict]) -> list[Line]:
     ids = [pk for line in lines for pk in line["ids"]]
     items = {
-        item.pk: item for item in _owned(user).filter(pk__in=ids).select_related("grade__grader")
+        item.pk: item for item in _valued(_owned(user)).filter(pk__in=ids).select_related("grade__grader")
     } if ids else {}  # fmt: skip
     versions = get_versions({line["variant_id"] for line in lines}) if lines else {}
     described = []
@@ -272,8 +325,10 @@ def _describe(user: User, lines: list[dict]) -> list[Line]:
             continue
         card, version = versions[line["variant_id"]]
         grade = copies[0].grade
+        values = [item.value for item in copies if item.value is not None]
         described.append(
             Line(
+                inventory_id=line["inventory_id"],
                 card=card,
                 version=version,
                 condition=line["condition"] and Condition(line["condition"]),
@@ -281,6 +336,8 @@ def _describe(user: User, lines: list[dict]) -> list[Line]:
                 has_slab_pages=bool(grade and grade.grader.cert_url),
                 place=line["storage_location"],
                 copies=len(copies),
+                value=sum(values) if values else None,
+                unpriced=len(copies) - len(values),
                 skus=sku_text(item.sku for item in copies),
                 serials=serial_text((item.serial_number for item in copies), version.print_run),
                 items=[
@@ -293,6 +350,9 @@ def _describe(user: User, lines: list[dict]) -> list[Line]:
                         if grade and item.cert_number
                         else None,
                         notes=item.notes,
+                        value=item.value,
+                        valued_on=item.valued_on,
+                        is_estimate=item.value_override is not None,
                     )
                     for item in copies
                 ],
@@ -319,3 +379,34 @@ def _options(items: QuerySet[InventoryItem]) -> ItemOptions:
         parallels=sorted(parallels.values(), key=lambda p: (not p.is_base, p.name.casefold())),
         grades=[Option(pk, grade_name(code, label)) for pk, code, label in grades],
     )
+
+
+# --- value over time -------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DailyValue:
+    day: date
+    value: Decimal
+    unpriced: int
+
+
+def daily_values(user: User, inventory_id: int) -> list[DailyValue]:
+    """What an inventory was worth each night of the last year, oldest first. A night without any price is left out."""
+    if not Inventory.objects.filter(user=user, pk=inventory_id).exists():
+        raise NotFound("There is no such inventory.")
+    nights = InventoryValue.objects.filter(
+        inventory=inventory_id, as_of__gt=timezone.now().date() - CHART_DAYS, priced_items__gt=0
+    )
+    return [DailyValue(*row) for row in nights.order_by("as_of").values_list("as_of", "market_value", "unpriced_items")]
+
+
+def values_now() -> QuerySet:
+    """What every inventory of every user is worth, in the fields of InventoryValue. Only for the nightly job."""
+    items = _valued(InventoryItem.objects.filter(UNSOLD)).values("inventory_id")
+    return items.annotate(
+        market_value=Coalesce(Sum("value"), Decimal(0)),
+        cost_basis=Coalesce(Sum("purchase_price"), Decimal(0)),
+        priced_items=Count("value"),
+        unpriced_items=_NOT_PRICED,
+    ).order_by("inventory_id")

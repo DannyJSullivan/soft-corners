@@ -1,14 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
-import { type CardInfo, count, type Version } from '../../ui/cards'
+import { type CardInfo, count, type Owned, type Version } from '../../ui/cards'
 import { Dialog } from '../../ui/Dialog'
 import { useAction } from '../../ui/useAction'
 import { usePhone } from '../../ui/usePhone'
 import { CardHeading } from './CardHeading'
 import { CopyFields } from './CopyFields'
 import { DetailFields } from './DetailFields'
-import { type CopyText, copyValues, type Details, NOT_GRADED, sharedValues } from './fields'
+import { type CopyText, copyValues, dated, type Details, NOT_GRADED, sharedValues } from './fields'
 import { addCopies, type Desk, type Summary } from './inventory'
 import { countUp } from './sku'
 import { VersionTiles } from './VersionTiles'
@@ -19,8 +19,8 @@ type Props = {
   card: CardInfo & { versions: Version[]; version_count: number }
   /** Left out when it is still to be picked. */
   version?: Version
-  /** How many copies the user has of each version, by its ID. */
-  owned: Map<number, number>
+  /** What the user has of each version, by its ID. */
+  owned: Map<number, Owned>
   desk: Desk
   inventory: Summary
   onClose: () => void
@@ -33,6 +33,7 @@ export function AddDialog({ card, version: picked, owned, desk, inventory, onClo
   const [details, setDetails] = useState<Details>({
     inventory: inventory.id,
     grading: NOT_GRADED,
+    value: '',
     place: '',
     notes: '',
   })
@@ -56,7 +57,7 @@ export function AddDialog({ card, version: picked, owned, desk, inventory, onClo
     if (!version) return
     await addCopies(details.inventory, {
       version_id: version.id,
-      ...sharedValues(details),
+      ...dated(sharedValues(details)),
       copies: copies.map((copy) => copyValues(copy, details.grading)),
     })
     onAdded(details.inventory, `Added ${count(many, 'copy', 'copies')} to ${into}.`)
@@ -146,16 +147,16 @@ export function AddDialog({ card, version: picked, owned, desk, inventory, onClo
             </div>
             <details ref={more} className="more-details">
               <summary>
-                More details <span className="secondary">Grade, SKU, serial number</span>
+                More details <span className="secondary">Grade, value, SKU, serial number</span>
               </summary>
-              <DetailFields desk={desk} details={details} onChange={setDetails} />
+              <DetailFields desk={desk} details={details} onChange={setDetails} copies={many} />
               {countingField}
               {copyFields}
             </details>
           </>
         ) : (
           <>
-            <DetailFields desk={desk} details={details} onChange={setDetails} />
+            <DetailFields desk={desk} details={details} onChange={setDetails} copies={many} />
             <div className="field-pair">
               <label className="field">
                 Copies

@@ -5,6 +5,9 @@ from django.db.models import Q
 from catalog.models import CardVariant, GraderGrade
 
 
+MANUAL = "manual"  # the source of every price that a user typed in. A migration adds it.
+
+
 class PriceSource(models.Model):
     id = models.SmallAutoField(primary_key=True)
     code = models.CharField()  # 'manual', 'sportscardspro' ...
@@ -32,7 +35,7 @@ class VariantExternalId(models.Model):
 
 
 class PricePoint(models.Model):
-    """Append-only: one price per card, grade, source and day."""
+    """Append-only: one shared price per card, grade, source and day, and any number of sales that users saved."""
 
     variant = models.ForeignKey(CardVariant, models.PROTECT, db_index=False)
     grade = models.ForeignKey(GraderGrade, models.PROTECT, null=True, blank=True, db_index=False)  # null = raw
@@ -49,9 +52,12 @@ class PricePoint(models.Model):
         db_table = "price_point"
         constraints = [
             models.UniqueConstraint(
-                fields=["variant", "grade", "source", "as_of", "owner"],
+                fields=["variant", "grade", "source", "as_of"],
+                condition=Q(owner__isnull=True),
                 nulls_distinct=False,
                 name="price_point_key",
             ),
             models.CheckConstraint(condition=Q(price__gte=0), name="price_point_price_check"),
         ]
+        # Finds the newest sale that a user saved for a card.
+        indexes = [models.Index(fields=["variant", "owner", "-as_of"], name="price_point_newest")]

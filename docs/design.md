@@ -123,7 +123,7 @@ Each physical card gets its own row in `inventory_item`, even when a user owns t
 - **Many inventories.** A user can have any number. Each copy sits in one inventory at a time and can be moved, so its value is never counted twice.
 - **Optional details.** SKU, purchase date and price, sold date and price, selling costs, grade, certificate number, serial number, storage location and notes. SKUs are unique per user.
 - **Purchase price and selling costs** are additions to the original list, because profit cannot be worked out without them.
-- **Graded or raw, not both.** A graded card has a grade picked from its company’s own list, and its slab number. A raw card has one of [eBay’s four sports card conditions](https://developer.ebay.com/api-docs/user-guides/static/mip-user-guide/mip-enum-condition-descriptor-ids-for-trading-cards.html), so a later eBay listing needs no conversion.
+- **Graded or raw, not both.** A graded card has a grade picked from its company’s own list, and its slab number. A raw card has one of seven conditions: mint, near mint, excellent, very good, good, fair or poor. They follow PSA’s scale, and the app says what to look for in each. Notes hold the details, such as a soft corner. [eBay has only four](https://developer.ebay.com/api-docs/user-guides/static/mip-user-guide/mip-enum-condition-descriptor-ids-for-trading-cards.html), so a later listing would turn mint and near mint into “near mint or better”, and good and fair into “poor”.
 - **Lots.** Cards bought together point at one `purchase` with the date, seller and total. Each card holds its share, split evenly unless the user changes it.
 - **Grading fees.** Each card can hold a grading cost. Each user chooses whether it counts toward what the card cost.
 - **Sold cards.** They stay in the inventory, hidden until the user filters for them.
@@ -276,9 +276,11 @@ Prices are stored per variant, grade, source and day, and old rows are never ove
 
 ### How an item gets its value
 
-1. The user’s own override, if set.
-2. The newest price for that exact variant and grade, shown with its age and source.
+1. The user’s own estimate, if set, even when a saved sale is newer. It is shown with the day they set it.
+2. The newest sale they saved for that exact variant and grade, shown with its day. Later, a licensed source’s price can count here too.
 3. Otherwise “no price”. The app should not guess from another parallel or grade.
+
+A saved sale of a raw card counts for every raw copy, whatever its condition. Adjusting it by condition could come later. What a user sold their own card for appears in their price record, but doesn’t set the value of their other copies.
 
 An inventory total always shows how many cards have no price, such as “$4,210, 18 of 240 cards not priced”. Nightly snapshots feed the value-over-time chart.
 
@@ -417,7 +419,8 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 [Soft Corners screens](screens/) sketches the inventory, catalog search, card page, player page, set import and phone screens. They use real Pro Debut cards with sample prices and stats, and are a second draft.
 
 - **Columns are each user’s choice.** Users pick and reorder inventory columns, including SKU, serial number, storage location, paid and value. The account keeps one list for computers and one for phones, in `app_user.preferences`.
-- **The phone inventory has two views.** The table keeps the card name in place while the other columns scroll sideways. The binder shows nine cards at a time, like a binder page, and copies that share a line in the table share a pocket. Neither shows money unless the user adds those columns. Tapping a card in either one opens its copies.
+- **The phone inventory has two views.** The table keeps the card name in place while the other columns scroll sideways. The binder shows nine cards at a time, like a binder page, and copies that share a line in the table share a pocket. Neither shows money unless the user adds those columns. Tapping a card in either one opens its copies. A Totals button opens the inventory’s value and its chart, which a computer always shows.
+- **The card page holds the user’s prices.** Below the card are their copies, what each is worth, and a price record with their estimates and saved sales. Each version links to eBay’s sold listings.
 - **A phone has a bar along the bottom.** It holds Inventory, Catalog and Account, and Players once that page exists. The phone drawings show an earlier version of it, and leave out the Filters button. Tapping the inventory’s name opens the others.
 - **Adding a card on a phone takes three taps.** Tap a search result, its parallel, then Add. The search stays as it was for the next card. A card with more than 12 versions gets a box to find one.
 - **The Account menu holds the theme and Sign out.** People who are signed out find the theme and Sign in there.

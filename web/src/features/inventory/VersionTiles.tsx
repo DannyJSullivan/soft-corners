@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { count, type Version, versionName } from '../../ui/cards'
+import { count, type Owned, type Version, versionName } from '../../ui/cards'
 import { Swatch } from '../../ui/Swatch'
 
 const MANY = 12 // more than this and there is a box to find one. One base set has 65.
@@ -8,8 +8,8 @@ const MANY = 12 // more than this and there is a box to find one. One base set h
 type Props = {
   versions: Version[]
   chosen: Version | undefined
-  /** How many copies the user has of each version, by its ID. */
-  owned: Map<number, number>
+  /** What the user has of each version, by its ID. */
+  owned: Map<number, Owned>
   onChoose: (version: Version) => void
 }
 
@@ -42,7 +42,7 @@ export function VersionTiles({ versions, chosen, owned, onChoose }: Props) {
         />
       )}
       {shown.map((version) => {
-        const copies = owned.get(version.id)
+        const copies = owned.get(version.id)?.copies
         return (
           <label key={version.id}>
             <input

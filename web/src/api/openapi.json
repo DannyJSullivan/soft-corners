@@ -292,6 +292,33 @@
               }
             ],
             "title": "Storage Location"
+          },
+          "value_override": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Override"
+          },
+          "value_override_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Override On"
           }
         },
         "title": "Changes",
@@ -331,13 +358,14 @@
                 "sku",
                 "condition",
                 "copies",
+                "value",
                 "place",
                 "serial",
                 "team"
               ],
               "type": "string"
             },
-            "maxItems": 8,
+            "maxItems": 9,
             "title": "Columns",
             "type": "array"
           },
@@ -380,11 +408,14 @@
         "type": "object"
       },
       "Condition": {
-        "description": "eBay's four sports card conditions.",
+        "description": "How a raw card looks, best first, in the words of PSA's scale. rules.py says what each one means.",
         "enum": [
+          "mint",
           "near_mint",
           "excellent",
           "very_good",
+          "good",
+          "fair",
           "poor"
         ],
         "title": "Condition",
@@ -392,6 +423,10 @@
       },
       "ConditionOption": {
         "properties": {
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -402,7 +437,8 @@
         },
         "required": [
           "value",
-          "label"
+          "label",
+          "hint"
         ],
         "title": "ConditionOption",
         "type": "object"
@@ -449,6 +485,30 @@
           }
         },
         "title": "Copy",
+        "type": "object"
+      },
+      "DailyValue": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "value",
+          "unpriced"
+        ],
+        "title": "DailyValue",
         "type": "object"
       },
       "FilterOptions": {
@@ -585,6 +645,21 @@
           "players": {
             "title": "Players",
             "type": "integer"
+          },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           }
         },
         "required": [
@@ -592,6 +667,8 @@
           "name",
           "copies",
           "players",
+          "value",
+          "unpriced",
           "found",
           "page_count",
           "lines",
@@ -641,6 +718,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "is_estimate": {
+            "title": "Is Estimate",
+            "type": "boolean"
+          },
           "notes": {
             "anyOf": [
               {
@@ -684,6 +765,29 @@
               }
             ],
             "title": "Slab Url"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "valued_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valued On"
           }
         },
         "required": [
@@ -692,7 +796,10 @@
           "serial_number",
           "cert_number",
           "slab_url",
-          "notes"
+          "notes",
+          "value",
+          "valued_on",
+          "is_estimate"
         ],
         "title": "Item",
         "type": "object"
@@ -851,6 +958,7 @@
               "sku",
               "condition",
               "copies",
+              "value",
               "place",
               "serial",
               "team",
@@ -860,6 +968,7 @@
               "-sku",
               "-condition",
               "-copies",
+              "-value",
               "-place",
               "-serial",
               "-team"
@@ -894,7 +1003,7 @@
         "type": "object"
       },
       "Line": {
-        "description": "The copies that share a version, a condition or grade, and a place.",
+        "description": "The copies that share an inventory, a version, a condition or grade, and a place.",
         "properties": {
           "card": {
             "$ref": "#/components/schemas/CardInfo"
@@ -927,6 +1036,10 @@
             "title": "Has Slab Pages",
             "type": "boolean"
           },
+          "inventory_id": {
+            "title": "Inventory Id",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Item"
@@ -953,11 +1066,27 @@
             "title": "Skus",
             "type": "string"
           },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
           "version": {
             "$ref": "#/components/schemas/Version"
           }
         },
         "required": [
+          "inventory_id",
           "card",
           "version",
           "condition",
@@ -965,6 +1094,8 @@
           "has_slab_pages",
           "place",
           "copies",
+          "value",
+          "unpriced",
           "skus",
           "serials",
           "items"
@@ -1030,6 +1161,33 @@
             ],
             "title": "Storage Location"
           },
+          "value_override": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Override"
+          },
+          "value_override_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Override On"
+          },
           "version_id": {
             "maximum": 9223372036854775807,
             "minimum": 1,
@@ -1042,6 +1200,65 @@
           "copies"
         ],
         "title": "NewCopies",
+        "type": "object"
+      },
+      "NewSale": {
+        "properties": {
+          "grade_id": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "sold_on": {
+            "format": "date",
+            "title": "Sold On",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "version_id": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Version Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_id",
+          "price",
+          "sold_on"
+        ],
+        "title": "NewSale",
         "type": "object"
       },
       "Option": {
@@ -1120,6 +1337,21 @@
             "title": "Copies",
             "type": "integer"
           },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
           "version_id": {
             "title": "Version Id",
             "type": "integer"
@@ -1128,7 +1360,9 @@
         "required": [
           "card_id",
           "version_id",
-          "copies"
+          "copies",
+          "value",
+          "unpriced"
         ],
         "title": "OwnedVersion",
         "type": "object"
@@ -1187,6 +1421,70 @@
           "sets"
         ],
         "title": "ReleaseOption",
+        "type": "object"
+      },
+      "SavedSale": {
+        "properties": {
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Option"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "sold_on": {
+            "format": "date",
+            "title": "Sold On",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "grade",
+          "price",
+          "sold_on",
+          "url",
+          "site"
+        ],
+        "title": "SavedSale",
         "type": "object"
       },
       "Screen": {
@@ -1973,6 +2271,46 @@
         "summary": "Remove Items"
       }
     },
+    "/api/inventory/lines": {
+      "get": {
+        "operationId": "owned_lines",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "card",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Card",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Line"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Owned Lines"
+      }
+    },
     "/api/inventory/owned": {
       "get": {
         "operationId": "owned_versions",
@@ -2195,6 +2533,7 @@
                 "sku",
                 "condition",
                 "copies",
+                "value",
                 "place",
                 "serial",
                 "team",
@@ -2204,6 +2543,7 @@
                 "-sku",
                 "-condition",
                 "-copies",
+                "-value",
                 "-place",
                 "-serial",
                 "-team"
@@ -2292,6 +2632,136 @@
           }
         ],
         "summary": "Add Copies"
+      }
+    },
+    "/api/inventory/{inventory_id}/values": {
+      "get": {
+        "operationId": "daily_values",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DailyValue"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Daily Values"
+      }
+    },
+    "/api/sales": {
+      "get": {
+        "operationId": "saved_sales",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "card",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Card",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedSale"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Saved Sales"
+      },
+      "post": {
+        "operationId": "save_sale",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSale"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Save Sale"
+      }
+    },
+    "/api/sales/{sale_id}": {
+      "delete": {
+        "operationId": "remove_sale",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "title": "Sale Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Remove Sale"
       }
     }
   },

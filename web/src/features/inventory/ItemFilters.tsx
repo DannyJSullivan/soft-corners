@@ -25,8 +25,15 @@ export function ItemFilters({ columnsOpen, onColumns, ...filters }: Props) {
   )
 }
 
-/** A phone has room for the search box. The other filters open from a button. */
-export function PhoneFilters({ found, onColumns, ...filters }: FilterProps & { found: number; onColumns: () => void }) {
+type PhoneProps = FilterProps & {
+  found: number
+  onColumns: () => void
+  /** Left out while there is nothing to add up. */
+  onTotals?: () => void
+}
+
+/** A phone has room for the search box. The other filters and the totals open from a button. */
+export function PhoneFilters({ found, onColumns, onTotals, ...filters }: PhoneProps) {
   const [open, setOpen] = useState(false)
   const { search, onChange } = filters
   const { team, set, parallel, grade } = search
@@ -35,6 +42,11 @@ export function PhoneFilters({ found, onColumns, ...filters }: FilterProps & { f
   return (
     <div className="phone-filters">
       <FindBox {...filters} />
+      {onTotals && (
+        <button type="button" onClick={onTotals}>
+          Totals
+        </button>
+      )}
       <div className="segments" role="group" aria-label="View">
         <button type="button" aria-pressed={!binder} onClick={() => onChange({ view: undefined })}>
           Table

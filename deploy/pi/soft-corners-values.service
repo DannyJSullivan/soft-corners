@@ -1,0 +1,11 @@
+[Unit]
+Description=Save what every Soft Corners inventory is worth today
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+# install fills in the folder.
+WorkingDirectory=FOLDER
+ExecStart=/usr/bin/docker compose run --rm --no-deps -T values
+TimeoutStartSec=10min

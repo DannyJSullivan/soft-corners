@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owned Lines */
+        get: operations["owned_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/owned": {
         parameters: {
             query?: never;
@@ -223,6 +240,58 @@ export interface paths {
         /** Add Copies */
         post: operations["add_copies"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{inventory_id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Values */
+        get: operations["daily_values"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Sales */
+        get: operations["saved_sales"];
+        put?: never;
+        /** Save Sale */
+        post: operations["save_sale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/{sale_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Sale */
+        delete: operations["remove_sale"];
         options?: never;
         head?: never;
         patch?: never;
@@ -317,6 +386,10 @@ export interface components {
             sku?: string | null;
             /** Storage Location */
             storage_location?: string | null;
+            /** Value Override */
+            value_override?: number | string | null;
+            /** Value Override On */
+            value_override_on?: string | null;
         };
         /**
          * Choice
@@ -333,7 +406,7 @@ export interface components {
         /** ChosenColumns */
         ChosenColumns: {
             /** Columns */
-            columns: ("number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team")[];
+            columns: ("number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team")[];
             /** @default desktop */
             screen: components["schemas"]["Screen"];
         };
@@ -348,12 +421,14 @@ export interface components {
         };
         /**
          * Condition
-         * @description eBay's four sports card conditions.
+         * @description How a raw card looks, best first, in the words of PSA's scale. rules.py says what each one means.
          * @enum {string}
          */
-        Condition: "near_mint" | "excellent" | "very_good" | "poor";
+        Condition: "mint" | "near_mint" | "excellent" | "very_good" | "good" | "fair" | "poor";
         /** ConditionOption */
         ConditionOption: {
+            /** Hint */
+            hint: string;
             /** Label */
             label: string;
             value: components["schemas"]["Condition"];
@@ -369,6 +444,18 @@ export interface components {
             serial_number?: number | null;
             /** Sku */
             sku?: string | null;
+        };
+        /** DailyValue */
+        DailyValue: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Unpriced */
+            unpriced: number;
+            /** Value */
+            value: string;
         };
         /** FilterOptions */
         FilterOptions: {
@@ -419,6 +506,10 @@ export interface components {
             page_count: number;
             /** Players */
             players: number;
+            /** Unpriced */
+            unpriced: number;
+            /** Value */
+            value: string | null;
         };
         /** InventorySummary */
         InventorySummary: {
@@ -438,6 +529,8 @@ export interface components {
             cert_number: string | null;
             /** Id */
             id: number;
+            /** Is Estimate */
+            is_estimate: boolean;
             /** Notes */
             notes: string | null;
             /** Serial Number */
@@ -446,6 +539,10 @@ export interface components {
             sku: string | null;
             /** Slab Url */
             slab_url: string | null;
+            /** Value */
+            value: string | null;
+            /** Valued On */
+            valued_on: string | null;
         };
         /** ItemChanges */
         ItemChanges: {
@@ -495,7 +592,7 @@ export interface components {
              * @default card
              * @enum {string}
              */
-            sort: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-place" | "-serial" | "-team";
+            sort: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-value" | "-place" | "-serial" | "-team";
             /** Team */
             team?: number | null;
             /**
@@ -507,7 +604,7 @@ export interface components {
         };
         /**
          * Line
-         * @description The copies that share a version, a condition or grade, and a place.
+         * @description The copies that share an inventory, a version, a condition or grade, and a place.
          */
         Line: {
             card: components["schemas"]["CardInfo"];
@@ -517,6 +614,8 @@ export interface components {
             grade: components["schemas"]["Option"] | null;
             /** Has Slab Pages */
             has_slab_pages: boolean;
+            /** Inventory Id */
+            inventory_id: number;
             /** Items */
             items: components["schemas"]["Item"][];
             /** Place */
@@ -525,6 +624,10 @@ export interface components {
             serials: string;
             /** Skus */
             skus: string;
+            /** Unpriced */
+            unpriced: number;
+            /** Value */
+            value: string | null;
             version: components["schemas"]["Version"];
         };
         /** NewCopies */
@@ -538,6 +641,26 @@ export interface components {
             notes?: string | null;
             /** Storage Location */
             storage_location?: string | null;
+            /** Value Override */
+            value_override?: number | string | null;
+            /** Value Override On */
+            value_override_on?: string | null;
+            /** Version Id */
+            version_id: number;
+        };
+        /** NewSale */
+        NewSale: {
+            /** Grade Id */
+            grade_id?: number | null;
+            /** Price */
+            price: number | string;
+            /**
+             * Sold On
+             * Format: date
+             */
+            sold_on: string;
+            /** Url */
+            url?: string | null;
             /** Version Id */
             version_id: number;
         };
@@ -567,6 +690,10 @@ export interface components {
             card_id: number;
             /** Copies */
             copies: number;
+            /** Unpriced */
+            unpriced: number;
+            /** Value */
+            value: string | null;
             /** Version Id */
             version_id: number;
         };
@@ -591,6 +718,25 @@ export interface components {
             name: string;
             /** Sets */
             sets: components["schemas"]["Option"][];
+        };
+        /** SavedSale */
+        SavedSale: {
+            grade: components["schemas"]["Option"] | null;
+            /** Id */
+            id: number;
+            /** Price */
+            price: string;
+            /** Site */
+            site: string | null;
+            /**
+             * Sold On
+             * Format: date
+             */
+            sold_on: string;
+            /** Url */
+            url: string | null;
+            /** Version Id */
+            version_id: number;
         };
         /**
          * Screen
@@ -951,6 +1097,28 @@ export interface operations {
             };
         };
     };
+    owned_lines: {
+        parameters: {
+            query: {
+                card: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Line"][];
+                };
+            };
+        };
+    };
     owned_versions: {
         parameters: {
             query: {
@@ -1025,7 +1193,7 @@ export interface operations {
                 set?: number | null;
                 parallel?: string | null;
                 grade?: ("graded" | "raw") | number | null;
-                sort?: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-place" | "-serial" | "-team";
+                sort?: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-value" | "-place" | "-serial" | "-team";
                 view?: "table" | "binder";
                 page?: number;
             };
@@ -1062,6 +1230,92 @@ export interface operations {
                 "application/json": components["schemas"]["NewCopies"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    daily_values: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyValue"][];
+                };
+            };
+        };
+    };
+    saved_sales: {
+        parameters: {
+            query: {
+                card: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSale"][];
+                };
+            };
+        };
+    };
+    save_sale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSale"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_sale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

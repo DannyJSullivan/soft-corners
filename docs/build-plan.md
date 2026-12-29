@@ -125,6 +125,13 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 ### Step 12. Add values and sales
 
 - **Build:** your own estimates, saved sales, links to eBay’s sold listings, marking a card as sold, and the nightly total for the chart. Add purchases, so a lot’s cost can be split across its cards, and the account setting for counting grading fees.
+- **Decided: two pull requests.** The first has estimates, saved sales, eBay links, totals, the chart and the nightly job. The second has purchases, lots, sold cards and grading fees.
+- **Decided: your own estimate always counts first,** then the newest sale you saved for that version and grade. A saved raw sale counts for every raw copy, whatever its condition.
+- **Decided: a line shows what its copies are worth together,** and opening it shows each one.
+- **Decided: seven conditions,** which follow PSA’s scale, with a short description of each.
+- **Decided: phones show no money at first.** A Totals button opens the value and the chart.
+- **Decided: no price lookups from CardSight in this step.**
+- **After the first part is live:** run `deploy/pi/install` once, which adds the nightly job to the Pi.
 - **Done when:** a total always says how many cards have no price, and saved prices are visible only to the user who saved them. A $100 lot of three cards adds up to exactly $100, and sold cards stay hidden until you filter for them.
 
 ### Step 13. Add photos and CSV files

@@ -70,6 +70,17 @@ services:
         - -c
         - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/login/', timeout=5)"
 
+  # soft-corners-values.timer runs this every night. The profile keeps `up` from starting it.
+  values:
+    <<: *app
+    profiles: [values]
+    restart: "no"
+    command: python manage.py daily_values
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      DJANGO_SECRET_KEY: unused
+    networks: [admin]
+
   # soft-corners-backup.timer runs this every night. The profile keeps `up` from starting it.
   backup:
     <<: *app

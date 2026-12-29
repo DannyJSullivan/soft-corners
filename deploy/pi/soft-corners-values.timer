@@ -1,0 +1,11 @@
+[Unit]
+Description=Save the value of every Soft Corners inventory each night
+
+[Timer]
+# Just before the backup, so the backup has it and the database only wakes once.
+OnCalendar=*-*-* 04:25
+# If the Pi was off at that time, run when it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -78,7 +78,7 @@ def test_a_card_is_graded_or_raw_not_both(add_item):
     with refused_by("inventory_item_cert_needs_grade"):
         add_item(cert_number="00123456")
     with refused_by("inventory_item_condition_check"):
-        add_item(condition="mint")
+        add_item(condition="gem mint")
 
 
 def test_a_sku_is_unique_for_each_user(add_item, other_user, base):
@@ -101,3 +101,10 @@ def test_money_is_never_negative(add_item, field):
 def test_a_serial_number_starts_at_1(add_item):
     with refused_by("inventory_item_serial_number_check"):
         add_item(serial_number=0)
+
+
+def test_an_estimate_and_its_day_come_together(add_item):
+    with refused_by("inventory_item_value_override_has_day"):
+        add_item(value_override=5)
+    with refused_by("inventory_item_value_override_has_day"):
+        add_item(value_override_on="2026-06-14")

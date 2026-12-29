@@ -4,6 +4,9 @@ import { useCallback } from 'react'
 import type { components, operations } from '../../api/schema'
 import { apiClient } from '../../apiClient'
 import { reader, withoutEmpty } from '../../searchParams'
+import type { Owned } from '../../ui/cards'
+import { dayName } from '../../ui/days'
+import type { DayValue } from '../../ui/ValueChart'
 import { Problem } from '../../ui/useAction'
 
 type Schemas = components['schemas']
@@ -18,6 +21,7 @@ export type Line = Schemas['Line']
 export type Item = Schemas['Item']
 export type Changes = Schemas['Changes']
 export type NewCopies = Schemas['NewCopies']
+export type Sale = Schemas['SavedSale']
 
 type Query = NonNullable<operations['get_inventory']['parameters']['query']>
 /** What the address of an inventory holds. A filter that isn't used is left out. */
@@ -39,13 +43,23 @@ export function readSearch(raw: Record<string, unknown>): Search {
 }
 
 /** What makes a line one line. */
-export function lineKey({ version, condition, grade, place }: Line): string {
-  return [version.id, condition, grade?.id, place].join('|')
+export function lineKey({ inventory_id, version, condition, grade, place }: Line): string {
+  return [inventory_id, version.id, condition, grade?.id, place].join('|')
 }
 
 /** The grade, or the condition of a card without one. */
 export function conditionName({ grade, condition }: Line, { overview }: Desk): string | undefined {
   return grade?.name ?? overview.conditions.find(({ value }) => value === condition)?.label
+}
+
+/** Where the prices of some copies come from: "You, Dec 24" or "Sale, Dec 11". Copies can differ, and then it
+ * names no day. */
+export function priceSource(items: Item[]): string {
+  const priced = items.filter(({ value }) => value !== null)
+  const mine = priced.filter(({ is_estimate }) => is_estimate).length
+  const [day, other] = new Set(priced.map(({ valued_on }) => valued_on))
+  const who = !mine ? 'Sale' : mine < priced.length ? 'You and a sale' : 'You'
+  return day && !other ? `${who}, ${dayName(day)}` : who
 }
 
 // --- calls -----------------------------------------------------------------------------
@@ -100,10 +114,33 @@ export async function getInventory(id: string, query: Search): Promise<Inventory
   return [404, 422].includes(answer.response.status) ? null : read(answer)
 }
 
-/** How many copies the user has of each version of these cards, by the version's ID. */
-export async function getOwned(card: number[]): Promise<Map<number, number>> {
+/** What an inventory was worth each night of the last year, oldest first. */
+export async function getDailyValues(inventory_id: number): Promise<DayValue[]> {
+  return read(await apiClient.GET('/api/inventory/{inventory_id}/values', { params: { path: { inventory_id } } }))
+}
+
+/** The user's copies of a card in all of their inventories. */
+export async function getOwnedLines(card: number): Promise<Line[]> {
+  return read(await apiClient.GET('/api/inventory/lines', { params: { query: { card } } }))
+}
+
+/** The sales that the user saved for a card, newest first. */
+export async function getSales(card: number): Promise<Sale[]> {
+  return read(await apiClient.GET('/api/sales', { params: { query: { card } } }))
+}
+
+export async function saveSale(body: Schemas['NewSale']) {
+  read(await apiClient.POST('/api/sales', { body }))
+}
+
+export async function removeSale(sale_id: number) {
+  read(await apiClient.DELETE('/api/sales/{sale_id}', { params: { path: { sale_id } } }))
+}
+
+/** What the user has of each version of these cards, by the version's ID. */
+export async function getOwned(card: number[]): Promise<Map<number, Owned>> {
   const owned = read(await apiClient.GET('/api/inventory/owned', { params: { query: { card } } }))
-  return new Map(owned.map(({ version_id, copies }) => [version_id, copies]))
+  return new Map(owned.map((version) => [version.version_id, version]))
 }
 
 export async function createInventory(name: string): Promise<Summary> {

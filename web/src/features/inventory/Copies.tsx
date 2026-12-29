@@ -1,14 +1,22 @@
 import { useState } from 'react'
 
-import type { Desk, Item, Line } from './inventory'
+import { Worth } from '../../ui/Worth'
+import { type Desk, type Item, type Line, priceSource } from './inventory'
 
 export type CopyActions = {
   onEdit: (line: Line, items: Item[]) => void
   onRemove: (line: Line, items: Item[]) => void
 }
 
+type Props = CopyActions & {
+  line: Line
+  desk: Desk
+  /** Left out where a phone shows no money. */
+  withValues?: boolean
+}
+
 /** Each copy on a line, to change one, a few or all of them. */
-export function Copies({ line, desk, onEdit, onRemove }: CopyActions & { line: Line; desk: Desk }) {
+export function Copies({ line, desk, withValues, onEdit, onRemove }: Props) {
   const [ticked, setTicked] = useState<number[]>([])
   const { items, version } = line
   const chosen = items.filter(({ id }) => ticked.includes(id))
@@ -45,6 +53,13 @@ export function Copies({ line, desk, onEdit, onRemove }: CopyActions & { line: L
                 </span>
               )}
               <SlabLink item={item} line={line} desk={desk} />
+              {withValues && (
+                <div>
+                  <Worth copies={1} value={item.value} unpriced={0}>
+                    {priceSource([item])}
+                  </Worth>
+                </div>
+              )}
               {item.notes && <span className="notes">{item.notes}</span>}
               {several && (
                 <button type="button" aria-label={`Edit ${name}`} onClick={() => onEdit(line, [item])}>
