@@ -1,21 +1,23 @@
 import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 
-import { CardPicture } from './CardPicture'
-import { type Card, count, versionName } from './catalog'
+import { CardPicture } from '../../ui/CardPicture'
+import { count, versionName } from '../../ui/cards'
+import { Swatch } from '../../ui/Swatch'
+import type { Card, Keeping } from './catalog'
 import { Marks } from './Marks'
-import { Swatch } from './Swatch'
 
 const MOST_SWATCHES = 24 // two lines. One base set has 65 versions.
 const MOST_NAMES = 6
 
 /** One card. Its versions open beneath it. */
-export function ResultRow({ card }: { card: Card }) {
+export function ResultRow({ card, keeping }: { card: Card; keeping?: Keeping }) {
   const [open, setOpen] = useState(false)
   const list = useId()
   const { versions, version_count } = card
   const more = versions.length - MOST_SWATCHES
   const narrowed = versions.length < version_count
+  const copies = (id: number) => keeping?.owned.get(id) ?? 0
   return (
     <>
       <tr>
@@ -38,7 +40,7 @@ export function ResultRow({ card }: { card: Card }) {
         <td>
           <div className="swatches">
             {versions.slice(0, MOST_SWATCHES).map((version) => (
-              <Swatch key={version.id} version={version} title={versionName(version)} />
+              <Swatch key={version.id} version={version} title={versionName(version)} owned={copies(version.id) > 0} />
             ))}
             {more > 0 && <span className="secondary">+{more}</span>}
           </div>
@@ -49,7 +51,19 @@ export function ResultRow({ card }: { card: Card }) {
           </p>
           {narrowed && versions.length <= MOST_NAMES && <p>{versions.map(versionName).join(', ')}</p>}
         </td>
-        <td>
+        {keeping && (
+          <td>
+            {versions
+              .filter(({ id }) => copies(id))
+              .map((version) => (
+                <p key={version.id}>
+                  <strong>{versionName(version)}</strong>
+                  {copies(version.id) > 1 && ` ×${copies(version.id)}`}
+                </p>
+              ))}
+          </td>
+        )}
+        <td className="actions">
           <button
             type="button"
             aria-expanded={open}
@@ -63,13 +77,24 @@ export function ResultRow({ card }: { card: Card }) {
       </tr>
       {open && (
         <tr className="versions-of-card" id={list}>
-          <td colSpan={4}>
+          <td colSpan={keeping ? 5 : 4}>
             <ul className="version-list">
               {versions.map((version) => (
                 <li key={version.id} className="version">
-                  <Swatch version={version} />
-                  {versionName(version)}
-                  {version.print_run && <span className="secondary">/{version.print_run}</span>}
+                  <Swatch version={version} owned={copies(version.id) > 0} />
+                  <span>
+                    {versionName(version)}{' '}
+                    {version.print_run && <span className="secondary">/{version.print_run}</span>}
+                  </span>
+                  {keeping && (
+                    <button
+                      type="button"
+                      aria-label={`Add ${versionName(version)}`}
+                      onClick={() => keeping.add(version)}
+                    >
+                      Add
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

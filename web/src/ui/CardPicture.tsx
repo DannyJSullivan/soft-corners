@@ -1,9 +1,9 @@
-import type { Card } from './catalog'
+import type { CardInfo } from './cards'
 
 const SUFFIX = /[\s,]+(?:jr|sr|ii|iii|iv|v)\.?$/i
 
 /** Stands in for a photo until step 13. */
-export function CardPicture({ card, width }: { card: Card; width: number }) {
+export function CardPicture({ card, width }: { card: CardInfo; width: number }) {
   const [first] = card.players
   const shown = (first?.name ?? card.teams[0] ?? '').replace(SUFFIX, '').split(' ').at(-1) ?? ''
   const name = (card.players.length > 1 ? `${card.players.length} players` : shown).toUpperCase()

@@ -6,13 +6,14 @@ import unicodedata
 from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
+from urllib.parse import quote
 
 from people.rules import SIMILAR
+from shared.numbers import MAX_INTEGER
 
 BASE = "Base"  # the regular version of every card, which is a parallel too
 # What a card can say about being a player's first of some kind, besides RC. "1st" is Bowman's.
 MARKS = ("1st", "Pro Debut")
-MAX_INTEGER = 2**31 - 1
 
 
 def slug(name: str) -> str:
@@ -30,6 +31,16 @@ def number_sort(number: str) -> int | None:
 def card_name(people: Collection[str], teams: Collection[str], title: str | None) -> str:
     """'Shohei Ohtani, Juan Soto', or the team on a card that shows nobody."""
     return ", ".join(people) or ", ".join(teams) or title or "Unnamed card"
+
+
+def grade_name(grader: str, label: str) -> str:
+    """'PSA 9', from the company's code and the grade's label."""
+    return f"{grader} {label}"
+
+
+def slab_url(cert_url: str | None, cert_page_url: str, cert: str) -> str:
+    """The page of one slab, or the company's lookup page when it has no address for each slab."""
+    return cert_url.replace("{cert}", quote(cert, safe="")) if cert_url else cert_page_url
 
 
 # --- parallels -------------------------------------------------------------------------

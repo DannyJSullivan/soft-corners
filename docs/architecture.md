@@ -161,7 +161,7 @@ soft-corners/
     stats/           game lines, season totals, formulas
     integrations/    natstat/  retrosheet/  chadwick/  file_storage/
     jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people, rosters and set sheets and match names
-    shared/          small helpers with no feature of their own, such as money
+    shared/          small helpers with no feature of their own, such as errors.py and numbers.py
   web/src/
     routes/          one file per page, which puts features together
     features/        catalog/  inventory/  players/  account/
@@ -208,6 +208,10 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
 | Which inventory columns exist | `inventory/rules.py`. The web app asks the API for the list. |
+| How a line’s SKUs and serial numbers are written, and what changes when a card becomes graded or raw | `inventory/rules.py` |
+| Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries.py` |
+| How the next SKU is suggested | `sku.ts` in `web/src/features/inventory/` |
+| Which API calls are private | `config/tests/test_private.py`. It fails when a new call isn’t on its list. |
 | Colors | One file in `web/src/ui/` |
 
 ### Where I would stop

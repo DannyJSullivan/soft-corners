@@ -1,0 +1,148 @@
+import { redirect, useRouter } from '@tanstack/react-router'
+import { useCallback } from 'react'
+
+import type { components, operations } from '../../api/schema'
+import { apiClient } from '../../apiClient'
+import { reader, withoutEmpty } from '../../searchParams'
+import { Problem } from '../../ui/useAction'
+
+type Schemas = components['schemas']
+export type Overview = Schemas['Overview']
+export type Summary = Schemas['InventorySummary']
+export type Column = Schemas['Column']
+export type Condition = Schemas['Condition']
+export type Grader = Schemas['GraderOption']
+export type InventoryPage = Schemas['InventoryPage']
+export type Line = Schemas['Line']
+export type Item = Schemas['Item']
+export type Changes = Schemas['Changes']
+export type NewCopies = Schemas['NewCopies']
+
+type Query = NonNullable<operations['get_inventory']['parameters']['query']>
+/** What the address of an inventory holds. A filter that isn't used is left out. */
+export type Search = { [Key in keyof Query]?: NonNullable<Query[Key]> }
+
+/** Reads the filters from an address that anyone may have typed. The API checks the values. */
+export function readSearch(raw: Record<string, unknown>): Search {
+  const { text, number } = reader(raw)
+  return withoutEmpty<Search>({
+    find: text('find'),
+    team: number('team'),
+    set: number('set'),
+    parallel: text('parallel'),
+    grade: number('grade') ?? (text('grade') as Search['grade']),
+    sort: text('sort') as Search['sort'],
+    page: number('page'),
+  })
+}
+
+// --- calls -----------------------------------------------------------------------------
+
+class SignedOut extends Problem {
+  constructor() {
+    super('You are signed out. Sign in, then try again.')
+  }
+}
+
+type Answer<T> = { data?: T; error?: unknown; response: Response }
+
+function read<T>({ data, error, response }: Answer<T>): T {
+  if (response.ok) return data as T
+  if (response.status === 401) throw new SignedOut()
+  if (response.status === 404 || response.status === 409) throw new Problem((error as { detail: string }).detail)
+  throw new Error(`The API answered ${response.status}`)
+}
+
+/** For a page's loader: someone who is signed out goes to the sign-in page. */
+export async function orSignIn<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call
+  } catch (error) {
+    throw error instanceof SignedOut ? redirect({ to: '/sign-in' }) : error
+  }
+}
+
+let graders: Promise<Grader[]> | undefined
+
+/** Every company and its grades. They only change with a migration, so one request is enough. */
+function getGraders(): Promise<Grader[]> {
+  graders ??= apiClient.GET('/api/catalog/graders').then(read)
+  graders.catch(() => (graders = undefined))
+  return graders
+}
+
+export type Desk = { overview: Overview; graders: Grader[] }
+
+/** What the pages and dialogs need whichever inventory is open. */
+export async function getDesk(): Promise<Desk> {
+  const [overview, graders] = await Promise.all([apiClient.GET('/api/inventory').then(read), getGraders()])
+  return { overview, graders }
+}
+
+/** Null when there is no such inventory, or the address asks for something that can't exist. */
+export async function getInventory(id: string, query: Search): Promise<InventoryPage | null> {
+  if (!/^\d{1,15}$/.test(id)) return null
+  const answer = await apiClient.GET('/api/inventory/{inventory_id}/items', {
+    params: { path: { inventory_id: Number(id) }, query },
+  })
+  return [404, 422].includes(answer.response.status) ? null : read(answer)
+}
+
+/** How many copies the user has of each version of these cards, by the version's ID. */
+export async function getOwned(card: number[]): Promise<Map<number, number>> {
+  const owned = read(await apiClient.GET('/api/inventory/owned', { params: { query: { card } } }))
+  return new Map(owned.map(({ version_id, copies }) => [version_id, copies]))
+}
+
+export async function createInventory(name: string): Promise<Summary> {
+  return read(await apiClient.POST('/api/inventory', { body: { name } }))
+}
+
+export async function renameInventory(inventory_id: number, name: string) {
+  const params = { path: { inventory_id } }
+  read(await apiClient.PATCH('/api/inventory/{inventory_id}', { params, body: { name } }))
+}
+
+export async function deleteInventory(inventory_id: number) {
+  read(await apiClient.DELETE('/api/inventory/{inventory_id}', { params: { path: { inventory_id } } }))
+}
+
+export async function addCopies(inventory_id: number, body: NewCopies) {
+  const params = { path: { inventory_id } }
+  read(await apiClient.POST('/api/inventory/{inventory_id}/items', { params, body }))
+}
+
+export async function editItems(items: number[], changes: Changes) {
+  read(await apiClient.PATCH('/api/inventory/items', { body: { items, changes } }))
+}
+
+export async function removeItems(items: number[]) {
+  read(await apiClient.POST('/api/inventory/items/remove', { body: { items } }))
+}
+
+export async function saveColumns(columns: string[]) {
+  const body = { columns: columns as Schemas['ChosenColumns']['columns'] }
+  read(await apiClient.PUT('/api/inventory/columns', { body }))
+}
+
+// --- between pages ---------------------------------------------------------------------
+
+/** Call it after a change. The inventory pages then load again, now or when they are next opened. */
+export function useRefresh() {
+  const router = useRouter()
+  return useCallback(
+    () => router.invalidate({ filter: ({ routeId }) => routeId.startsWith('/inventory'), sync: true }),
+    [router],
+  )
+}
+
+let lastOpened: number | undefined
+
+export function rememberInventory(id: number) {
+  lastOpened = id
+}
+
+/** The one that was open last, or else the first. */
+export function usualInventory(inventories: Summary[]): Summary | undefined {
+  return inventories.find(({ id }) => id === lastOpened) ?? inventories[0]
+}

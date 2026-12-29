@@ -1,10 +1,13 @@
 import '../features/catalog/catalog.css'
 
-import { createFileRoute, Link, notFound, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, getRouteApi, Link, notFound, useRouterState } from '@tanstack/react-router'
 
-import { count, getOptions, readSearch, type Search, searchCards } from '../features/catalog/catalog'
+import { getOptions, readSearch, type Search, searchCards } from '../features/catalog/catalog'
 import { ResultRow } from '../features/catalog/ResultRow'
 import { SearchFilters } from '../features/catalog/SearchFilters'
+import { useAdding } from '../features/inventory/useAdding'
+import { count } from '../ui/cards'
+import { Pages } from '../ui/Pages'
 
 export const Route = createFileRoute('/catalog')({
   validateSearch: readSearch,
@@ -14,9 +17,12 @@ export const Route = createFileRoute('/catalog')({
     if (!results) throw notFound()
     return { results, options, heading: headingFor(deps, results.player) }
   },
+  staleTime: 5 * 60_000, // so that adding a card doesn't load the page again
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.heading ?? 'Catalog'} | Soft Corners` }] }),
   component: Catalog,
 })
+
+const root = getRouteApi('__root__')
 
 function headingFor({ q }: Search, player: string | null) {
   return player ?? (q ? `“${q}”` : 'Catalog')
@@ -33,6 +39,8 @@ function Catalog() {
   })
   const search = readSearch(asked)
   const { cards, page_count } = results
+  const { user } = root.useLoaderData()
+  const { keeping, dialog } = useAdding(!!user, cards)
   const corrected = Object.entries(results.corrected ?? {})
 
   return (
@@ -64,12 +72,13 @@ function Catalog() {
                     <th scope="col">Card</th>
                     <th scope="col">Type</th>
                     <th scope="col">Versions</th>
+                    {keeping && <th scope="col">You own</th>}
                     <th scope="col" aria-label="Show versions" />
                   </tr>
                 </thead>
                 <tbody>
                   {cards.map((card) => (
-                    <ResultRow key={card.id} card={card} />
+                    <ResultRow key={card.id} card={card} keeping={keeping} />
                   ))}
                 </tbody>
               </table>
@@ -79,25 +88,18 @@ function Catalog() {
               No cards match. <Link to="/catalog">Clear the search and filters</Link>
             </p>
           )}
-          {page_count > 1 && (
-            <nav className="pages" aria-label="Pages">
-              {page > 1 && (
-                <Link className="button" to="/catalog" search={{ ...search, page: page > 2 ? page - 1 : undefined }}>
-                  Previous
-                </Link>
-              )}
-              <span>
-                Page {page} of {page_count.toLocaleString('en-US')}
-              </span>
-              {page < page_count && (
-                <Link className="button" to="/catalog" search={{ ...search, page: page + 1 }}>
-                  Next
-                </Link>
-              )}
-            </nav>
-          )}
+          <Pages
+            page={page}
+            count={page_count}
+            link={(to, label) => (
+              <Link className="button" to="/catalog" search={{ ...search, page: to }}>
+                {label}
+              </Link>
+            )}
+          />
         </section>
       </div>
+      {dialog}
     </main>
   )
 }

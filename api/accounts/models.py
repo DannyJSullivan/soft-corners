@@ -13,6 +13,11 @@ class Role(models.TextChoices):
     ADMIN = "admin"
 
 
+class Theme(models.TextChoices):
+    DARK = "dark"
+    LIGHT = "light"
+
+
 class UserManager(BaseUserManager):
     """What Django's createsuperuser command calls. Everyone else signs up through allauth."""
 

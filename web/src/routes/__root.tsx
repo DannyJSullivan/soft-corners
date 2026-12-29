@@ -1,11 +1,17 @@
-import { createRootRoute, HeadContent, Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 
-import { getUser, signOut } from '../features/account/session'
+import { getUser, saveTheme, signOut } from '../features/account/session'
 import { readSearch } from '../features/catalog/catalog'
+import { setTheme, useTheme } from '../ui/theme'
 
 export const Route = createRootRoute({
   // Every page can read the signed-in user from here. Signing in or out reloads it.
-  loader: async () => ({ user: await getUser() }),
+  loader: async () => {
+    const user = await getUser()
+    // The account's theme wins over this browser's.
+    if (user?.theme === 'dark' || user?.theme === 'light') setTheme(user.theme)
+    return { user }
+  },
   staleTime: Infinity,
   head: () => ({ meta: [{ title: 'Soft Corners' }] }),
   component: Page,
@@ -22,20 +28,21 @@ export const Route = createRootRoute({
 
 function Page() {
   const { user } = Route.useLoaderData()
-  const router = useRouter()
   return (
     <>
       <HeadContent />
       <header className="site-header">
-        <Link to="/catalog" className="brand">
+        <Link to="/" activeOptions={{ exact: true }} className="brand">
           Soft Corners
         </Link>
         <nav aria-label="Main">
+          {user && <Link to="/inventory">Inventory</Link>}
           <Link to="/catalog" activeOptions={{ includeSearch: false }}>
             Catalog
           </Link>
         </nav>
         <SearchBox />
+        <ThemeButton signedIn={!!user} />
         <div className="account">
           {user ? (
             <>
@@ -44,7 +51,8 @@ function Page() {
                 type="button"
                 onClick={async () => {
                   await signOut()
-                  await router.invalidate()
+                  // A new page load, so nothing of theirs stays in memory for the next person.
+                  window.location.assign('/')
                 }}
               >
                 Sign out
@@ -57,6 +65,22 @@ function Page() {
       </header>
       <Outlet />
     </>
+  )
+}
+
+function ThemeButton({ signedIn }: { signedIn: boolean }) {
+  const other = useTheme() === 'dark' ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setTheme(other)
+        // If saving fails, this browser still remembers it.
+        if (signedIn) saveTheme(other).catch(console.error)
+      }}
+    >
+      {other === 'light' ? 'Light mode' : 'Dark mode'}
+    </button>
   )
 }
 

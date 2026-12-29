@@ -20,7 +20,8 @@ function SignUp() {
           signUp(username.trim(), email.trim(), password)
         }
         onDone={async () => {
-          await router.invalidate()
+          // Waits for the user to be loaded, because the next page depends on who it is.
+          await router.invalidate({ sync: true })
           await router.navigate({ to: '/' })
         }}
       />
