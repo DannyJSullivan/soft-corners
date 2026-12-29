@@ -100,6 +100,23 @@ button:disabled {
   opacity: 0.55;
   cursor: default;
 }
+/* The field itself looks different in every browser. Its label is the button. */
+.file-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+}
+.file-picker:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.file-picker[data-disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
 /* A few buttons or links joined together, where one of them is on. */
 .segments {
   display: flex;

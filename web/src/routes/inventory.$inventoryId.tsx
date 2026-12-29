@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Binder } from '../features/inventory/Binder'
 import { ColumnDialog, ColumnPanel, useColumns } from '../features/inventory/ColumnPanel'
 import { CopyDialogs, copyActions, type CopyOpen } from '../features/inventory/CopyDialogs'
+import { FileDialog } from '../features/inventory/FileDialog'
 import {
   type Column,
   createInventory,
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/inventory/$inventoryId')({
 const layout = getRouteApi('/inventory')
 
 type Open =
-  | { dialog: 'new' | 'name' | 'inventories' | 'totals' }
+  | { dialog: 'new' | 'name' | 'files' | 'inventories' | 'totals' }
   | { dialog: 'line'; line: Line }
   | CopyOpen
 
@@ -121,9 +122,14 @@ function InventoryScreen() {
         </div>
         <div className="button-row">
           {!phone && (
-            <button type="button" onClick={() => setOpen({ dialog: 'name' })}>
-              Edit inventory
-            </button>
+            <>
+              <button type="button" onClick={() => setOpen({ dialog: 'files' })}>
+                Import or export
+              </button>
+              <button type="button" onClick={() => setOpen({ dialog: 'name' })}>
+                Edit inventory
+              </button>
+            </>
           )}
           <Link className="button main-button" to="/catalog">
             {phone ? 'Add card' : 'Add cards'}
@@ -224,11 +230,17 @@ function InventoryScreen() {
             onOpen={close}
             onNew={() => setOpen({ dialog: 'new' })}
           />
-          <button type="button" className="edit-inventory" onClick={() => setOpen({ dialog: 'name' })}>
-            Rename or delete {name}
-          </button>
+          <div className="inventory-actions">
+            <button type="button" onClick={() => setOpen({ dialog: 'name' })}>
+              Rename or delete {name}
+            </button>
+            <button type="button" onClick={() => setOpen({ dialog: 'files' })}>
+              Import or export
+            </button>
+          </div>
         </Dialog>
       )}
+      {open?.dialog === 'files' && <FileDialog onClose={close} />}
       {open?.dialog === 'totals' && (
         <Dialog title="Totals" closeLabel="Close" onClose={close}>
           <Totals inventory={inventory} />

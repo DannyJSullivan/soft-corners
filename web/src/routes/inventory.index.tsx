@@ -1,7 +1,9 @@
 import '../features/inventory/inventory.css'
 
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import { useState } from 'react'
 
+import { FileDialog } from '../features/inventory/FileDialog'
 import { createInventory, useRefresh, usualInventory } from '../features/inventory/inventory'
 import { NameForm } from '../features/inventory/NameDialog'
 
@@ -20,6 +22,7 @@ export const Route = createFileRoute('/inventory/')({
 function FirstInventory() {
   const navigate = Route.useNavigate()
   const refresh = useRefresh()
+  const [importing, setImporting] = useState(false)
   return (
     <main>
       <h1>Your first inventory</h1>
@@ -34,7 +37,14 @@ function FirstInventory() {
             await refresh()
           }}
         />
+        <p>
+          Do you have your cards in a file?{' '}
+          <button type="button" className="text-button" onClick={() => setImporting(true)}>
+            Import it
+          </button>
+        </p>
       </div>
+      {importing && <FileDialog first onClose={() => setImporting(false)} />}
     </main>
   )
 }

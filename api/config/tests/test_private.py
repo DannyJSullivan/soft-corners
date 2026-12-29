@@ -7,6 +7,7 @@ import json
 from dataclasses import dataclass, field
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
 
@@ -28,17 +29,22 @@ class Call:
     body: dict | None = None
     # What a stranger gets. 404 = the call names something of the owner's.
     stranger: int = 404
-    bad: dict = field(default_factory=dict)  # the path or body of a request that is refused with 422
+    bad: dict = field(default_factory=dict)  # the path, body or file of a request that is refused with 422
+    file: str | None = None  # sent instead of a body
 
 
 ITEMS = {"items": ["ITEM"]}
 UPLOAD = "0123456789abcdef" * 2
+CARDS = "Inventory,Release,Set,Card number,SKU\nMine,2026 Brand Series 1,Base Set,1,SECRET-1"
 CALLS = {
     "save_theme": Call("PUT", "/account/theme", {"theme": "light"}, 204, {"body": {"theme": "pink"}}),
     "save_grading_fees": Call("PUT", "/account/grading-fees", {"count": False}, 204, {"body": {"count": "x"}}),
     "get_overview": Call("GET", "/inventory", stranger=200),
     "create_inventory": Call("POST", "/inventory", {"name": "Main"}, 201, {"body": {"name": " "}}),
     "save_columns": Call("PUT", "/inventory/columns", {"columns": ["sku"]}, 204, {"body": {"columns": ["no"]}}),
+    "export_cards": Call("GET", "/inventory/export", stranger=200),
+    "preview_import": Call("POST", "/inventory/import/preview", None, 200, {"file": None}, CARDS),
+    "import_cards": Call("POST", "/inventory/import", None, 200, {"file": None}, CARDS),
     "owned_versions": Call("GET", "/inventory/owned?card=CARD", None, 200, {"path": "/inventory/owned"}),
     "rename_inventory": Call("PATCH", "/inventory/INVENTORY", {"name": "Mine"}, bad={"body": {}}),
     "delete_inventory": Call("DELETE", "/inventory/EMPTY"),
@@ -107,6 +113,9 @@ def send(ids):
         body = "" if body is None else json.dumps(body)
         for name, pk in ids.items():
             path, body = path.replace(name, str(pk)), body.replace(f'"{name}"', str(pk))
+        if call.file:
+            file = changed.get("file", call.file)
+            return browser.post(f"/api{path}", {"file": SimpleUploadedFile("cards.csv", file.encode())} if file else {})
         return browser.generic(call.method, f"/api{path}", body, content_type="application/json")
 
     return send

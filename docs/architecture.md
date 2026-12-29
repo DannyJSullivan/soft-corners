@@ -157,7 +157,7 @@ soft-corners/
     catalog/         releases, sets, cards, parallels, search
     importing/       set sheets, review, publish
     pricing/         price sources and saved prices
-    inventory/       inventories, owned cards, photos, daily values
+    inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
     integrations/    natstat/  retrosheet/  chadwick/  file_storage/
     jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters and set sheets and match names
@@ -204,26 +204,29 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How a card’s name is written out, and how releases, sets and cards are ordered and told apart | `catalog/rules.py` |
 | How a search is read, a parallel’s color and finish, and the print run groups | `catalog/rules.py` |
 | Which cards a search finds, and their order | `search_cards` in `catalog/queries.py` |
-| What a card cost you, with or without grading fees, and the profit on it | `_costed` in `inventory/queries.py`, because the database sorts by it and adds it up. The page, the totals and the nightly job all use it. |
+| What a card cost you, with or without grading fees, and the profit on it | `_costed` in `inventory/queries/`, because the database sorts by it and adds it up. The page, the totals and the nightly job all use it. |
 | How a purchase or a sale is split to the cent, and what is left of a total | `split`, `shares` and `not_given` in `inventory/rules/` |
 | When a purchase is split again, and when it is deleted | `_split_again` in `inventory/services.py` |
-| What the “Show” filter offers, and which cards count as yours | `SHOWS` in `inventory/queries.py` |
+| What the “Show” filter offers, and which cards count as yours | `SHOWS` in `inventory/queries/` |
 | What a sale of cards looks like to a service | `CardSale` in `inventory/ports.py` |
 | Whether grading fees count | `COUNT_GRADING_FEES` in `accounts/models.py`. It comes with the session check. |
 | When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
 | Which inventory columns exist, and which a computer and a phone start with | `inventory/rules/`. The web app asks the API for the lists. |
 | How a line’s SKUs and serial numbers are written, and what changes when a card becomes graded or raw | `inventory/rules/` |
-| Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries.py` |
+| Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries/` |
 | What each condition means | `CONDITION_HINTS` in `inventory/rules/` |
 | Which saved sale sets a card’s value | `newest_sale` in `pricing/queries.py` |
-| What a card is worth: your estimate first, then that sale | `_valued` in `inventory/queries.py`. The page, the totals and the nightly job all use it. |
+| What a card is worth: your estimate first, then that sale | `_valued` in `inventory/queries/`. The page, the totals and the nightly job all use it. |
 | Which day an estimate gets | `settle_estimate` in `inventory/rules/` |
+| The columns of the CSV file, how each cell is written and read, how large a file can be, and which slab numbers look too short | `inventory/rules/csv_file.py`. `csvFiles.ts` in the web app repeats the 4 MB, to refuse a file before it is sent. |
+| Which rows of a file are added | `read_cards` in `inventory/queries/csv_files.py`. The preview and the import both use it. |
+| Which card and parallel the names in a file mean | `find_versions` in `catalog/queries.py` |
 | How many photos a card can have, how large they are, where their files go, and what a photo file may hold | `inventory/rules/photos.py`. The web app asks the API for the limits. |
 | How a photo is made smaller, and loses its location | `photos.ts` in `web/src/features/inventory/`. The API checks the result and refuses anything else. |
 | What the app needs from the place that keeps photos | `PhotoStore` in `inventory/ports.py`. `config/photos.py` connects R2 to it. |
 | How long the links to a photo work | `integrations/file_storage/r2.py` |
-| Which photo stands for a card in lists | `_in_order` in `inventory/queries.py` for one copy, and `linePicture` in `inventory.ts` for a line of copies |
+| Which photo stands for a card in lists | `_in_order` in `inventory/queries/` for one copy, and `linePicture` in `inventory.ts` for a line of copies |
 | Whether a day is still to come, wherever the user is | `shared/dates.py` |
 | The largest amount of money, and how many decimals it has | `Money` in `shared/numbers.py` |
 | Which site a sale’s link leads to | `pricing/rules.py` |
@@ -290,3 +293,15 @@ A photo is there to record a card's condition before it is put away. Each physic
 - **Removing.** The files go as soon as the row is gone. If R2 doesn't answer then, `tidy_photos` deletes them a night or two later. It refuses to delete anything when the database has no photos at all, in case that database is new or half restored.
 - **Room.** New photos stop at 8 GB for everyone together, because R2 is free up to 10 GB. Uploads that were never finished don't count toward it, and R2 deletes them after a day.
 - **Without a bucket,** the app works and offers no photos.
+
+## How the CSV file works
+
+One file holds every card in every inventory, sold ones too, with one row per physical card. Photos, saved sales, the value chart and empty inventories aren't in it.
+
+- **The file survives a spreadsheet.** Slab numbers, SKUs and card numbers are written as `="0012345678"`, which a spreadsheet shows as text and leaves alone. Without that, it drops the zeros in front or turns 3-2 into a day. The import reads them with or without it.
+- **Nothing is added twice.** Every card and purchase has a `permanent_id`, which the file holds. A card that is already here stays as it is, whatever the file says. A row that someone wrote by hand has no ID, so it gets one worked out from what it says. The same file then adds nothing the second time, and two equal rows are two copies.
+- **Cards are found by name.** The release, set, card number, variation and parallel must all match the catalog. Capitals don't matter, and neither does punctuation in a release or a set. The import never guesses.
+- **A preview comes first.** It says how many cards are new, which inventories get them and what is wrong with a row. Rows with a problem are left out, and the rest can still be added. The import checks everything again and saves it in one transaction.
+- **Warnings.** A Beckett number with fewer than 10 digits has probably lost its zeros. The card is still added.
+- **Purchases.** Cards with the same purchase ID were bought together. A share that isn't an even split counts as typed.
+- **Limits.** A file can have 4 MB and 20,000 cards, which is below the 4.5 MB that Vercel's own functions take. It names no limit for requests that it passes on to the Pi. An export has no limit, so one with more cards has to be split before it can be imported.

@@ -566,6 +566,29 @@
         "title": "DailyValue",
         "type": "object"
       },
+      "FileInventory": {
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "is_new": {
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cards",
+          "is_new"
+        ],
+        "title": "FileInventory",
+        "type": "object"
+      },
       "FilterOptions": {
         "properties": {
           "colors": {
@@ -661,6 +684,66 @@
           "message"
         ],
         "title": "Hello",
+        "type": "object"
+      },
+      "ImportPreview": {
+        "properties": {
+          "adds": {
+            "title": "Adds",
+            "type": "integer"
+          },
+          "already_here": {
+            "title": "Already Here",
+            "type": "integer"
+          },
+          "inventories": {
+            "items": {
+              "$ref": "#/components/schemas/FileInventory"
+            },
+            "title": "Inventories",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "problem_count": {
+            "title": "Problem Count",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "warning_count": {
+            "title": "Warning Count",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "adds",
+          "already_here",
+          "inventories",
+          "problem_count",
+          "problems",
+          "warning_count",
+          "warnings",
+          "notes"
+        ],
+        "title": "ImportPreview",
         "type": "object"
       },
       "InventoryName": {
@@ -2157,6 +2240,29 @@
         "title": "ReleaseOption",
         "type": "object"
       },
+      "RowNote": {
+        "properties": {
+          "card": {
+            "title": "Card",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "card",
+          "text"
+        ],
+        "title": "RowNote",
+        "type": "object"
+      },
       "SaleOfItems": {
         "description": "One price for one card, or for several that were sold together and split it.",
         "properties": {
@@ -3080,6 +3186,114 @@
           }
         ],
         "summary": "Save Columns"
+      }
+    },
+    "/api/inventory/export": {
+      "get": {
+        "description": "A CSV file. The web app's link gives it its name, with the day where the user is.",
+        "operationId": "export_cards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Export Cards"
+      }
+    },
+    "/api/inventory/import": {
+      "post": {
+        "operationId": "import_cards",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Import Cards"
+      }
+    },
+    "/api/inventory/import/preview": {
+      "post": {
+        "operationId": "preview_import",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Preview Import"
       }
     },
     "/api/inventory/items": {
