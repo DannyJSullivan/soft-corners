@@ -141,6 +141,8 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 ### Step 13. Add photos and CSV files
 
 - **Build:** front and back photos that go straight from the browser to Cloudflare R2, with location data removed first. Add CSV import and export.
+- **Decided: two pull requests.** The first has photos, and the second has CSV files.
+- **Decided: what the CSV file leaves out.** Photos, saved sales, the value chart and empty inventories wait for the download of all your data in step 17.
 - **Done when:** a phone photo with location data has none after upload, photo links stop working after a short time, and an exported file can be imported again without losing anything. Slab numbers keep their leading zeros, and the import warns when a Beckett number looks too short.
 
 ## Stage 4: Player stats

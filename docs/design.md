@@ -446,6 +446,7 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 Photos should come early, because scanning and eBay listing both depend on them.
 
 - **Photos.** Built in step 13: a front, a back and close-ups of each card, without location data. [How photos work](architecture.md#how-photos-work) has the details. Finding the card in the photo and cropping to it comes later.
+- **CSV files.** Built in step 13: every card in one file, to keep, to open in a spreadsheet or to import again. [How the CSV file works](architecture.md#how-the-csv-file-works) has the details.
 - **Scanning.** Read the year and card number from the back, search the catalog, and ask the user to confirm. Telling parallels apart is the weak spot: CardSight AI marks [its own parallel detection as beta and baseball only](https://github.com/CardSightAI/cardsightai-sdk-node). The app should always ask which parallel it is.
 - **eBay listing.** The user connects their own eBay account, and the app fills in the title, photos, condition and grade. When the card sells, the sale details are filled in on the inventory item.
 - **Player news.** After each stats run, simple rules look for standout games, such as three home runs, ten strikeouts or a first MLB game. Each match becomes a short item on the player page, written from our own numbers. NatStat’s articles are not used. Users who own that player’s cards can choose to be told in the app, and later by email.

@@ -2,6 +2,7 @@ import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useSta
 
 import { type CardInfo, count, type Version } from '../../ui/cards'
 import { Dialog } from '../../ui/Dialog'
+import { FilePicker } from '../../ui/FilePicker'
 import { useAction } from '../../ui/useAction'
 import { CardHeading } from './CardHeading'
 import { addPhoto, type CardPhotos, getPhotos, type Photo, removePhoto, type Side } from './photos'
@@ -17,6 +18,9 @@ type Props = {
   onChanged: () => void
   onClose: () => void
 }
+
+/** Asking for this makes an iPhone turn its own format into it. */
+const JPEG = 'image/jpeg'
 
 const SIDES: Record<Side, string> = { front: 'Front', back: 'Back', other: 'Close-up' }
 
@@ -84,9 +88,14 @@ function CopyPhotos({ item, onChanged }: { item: number; onChanged: () => void }
     })
 
   const picker = (side: Side, text: ReactNode) => (
-    <PhotoPicker several={side === 'other'} disabled={busy || room < 1} onPick={(files) => add(side, files)}>
+    <FilePicker
+      accept={JPEG}
+      several={side === 'other'}
+      disabled={busy || room < 1}
+      onPick={(files) => add(side, files)}
+    >
       {text}
-    </PhotoPicker>
+    </FilePicker>
   )
   const shown = (one: Photo, name: string) => (
     <button type="button" className="photo" aria-label={`Look at ${name}`} onClick={() => setOpened(one.id)}>
@@ -161,33 +170,6 @@ function PhotoImage({ photo, small, onExpired }: ImageProps) {
   return <img src={small ? photo.small_url : photo.url} alt={SIDES[photo.side]} onError={onExpired} />
 }
 
-type PickerProps = {
-  several?: boolean
-  disabled?: boolean
-  onPick: (files: File[]) => void
-  children: ReactNode
-}
-
-/** A phone offers its camera here too. Asking for a JPEG makes an iPhone turn its own format into one. */
-function PhotoPicker({ several, disabled, onPick, children }: PickerProps) {
-  return (
-    <label className="button photo-picker" data-disabled={disabled || undefined}>
-      <input
-        type="file"
-        accept="image/jpeg"
-        multiple={several}
-        disabled={disabled}
-        onChange={({ target }) => {
-          const files = [...(target.files ?? [])]
-          target.value = '' // so that the same file can be picked again after a problem
-          if (files.length) onPick(files)
-        }}
-      />
-      {children}
-    </label>
-  )
-}
-
 type ViewProps = {
   photo: Photo
   busy: boolean
@@ -253,9 +235,9 @@ function PhotoView({ photo, busy, problem, onExpired, onReplace, onRemove, onClo
         ) : (
           <>
             {onReplace && (
-              <PhotoPicker disabled={busy} onPick={onReplace}>
+              <FilePicker accept={JPEG} disabled={busy} onPick={onReplace}>
                 {busy ? 'One moment…' : 'Replace'}
-              </PhotoPicker>
+              </FilePicker>
             )}
             <button type="button" disabled={busy} onClick={() => setRemoving(true)}>
               Remove photo

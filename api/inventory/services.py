@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from typing import BinaryIO
 from uuid import uuid4
 
 from django.db import IntegrityError, transaction
@@ -19,7 +20,21 @@ from catalog.queries import get_versions
 from inventory.models import Inventory, InventoryItem, InventoryValue, ItemPhoto, PhotoSide, Purchase
 from inventory.ports import CardSale, photo_store
 from inventory.queries import NO_ITEM, NO_PURCHASE, needed_store, values_now
-from inventory.rules import Screen, columns_preference, not_given, settle_estimate, settle_grading, shares, split
+from inventory.queries.csv_files import ImportPreview, read_cards
+from inventory.rules import (
+    FUTURE_DAY,
+    GRADED_AND_RAW,
+    NOT_GRADED,
+    Screen,
+    columns_preference,
+    not_given,
+    serial_too_high,
+    settle_estimate,
+    settle_grading,
+    shares,
+    sku_taken,
+    split,
+)
 from inventory.rules.photos import (
     ALL_PHOTOS,
     KEPT,
@@ -36,8 +51,6 @@ from shared.dates import is_future
 from shared.errors import NotFound, Refused
 
 NO_INVENTORY = "There is no such inventory."
-FUTURE_DAY = "That day hasn’t come yet."
-NOT_GRADED = "Only a graded card has a slab number."
 OF_ONE_COPY = ("sku", "serial_number", "cert_number")
 
 
@@ -169,7 +182,7 @@ def _check_inventory(user: User, inventory_id: int) -> None:
 def _check_grade(details: dict) -> None:
     grade = details.get("grade_id")
     if details.get("condition") and (grade or details.get("cert_number")):
-        raise Refused("A card is graded or raw, not both.")
+        raise Refused(GRADED_AND_RAW)
     if grade and not GraderGrade.objects.filter(pk=grade).exists():
         raise Refused("There is no such grade.")
 
@@ -185,7 +198,7 @@ def _dated(details: dict) -> dict:
 def _check_serials(serials: list[int | None], print_run: int | None) -> None:
     highest = max(filter(None, serials), default=0)
     if print_run and highest > print_run:
-        raise Refused(f"Only {print_run} of these were made, so the serial number can’t be {highest}.")
+        raise Refused(serial_too_high(highest, print_run))
 
 
 @contextmanager
@@ -200,7 +213,7 @@ def _saving_cards(user: User, skus: list[str]):
         if "one_sku_per_user" not in str(error):
             raise
         taken = InventoryItem.objects.filter(user=user, sku__in=skus).order_by("pk").values_list("sku", flat=True)
-        raise Refused(f"You already have a card with the SKU {taken.first() or skus[0]}.") from error
+        raise Refused(sku_taken(taken.first() or skus[0])) from error
 
 
 # --- purchases -------------------------------------------------------------------------
@@ -310,6 +323,44 @@ def undo_sale(user: User, item_ids: Collection[int]) -> None:
         InventoryItem.objects.filter(user=user, pk__in=item_ids).update(
             sold_on=None, sold_price=None, selling_costs=None
         )
+
+
+# --- a CSV file ------------------------------------------------------------------------
+
+
+def import_cards(user: User, file: BinaryIO) -> ImportPreview:
+    """Adds the cards of a file that aren't here yet, except those in rows with a problem. Returns what it did, which
+    is what preview_import says before."""
+    skus: list[str] = []
+    with _saving_cards(user, skus):
+        _one_at_a_time(user)
+        new, done = read_cards(user, file)
+        skus += [sku for card in new.cards if (sku := card.details["sku"])]
+        Inventory.objects.bulk_create(
+            [Inventory(user=user, name=name) for name in new.new_inventories], ignore_conflicts=True
+        )
+        inventories = dict(Inventory.objects.filter(user=user).values_list("name", "pk"))
+        Purchase.objects.bulk_create(
+            [Purchase(user=user, permanent_id=pk, **bought) for pk, bought in new.new_purchases.items()],
+            batch_size=1000,
+        )
+        joined = {card.purchase for card in new.cards if card.purchase}
+        purchases = Purchase.objects.filter(user=user, permanent_id__in=joined)
+        purchases = dict(purchases.values_list("permanent_id", "pk")) if joined else {}
+        InventoryItem.objects.bulk_create(
+            [
+                InventoryItem(
+                    user=user,
+                    inventory_id=inventories[card.inventory],
+                    purchase_id=purchases.get(card.purchase),
+                    **card.details,
+                )
+                for card in new.cards
+            ],
+            batch_size=1000,
+        )
+        _split_again(user, purchases.values())
+    return done
 
 
 # --- photos ----------------------------------------------------------------------------

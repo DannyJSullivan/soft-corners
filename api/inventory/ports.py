@@ -1,10 +1,11 @@
 """The shape of data that the inventory accepts, and what it needs from the place that keeps photos."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
+from uuid import UUID
 
 from django.conf import settings
 from django.utils.module_loading import import_string
@@ -17,6 +18,22 @@ class CardSale:
     items: Sequence[int]
     price: Decimal
     costs: Decimal | None  # fees and shipping
+
+
+@dataclass(frozen=True)
+class CardFromFile:
+    """One row of an imported file, after every check."""
+
+    inventory: str
+    purchase: UUID | None
+    details: Mapping[str, object]  # the other fields of InventoryItem
+
+
+@dataclass(frozen=True)
+class CardsFromFile:
+    cards: Sequence[CardFromFile]
+    new_inventories: Collection[str]
+    new_purchases: Mapping[UUID, Mapping[str, object]]  # the fields of each, by its permanent ID
 
 
 @dataclass(frozen=True)

@@ -255,6 +255,41 @@
   border-top: 1px solid var(--divider);
 }
 
+.file-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long file name wraps */
+  justify-items: start;
+  gap: 12px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.file-part + .file-part {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--divider);
+}
+.file-part h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.file-part ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row-notes {
+  width: 100%;
+}
+.row-notes ul {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+.row-notes li {
+  padding: 8px 4px;
+  border-top: 1px solid var(--divider);
+}
+
 .photo-copy,
 .photo-note {
   margin-top: 16px;
@@ -291,33 +326,16 @@
   aspect-ratio: 5 / 7;
   object-fit: cover;
 }
-.photo-sides .photo-picker,
-.close-ups .photo-picker {
+.photo-sides .file-picker,
+.close-ups .file-picker {
   width: 100%;
   aspect-ratio: 5 / 7;
   border-style: dashed;
   text-align: center;
 }
-.close-ups .photo-picker,
+.close-ups .file-picker,
 .close-ups .photo img {
   aspect-ratio: 1;
-}
-/* The field itself looks different in every browser. Its label is the button. */
-.photo-picker input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  padding: 0;
-  opacity: 0;
-}
-.photo-picker:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.photo-picker[data-disabled] {
-  opacity: 0.55;
-  cursor: default;
 }
 .photo-frame {
   height: calc(100dvh - 230px);
@@ -514,8 +532,9 @@
   dialog .inventory-tabs {
     gap: 8px;
   }
-  .edit-inventory {
-    width: 100%;
+  .inventory-actions {
+    display: grid;
+    gap: 8px;
     margin-top: 24px;
   }
 

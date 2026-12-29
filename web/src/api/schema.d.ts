@@ -158,6 +158,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Cards
+         * @description A CSV file. The web app's link gives it its name, with the day where the user is.
+         */
+        get: operations["export_cards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Cards */
+        post: operations["import_cards"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Import */
+        post: operations["preview_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items": {
         parameters: {
             query?: never;
@@ -608,6 +662,15 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** FileInventory */
+        FileInventory: {
+            /** Cards */
+            cards: number;
+            /** Is New */
+            is_new: boolean;
+            /** Name */
+            name: string;
+        };
         /** FilterOptions */
         FilterOptions: {
             /** Colors */
@@ -639,6 +702,25 @@ export interface components {
         Hello: {
             /** Message */
             message: string;
+        };
+        /** ImportPreview */
+        ImportPreview: {
+            /** Adds */
+            adds: number;
+            /** Already Here */
+            already_here: number;
+            /** Inventories */
+            inventories: components["schemas"]["FileInventory"][];
+            /** Notes */
+            notes: string[];
+            /** Problem Count */
+            problem_count: number;
+            /** Problems */
+            problems: components["schemas"]["RowNote"][];
+            /** Warning Count */
+            warning_count: number;
+            /** Warnings */
+            warnings: components["schemas"]["RowNote"][];
         };
         /** InventoryName */
         InventoryName: {
@@ -1052,6 +1134,15 @@ export interface components {
             /** Sets */
             sets: components["schemas"]["Option"][];
         };
+        /** RowNote */
+        RowNote: {
+            /** Card */
+            card: string;
+            /** Row */
+            row: number;
+            /** Text */
+            text: string;
+        };
         /**
          * SaleOfItems
          * @description One price for one card, or for several that were sold together and split it.
@@ -1434,6 +1525,84 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    export_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    import_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+        };
+    };
+    preview_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
             };
         };
     };

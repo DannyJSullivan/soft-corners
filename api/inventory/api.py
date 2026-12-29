@@ -7,14 +7,26 @@ tries every call here as a stranger, and fails when a new one isn't on its list.
 from datetime import date
 from typing import Annotated, Literal
 
-from ninja import Query, Router, Schema, Status
+from django.http import HttpResponse
+from ninja import File, Query, Router, Schema, Status, UploadedFile
 from ninja.security import django_auth
 from pydantic import AfterValidator, Field
 
 from inventory import queries, services
 from inventory.models import Condition, PhotoSide
 from inventory.ports import CardSale
-from inventory.rules import CARD, COLUMNS, MOST_COPIES, Screen, many_lines, one_line
+from inventory.queries import csv_files
+from inventory.rules import (
+    CARD,
+    COLUMNS,
+    MOST_COPIES,
+    NAME_LENGTH,
+    NOTES_LENGTH,
+    TEXT_LENGTH,
+    Screen,
+    many_lines,
+    one_line,
+)
 from inventory.rules.photos import MOST_BYTES
 from shared.numbers import MAX_ID, MAX_INTEGER, Money
 
@@ -24,9 +36,9 @@ Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 MOST_ITEMS = 5000
 Items = Annotated[list[Id], Field(min_length=1, max_length=MOST_ITEMS)]
 # An empty box means there is nothing to save.
-Text = Annotated[str, Field(max_length=100), AfterValidator(lambda text: one_line(text) or None)]
-Notes = Annotated[str, Field(max_length=2000), AfterValidator(lambda text: many_lines(text) or None)]
-Name = Annotated[str, AfterValidator(one_line), Field(min_length=1, max_length=60)]
+Text = Annotated[str, Field(max_length=TEXT_LENGTH), AfterValidator(lambda text: one_line(text) or None)]
+Notes = Annotated[str, Field(max_length=NOTES_LENGTH), AfterValidator(lambda text: many_lines(text) or None)]
+Name = Annotated[str, AfterValidator(one_line), Field(min_length=1, max_length=NAME_LENGTH)]
 
 
 class InventoryName(Schema):
@@ -148,6 +160,23 @@ def create_inventory(request, body: InventoryName):
 def save_columns(request, body: ChosenColumns):
     services.save_columns(request.user, body.screen, body.columns)
     return Status(204, None)
+
+
+@router.get("/export", operation_id="export_cards")
+def export_cards(request):
+    """A CSV file. The web app's link gives it its name, with the day where the user is."""
+    headers = {"Content-Disposition": "attachment"}
+    return HttpResponse(csv_files.export_cards(request.user), content_type="text/csv; charset=utf-8", headers=headers)
+
+
+@router.post("/import/preview", response=csv_files.ImportPreview, operation_id="preview_import")
+def preview_import(request, file: File[UploadedFile]):
+    return csv_files.preview_import(request.user, file)
+
+
+@router.post("/import", response=csv_files.ImportPreview, operation_id="import_cards")
+def import_cards(request, file: File[UploadedFile]):
+    return services.import_cards(request.user, file)
 
 
 @router.get("/owned", response=list[queries.OwnedVersion], operation_id="owned_versions")

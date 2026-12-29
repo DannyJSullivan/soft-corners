@@ -1,11 +1,11 @@
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field, replace
 
 from django.contrib.postgres.search import SearchQuery
 from django.db import connection, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Q, QuerySet, Value, When
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Lower
 
 from catalog.models import (
     Card,
@@ -174,6 +174,76 @@ def get_versions(version_ids: Collection[int]) -> dict[int, tuple[CardInfo, Vers
     versions = {row[1]: (row[0], Version(*row[1:])) for row in rows.values_list("card_id", *VERSION_FIELDS)}
     infos = _infos(_published().filter(pk__in={card for card, _ in versions.values()})) if versions else {}
     return {pk: (infos[card], version) for pk, (card, version) in versions.items()}
+
+
+@dataclass(frozen=True)
+class VersionName:
+    """The words that tell a version apart from every other one, for a file that people can read and write."""
+
+    release: str
+    set: str
+    number: str
+    variation: str  # "" = the regular card
+    parallel: str
+
+
+def find_versions(names: Collection[VersionName]) -> dict[VersionName, Version | str]:
+    """The version that each name stands for, or why there is none. Five queries however many there are."""
+    releases = Release.objects.filter(status=ReleaseStatus.PUBLISHED, key__in={slug(name.release) for name in names})
+    releases = {release.key: release for release in releases}
+    sets = {(s.release_id, s.key): s for s in CardSet.objects.filter(release__in=releases.values())}
+    named = {}
+    for name in names:
+        release = releases.get(slug(name.release))
+        named[name] = release and sets.get((release.pk, slug(name.set)))
+    used = {card_set.pk for card_set in named.values() if card_set}
+    numbers = {name.number.lower() for name in names}
+    cards = Card.objects.annotate(plain=Lower("number")).filter(set__in=used, plain__in=numbers)
+    find_card = _finder(cards.values_list("pk", "set_id", "number", "variation_label"))
+    find_parallel = _finder(Parallel.objects.filter(set__in=used).values_list("pk", "set_id", "name"))
+
+    pairs = {}
+    for name, card_set in named.items():
+        if card_set:
+            card = find_card(card_set.pk, name.number, name.variation)
+            pairs[name] = card, find_parallel(card_set.pk, name.parallel)
+    rows = _versions().filter(
+        card__in={card for card, _ in pairs.values() if card},
+        parallel__in={parallel for _, parallel in pairs.values() if parallel},
+    )
+    versions = {(card, p): Version(*row) for card, p, *row in rows.values_list("card_id", "parallel_id", *VERSION_FIELDS)}
+
+    def look_up(name: VersionName) -> Version | str:
+        release = releases.get(slug(name.release))
+        if release is None:
+            return f"The catalog has no release called “{name.release}”."
+        if name not in pairs:
+            return f"{release.name} has no set called “{name.set}”."
+        if pairs[name][0] is None:
+            variation = f" with the variation “{name.variation}”" if name.variation else ""
+            return f"{named[name].name} has no card number {name.number}{variation}."
+        return versions.get(pairs[name]) or f"Card {name.number} has no parallel called “{name.parallel}”."
+
+    return {name: look_up(name) for name in names}
+
+
+def _finder(rows: Iterable[tuple]) -> Callable[..., int | None]:
+    """Looks up the ID that each row starts with by the rest of it. Capitals only matter when two rows differ in
+    nothing else."""
+
+    def plain(names: tuple) -> tuple:
+        return tuple(str(name).lower() for name in names)
+
+    exact, alike = {}, defaultdict(list)
+    for pk, *names in rows:
+        exact[tuple(names)] = pk
+        alike[plain(names)].append(pk)
+
+    def find(*names) -> int | None:
+        found = alike.get(plain(names), ())
+        return exact.get(names) or (found[0] if len(found) == 1 else None)
+
+    return find
 
 
 # --- search ----------------------------------------------------------------------------

@@ -9,6 +9,23 @@ from decimal import Decimal
 from enum import StrEnum
 
 MOST_COPIES = 100  # that can be added at once
+# The longest text in a field, in characters.
+NAME_LENGTH = 60  # of an inventory
+TEXT_LENGTH = 100
+NOTES_LENGTH = 2000
+
+# Why a card can't be saved, whether someone typed it or a file has it.
+FUTURE_DAY = "That day hasn’t come yet."
+NOT_GRADED = "Only a graded card has a slab number."
+GRADED_AND_RAW = "A card is graded or raw, not both."
+
+
+def sku_taken(sku: str) -> str:
+    return f"You already have a card with the SKU {sku}."
+
+
+def serial_too_high(serial: int, print_run: int) -> str:
+    return f"Only {print_run} of these were made, so the serial number can’t be {serial}."
 
 
 def one_line(text: str) -> str:
