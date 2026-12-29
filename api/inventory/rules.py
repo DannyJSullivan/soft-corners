@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
+from enum import StrEnum
 
 MOST_COPIES = 100  # that can be added at once
 
@@ -19,35 +20,49 @@ def many_lines(text: str) -> str:
 # --- columns ---------------------------------------------------------------------------
 
 
+class Screen(StrEnum):
+    DESKTOP = "desktop"
+    PHONE = "phone"
+
+
 @dataclass(frozen=True)
 class Column:
     key: str
     label: str
-    shown: bool = True  # until the user chooses
+    shown: bool
 
 
-DESKTOP_COLUMNS = "desktop_columns"  # the preference that holds them. Phones get their own list.
 CARD = "card"  # always there and always first, so it isn't one of the choices
-COLUMNS = (
-    Column("number", "Number and set"),
-    Column("parallel", "Parallel"),
-    Column("sku", "SKU"),
-    Column("condition", "Condition"),
-    Column("copies", "Copies"),
-    Column("place", "Kept in"),
-    Column("serial", "Serial", shown=False),
-    Column("team", "Team", shown=False),
-)
+COLUMNS = {
+    "number": "Number and set",
+    "parallel": "Parallel",
+    "sku": "SKU",
+    "condition": "Condition",
+    "copies": "Copies",
+    "place": "Kept in",
+    "serial": "Serial",
+    "team": "Team",
+}
+# What each kind of screen shows until the user chooses. A phone has the number under the name, and the copies
+# beside it.
+FIRST_COLUMNS = {
+    Screen.DESKTOP: ("number", "parallel", "sku", "condition", "copies", "place"),
+    Screen.PHONE: ("parallel", "serial", "sku", "condition", "place"),
+}
 
 
-def arrange(chosen: Collection[str] | None) -> list[Column]:
+def columns_preference(screen: Screen) -> str:
+    """The preference that holds the chosen columns. Computers and phones each have their own."""
+    return f"{screen}_columns"
+
+
+def arrange(chosen: Collection[str] | None, screen: Screen) -> list[Column]:
     """Every column, with the ones a user chose first and in their order. None = they never chose."""
     if chosen is None:
-        return list(COLUMNS)
-    known = {column.key: column for column in COLUMNS}
-    first = [key for key in dict.fromkeys(chosen) if key in known]
-    rest = [key for key in known if key not in first]
-    return [Column(key, known[key].label, key in first) for key in (*first, *rest)]
+        chosen = FIRST_COLUMNS[screen]
+    first = [key for key in dict.fromkeys(chosen) if key in COLUMNS]
+    rest = [key for key in COLUMNS if key not in first]
+    return [Column(key, COLUMNS[key], key in first) for key in (*first, *rest)]
 
 
 # --- grades ----------------------------------------------------------------------------

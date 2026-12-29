@@ -13,6 +13,8 @@ export type Keeping = {
   /** How many copies they have of each version, by its ID. */
   owned: Map<number, number>
   add: (version: Version) => void
+  /** Adds a card whose version is still to be picked. */
+  choose: (card: Card) => void
 }
 
 type Query = NonNullable<operations['search_cards']['parameters']['query']>
@@ -34,6 +36,11 @@ export function readSearch(raw: Record<string, unknown>): Search {
     print_run: list('print_run'),
     page: number('page'),
   })
+}
+
+/** How many filters are on, besides what was typed. */
+export function countFilters(search: Search): number {
+  return Object.keys(search).filter((key) => key !== 'q' && key !== 'page').length
 }
 
 /** Null when the address asks for something that can't exist. */

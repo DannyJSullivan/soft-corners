@@ -2,12 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Soft Corners</title>
     <script>
       // Before the page draws, so the other theme never flashes. src/ui/theme.ts saves the choice.
       try {
-        document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+        const theme = localStorage.getItem('theme')
+        const light =
+          theme === 'light' || (theme === 'device' && matchMedia('(prefers-color-scheme: light)').matches)
+        document.documentElement.dataset.theme = light ? 'light' : 'dark'
       } catch {}
     </script>
   </head>

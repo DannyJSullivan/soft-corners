@@ -12,6 +12,8 @@
 
 body {
   margin: 0;
+  /* A phone held sideways has a camera at one end. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--page);
   color: var(--text);
   font: 16px/1.5 Barlow, system-ui, sans-serif;
@@ -96,6 +98,28 @@ input[type='checkbox'] {
 button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+/* A few buttons or links joined together, where one of them is on. */
+.segments {
+  display: flex;
+}
+.segments > * {
+  border-radius: 0;
+}
+.segments > :first-child {
+  border-radius: 6px 0 0 6px;
+}
+.segments > :last-child {
+  border-radius: 0 6px 6px 0;
+}
+.segments > * + * {
+  margin-left: -1px;
+}
+.segments > [aria-pressed='true'],
+.segments > [aria-current='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--page);
 }
 textarea {
   padding: 10px 14px;
@@ -184,6 +208,12 @@ dialog {
 dialog::backdrop {
   background: #0009;
 }
+.dialog-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
 dialog form {
   display: grid;
   gap: 18px;
@@ -222,6 +252,9 @@ dialog form {
   font-weight: 600;
   text-decoration: none;
 }
+.site-header a.main-button {
+  color: var(--on-accent);
+}
 .site-header .brand {
   color: var(--accent);
   font: 700 27px/1.2 'Barlow Condensed', Barlow, sans-serif;
@@ -239,23 +272,107 @@ dialog form {
   border-color: var(--accent);
   color: var(--text);
 }
-.site-header form {
+.site-header .search-box {
   flex: 0 1 320px;
   margin-left: auto;
 }
-.site-header form input {
+.search-box input {
   width: 100%;
+}
+.site-header .search-box input {
   background: var(--page);
 }
-.site-header .account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+
+/* --- phones: ui/usePhone.ts has the same width --- */
 
 @media (max-width: 800px) {
-  .site-header { padding: 9px 20px; }
-  .site-header form { flex: 1 0 100%; order: 1; }
-  .site-header .account { margin-left: auto; }
-  h1 { font-size: 36px; }
+  :root {
+    --tab-bar: calc(60px + env(safe-area-inset-bottom));
+  }
+  body {
+    padding-bottom: var(--tab-bar);
+  }
+  main { padding: 20px 16px; }
+  h1 { font-size: 32px; }
+  h2 { font-size: 24px; }
+
+  .site-header {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    height: var(--tab-bar);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--divider);
+    border-bottom: 0;
+  }
+  .site-header .brand,
+  .site-header .search-box {
+    display: none;
+  }
+  /* Each tab gets the same width, whichever of the two it is in. */
+  .site-header nav,
+  .site-header .account {
+    display: contents;
+  }
+  .site-header nav a,
+  .site-header .account > button {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border: 0;
+    border-top: 3px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 10px;
+  }
+  /* The account pages. */
+  main > form > p input {
+    width: 100%;
+  }
+
+  .toast {
+    right: 16px;
+    bottom: calc(var(--tab-bar) + 12px);
+    left: 16px;
+  }
+
+  dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    margin: auto 0 0;
+    padding: 0 16px calc(20px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    overscroll-behavior: contain;
+    /* Room for the title and a button that stay in place, so a field in use is never behind them. */
+    scroll-padding: 76px 0 100px;
+  }
+  dialog.full {
+    height: calc(100dvh - 48px);
+  }
+  .dialog-title {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    min-height: 64px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--divider);
+    background: var(--panel);
+  }
+  /* The page behind stays where it is. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
 }

@@ -16,7 +16,7 @@ def signed_in(client, user):
 def test_the_theme_is_saved_and_comes_with_the_session(signed_in, user):
     assert "theme" not in signed_in.get(SESSION).json()["data"]["user"]
 
-    for theme in ("light", "dark"):
+    for theme in ("light", "device", "dark"):
         response = signed_in.put("/api/account/theme", {"theme": theme}, content_type="application/json")
         assert response.status_code == 204
         assert signed_in.get(SESSION).json()["data"]["user"]["theme"] == theme

@@ -334,6 +334,8 @@ export interface components {
         ChosenColumns: {
             /** Columns */
             columns: ("number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team")[];
+            /** @default desktop */
+            screen: components["schemas"]["Screen"];
         };
         /** Column */
         Column: {
@@ -341,10 +343,7 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /**
-             * Shown
-             * @default true
-             */
+            /** Shown */
             shown: boolean;
         };
         /**
@@ -499,6 +498,12 @@ export interface components {
             sort: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-place" | "-serial" | "-team";
             /** Team */
             team?: number | null;
+            /**
+             * View
+             * @default table
+             * @enum {string}
+             */
+            view: "table" | "binder";
         };
         /**
          * Line
@@ -551,6 +556,8 @@ export interface components {
             conditions: components["schemas"]["ConditionOption"][];
             /** Inventories */
             inventories: components["schemas"]["InventorySummary"][];
+            /** Phone Columns */
+            phone_columns: components["schemas"]["Column"][];
             /** Places */
             places: string[];
         };
@@ -585,6 +592,11 @@ export interface components {
             /** Sets */
             sets: components["schemas"]["Option"][];
         };
+        /**
+         * Screen
+         * @enum {string}
+         */
+        Screen: "desktop" | "phone";
         /** SearchParams */
         SearchParams: {
             /** Color */
@@ -662,7 +674,7 @@ export interface components {
          * Theme
          * @enum {string}
          */
-        Theme: "dark" | "light";
+        Theme: "dark" | "light" | "device";
         /** ThemeChoice */
         ThemeChoice: {
             theme: components["schemas"]["Theme"];
@@ -1014,6 +1026,7 @@ export interface operations {
                 parallel?: string | null;
                 grade?: ("graded" | "raw") | number | null;
                 sort?: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-place" | "-serial" | "-team";
+                view?: "table" | "binder";
                 page?: number;
             };
             header?: never;

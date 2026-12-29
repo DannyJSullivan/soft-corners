@@ -1,0 +1,80 @@
+import './account.css'
+
+import { Link } from '@tanstack/react-router'
+import { type ReactNode, useId } from 'react'
+
+import { Computer, Moon, Sun } from '../../ui/icons'
+import { setTheme, type Theme, useTheme } from '../../ui/theme'
+import { saveTheme, signOut, type User } from './session'
+
+const THEMES: { theme: Theme; label: string; Icon: () => ReactNode }[] = [
+  { theme: 'light', label: 'Light', Icon: Sun },
+  { theme: 'dark', label: 'Dark', Icon: Moon },
+  { theme: 'device', label: 'Same as this device', Icon: Computer },
+]
+
+/** The account button and what it opens. People who are signed out find the theme here too. */
+export function AccountMenu({ user }: { user: User | null }) {
+  const menu = useId()
+  return (
+    <div className="account">
+      <button type="button" className={user ? 'with-initial' : undefined} popoverTarget={menu}>
+        {user && (
+          <span className="initial" aria-hidden="true">
+            {user.username[0]?.toUpperCase()}
+          </span>
+        )}
+        <span className="label">Account</span>
+      </button>
+      {/* The browser closes it after Escape or a click anywhere else. */}
+      <div id={menu} popover="auto" className="account-menu">
+        {user && <strong className="username">{user.username}</strong>}
+        <ThemePicker signedIn={!!user} />
+        {user ? (
+          <button
+            type="button"
+            onClick={async () => {
+              await signOut()
+              // A new page load, so nothing of theirs stays in memory for the next person.
+              window.location.assign('/')
+            }}
+          >
+            Sign out
+          </button>
+        ) : (
+          <Link
+            className="button main-button"
+            to="/sign-in"
+            onClick={(event) => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}
+          >
+            Sign in
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ThemePicker({ signedIn }: { signedIn: boolean }) {
+  const chosen = useTheme()
+  return (
+    <div className="segments" role="group" aria-label="Theme">
+      {THEMES.map(({ theme, label, Icon }) => (
+        <button
+          key={theme}
+          type="button"
+          aria-label={label}
+          title={label}
+          aria-pressed={theme === chosen}
+          onClick={() => {
+            setTheme(theme)
+            // If saving fails, this browser still remembers it.
+            if (signedIn) saveTheme(theme).catch(console.error)
+          }}
+        >
+          <Icon />
+        </button>
+      ))}
+    </div>
+  )
+}

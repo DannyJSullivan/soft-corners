@@ -1,13 +1,18 @@
 import '../features/catalog/catalog.css'
 
 import { createFileRoute, getRouteApi, Link, notFound, useRouterState } from '@tanstack/react-router'
+import { useState } from 'react'
 
-import { getOptions, readSearch, type Search, searchCards } from '../features/catalog/catalog'
+import { countFilters, getOptions, readSearch, type Search, searchCards } from '../features/catalog/catalog'
+import { ResultList } from '../features/catalog/ResultList'
 import { ResultRow } from '../features/catalog/ResultRow'
+import { SearchBox } from '../features/catalog/SearchBox'
 import { SearchFilters } from '../features/catalog/SearchFilters'
 import { useAdding } from '../features/inventory/useAdding'
 import { count } from '../ui/cards'
+import { Dialog } from '../ui/Dialog'
 import { Pages } from '../ui/Pages'
+import { usePhone } from '../ui/usePhone'
 
 export const Route = createFileRoute('/catalog')({
   validateSearch: readSearch,
@@ -41,30 +46,46 @@ function Catalog() {
   const { cards, page_count } = results
   const { user } = root.useLoaderData()
   const { keeping, dialog } = useAdding(!!user, cards)
+  const phone = usePhone()
+  const [filtering, setFiltering] = useState(false)
+  const used = countFilters(search)
+  const filters = (
+    <SearchFilters
+      search={search}
+      options={options}
+      results={results}
+      onChange={(changed) => navigate({ search: { ...search, ...changed, page: undefined }, resetScroll: false })}
+    />
+  )
   const corrected = Object.entries(results.corrected ?? {})
 
   return (
     <main>
-      <h1>{heading}</h1>
-      <p className="secondary">
-        {count(results.card_count, 'card')} and {count(results.version_count, 'version')}
-      </p>
+      {phone && <SearchBox />}
+      <div className="catalog-head">
+        <div>
+          <h1>{heading}</h1>
+          <p className="secondary">
+            {count(results.card_count, 'card')} and {count(results.version_count, 'version')}
+          </p>
+        </div>
+        {phone && (
+          <button type="button" onClick={() => setFiltering(true)}>
+            {used ? `Filters, ${used}` : 'Filters'}
+          </button>
+        )}
+      </div>
       {corrected.map(([typed, used]) => (
         <p key={typed} role="status">
           Nothing matches “{typed}”, so this searched for <strong>{used}</strong>.
         </p>
       ))}
       <div className="catalog">
-        <SearchFilters
-          search={search}
-          options={options}
-          results={results}
-          onChange={(changed) =>
-            navigate({ search: { ...search, ...changed, page: undefined }, resetScroll: false })
-          }
-        />
+        {!phone && filters}
         <section className="results" aria-label="Results" aria-busy={busy}>
-          {cards.length ? (
+          {cards.length && phone ? (
+            <ResultList cards={cards} keeping={keeping} />
+          ) : cards.length ? (
             <div className="table">
               <table>
                 <thead>
@@ -99,6 +120,16 @@ function Catalog() {
           />
         </section>
       </div>
+      {phone && filtering && (
+        <Dialog title="Filters" closeLabel="Done" onClose={() => setFiltering(false)}>
+          {filters}
+          {used > 0 && (
+            <Link className="button" to="/catalog" search={search.q ? { q: search.q } : {}} resetScroll={false}>
+              Clear filters
+            </Link>
+          )}
+        </Dialog>
+      )}
       {dialog}
     </main>
   )

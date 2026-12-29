@@ -12,7 +12,7 @@ from pydantic import AfterValidator, Field
 
 from inventory import queries, services
 from inventory.models import Condition
-from inventory.rules import CARD, COLUMNS, MOST_COPIES, many_lines, one_line
+from inventory.rules import CARD, COLUMNS, MOST_COPIES, Screen, many_lines, one_line
 from shared.numbers import MAX_ID, MAX_INTEGER
 
 router = Router(auth=django_auth)
@@ -36,6 +36,7 @@ class ItemParams(Schema):
     parallel: Text | None = None
     grade: Literal[queries.GRADED, queries.RAW] | Id | None = None
     sort: Literal[*queries.SORTS, *(f"-{key}" for key in queries.SORTS)] = CARD
+    view: Literal[*queries.PAGE_SIZES] = "table"
     page: int = Field(1, ge=1, le=100_000)
 
 
@@ -76,7 +77,8 @@ class ItemList(Schema):
 
 
 class ChosenColumns(Schema):
-    columns: list[Literal[*(column.key for column in COLUMNS)]] = Field(max_length=len(COLUMNS))
+    screen: Screen = Screen.DESKTOP
+    columns: list[Literal[*COLUMNS]] = Field(max_length=len(COLUMNS))
 
 
 @router.get("", response=queries.Overview, operation_id="get_overview")
@@ -92,7 +94,7 @@ def create_inventory(request, body: InventoryName):
 
 @router.put("/columns", response={204: None}, operation_id="save_columns")
 def save_columns(request, body: ChosenColumns):
-    services.save_columns(request.user, body.columns)
+    services.save_columns(request.user, body.screen, body.columns)
     return Status(204, None)
 
 

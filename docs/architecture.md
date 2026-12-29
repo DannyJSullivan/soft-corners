@@ -207,11 +207,12 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | What a card cost you, with or without grading fees | `inventory/rules.py` |
 | When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
-| Which inventory columns exist | `inventory/rules.py`. The web app asks the API for the list. |
+| Which inventory columns exist, and which a computer and a phone start with | `inventory/rules.py`. The web app asks the API for the lists. |
 | How a line’s SKUs and serial numbers are written, and what changes when a card becomes graded or raw | `inventory/rules.py` |
 | Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries.py` |
 | How the next SKU is suggested | `sku.ts` in `web/src/features/inventory/` |
 | Which API calls are private | `config/tests/test_private.py`. It fails when a new call isn’t on its list. |
+| How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
 | Colors | One file in `web/src/ui/` |
 
 ### Where I would stop
