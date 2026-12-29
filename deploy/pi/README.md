@@ -9,7 +9,7 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `compose.yaml` | The API and admin containers |
 | `update` | Run by the Pi. Downloads, migrates and restarts |
 | `soft-corners-update.*` | Runs `update` every five minutes |
-| `soft-corners-backup.*` | Saves an encrypted copy of the database every night |
+| `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2 |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
 
@@ -28,8 +28,9 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    ```
 
    **Without the private key, no backup can ever be opened.**
-4. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
-5. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
+4. **R2.** Make the bucket for the second copy of each backup, as described under [Backups](#backups).
+5. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
+6. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
 
    ```sh
    tailscale serve status
@@ -39,11 +40,11 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    ```
 
    To undo the first: `sudo tailscale funnel --https=10000 --set-path=/api off`.
-6. **Your account.** In the folder on the Pi, run `sudo docker compose exec admin python manage.py createsuperuser`.
+7. **Your account.** In the folder on the Pi, run `sudo docker compose exec admin python manage.py createsuperuser`.
 
 ## Backups
 
-Every night at 4:30, the Pi saves an encrypted copy of the database in its `backups` folder, and deletes copies older than 30 days. The Pi can't open them, because it only has the public key. Nothing warns you yet when a backup fails, so look now and then:
+Every night at 4:30, the Pi saves an encrypted copy of the database in its `backups` folder, and deletes copies older than 30 days. It then sends every copy that Cloudflare R2 doesn't have, so a night when R2 can't be reached is made up the next. The Pi can't open the copies, because it only has the public key, and it can't delete the ones in R2, because the bucket locks them. Nothing warns you yet when a backup fails, so look now and then:
 
 ```sh
 journalctl -u soft-corners-backup       # what happened
@@ -58,6 +59,18 @@ scp 'raspberrypi:homelab/soft-corners/backups/NAME.dump.age' backups/
 scripts/restore-backup backups/NAME.dump.age
 ```
 
+To test one from R2, open the bucket in Cloudflare, download the file into `backups`, and run the last line.
+
+### The R2 bucket
+
+R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses one list and one upload.
+
+1. Turn on two-factor sign-in for your Cloudflare account. Anyone inside it can remove the lock.
+2. Make a bucket with the **Standard** storage class. Infrequent Access has nothing free. Leave its public address off and add no domain.
+3. In the bucket's settings, add a **lock rule** for all files, for 30 days.
+4. Add a **lifecycle rule** that deletes all files after 31 days. The lock wins if they overlap, so the extra day keeps them apart. Leave the rule about unfinished uploads as it is.
+5. Make an R2 API token with **Object Read & Write**, for this bucket only. It can't change the lock. Save its key ID, its secret and the endpoint in your password manager, and put them in `.env.prod`.
+
 ## Check it
 
 | Check | What should happen |
@@ -69,6 +82,7 @@ scripts/restore-backup backups/NAME.dump.age
 | Type a wrong password for 11 different made-up names within a minute, then try once on a phone using mobile data | The computer says there were too many tries, and the phone only says the password is wrong |
 | Leave the site alone for ten minutes, then look at Neon and open a page | Neon is idle, and the page loads |
 | Merge something to `prod` and wait | The Pi runs the new commit |
+| Make a backup, then try to delete it in R2 | It is in the bucket, and Cloudflare refuses to delete it |
 
 ## When something is wrong
 

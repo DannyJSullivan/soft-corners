@@ -238,7 +238,7 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
-- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. Copies also go to Cloudflare R2 before step 10.
+- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 
 **When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.

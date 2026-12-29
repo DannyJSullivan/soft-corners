@@ -80,6 +80,11 @@ services:
       DATABASE_URL: ${DATABASE_URL:?}
       DJANGO_SECRET_KEY: unused
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:?}
+      # Only here, so the parts that visitors reach can't open the bucket.
+      R2_ENDPOINT: ${R2_ENDPOINT:?}
+      R2_BACKUP_BUCKET: ${R2_BACKUP_BUCKET:?}
+      R2_BACKUP_KEY_ID: ${R2_BACKUP_KEY_ID:?}
+      R2_BACKUP_SECRET: ${R2_BACKUP_SECRET:?}
     # No other container can see this folder.
     volumes: ["./backups:/backups"]
     networks: [admin]
