@@ -2,8 +2,11 @@
 
 from ninja import NinjaAPI, Schema
 
+from catalog.api import router as catalog_router
+
 # Ninja's docs page loads its scripts from another site, so it stays off.
 api = NinjaAPI(title="Soft Corners", version="1", docs_url=None)
+api.add_router("/catalog", catalog_router)
 
 
 class Hello(Schema):

@@ -98,7 +98,12 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 ### Step 9. Add search and card pages
 
 - **Build:** the catalog search and card page from the screens, with filters kept in the address.
-- **Done when:** “2026 topps ohtani gold /50” finds the right card, “ohtni” still finds Shohei Ohtani, and each card appears once with its parallels beneath it. Time the searches on the Pi, because the design’s timings came from a faster machine.
+- **Decided: the release tells the series apart.** Series 1, Series 2 and Update share the brand Topps, and each is its own release. Put the release’s name in each card’s search text, and show it on every search result, which the screen leaves out. The screens already have the release filter and name the release on the card page.
+- **Decided: anyone can search.** The pages work without signing in, and Vercel keeps their answers.
+- **Decided: Rose Gold is its own color.** A search for “gold” leaves it out.
+- **Decided: year and brand filters wait** until there are more releases. The search box and the release filter cover both for now.
+- **After it is live:** run `rebuild_search` once on the Pi, because the releases published before this step have no search text or colors. Publishing writes both from now on.
+- **Done when:** “2026 topps ohtani gold /50” finds the right card, “ohtni” still finds Shohei Ohtani, “2026 topps series 1 ohtani” finds only Series 1 cards, and each card appears once with its parallels beneath it. Time the searches on the Pi, because the design’s timings came from a faster machine.
 
 ## Stage 3: Inventory
 

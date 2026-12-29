@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from django.db import connection
-from django.db.models import Func
+from django.db.models import Expression, Func
 
 from people.models import Category, Person, PersonAlias, PersonExternalId, PersonTeamSeason, Team
 from people.rules import Candidate, KnownTeam, People, pick_team, roster_seasons, squash, team_candidates
@@ -44,8 +44,8 @@ class TeamMatch:
     candidates: list[int]  # best first
 
 
-def norm(field_name: str) -> Func:
-    return Func(field_name, function="norm")
+def norm(field: str | Expression) -> Func:
+    return Func(field, function="norm")
 
 
 def normed(texts: Collection[str]) -> dict[str, str]:

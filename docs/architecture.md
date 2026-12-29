@@ -121,7 +121,7 @@ price\_point · A raw copy, one source, one day
 | Only users know it | Accounts, inventories, purchases, photos, saved prices, daily values | Gone for good, so it is backed up every night |
 | Your review decisions | Confirmed names and teams, spellings, and people and teams you created | Hours of work to redo, so it is backed up too |
 | Loaded from a source | Catalog, players, game stats | Load the set sheets and raw files again |
-| Worked out from other rows | Season totals from NatStat, search text | Run the calculation again |
+| Worked out from other rows | Season totals from NatStat, search text, colors of parallels | Run the calculation again. `rebuild_search` does the last two. |
 
 A few facts are stored twice on purpose, for speed or safety. Each has one owner:
 
@@ -202,6 +202,8 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | What stops an import from being published | `publish_blockers` in `importing/queries.py` |
 | Which marks a card can have | `MARKS` in `catalog/rules.py` |
 | How a card’s name is written out, and how releases, sets and cards are ordered and told apart | `catalog/rules.py` |
+| How a search is read, a parallel’s color and finish, and the print run groups | `catalog/rules.py` |
+| Which cards a search finds, and their order | `search_cards` in `catalog/queries.py` |
 | What a card cost you, with or without grading fees | `inventory/rules.py` |
 | When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
@@ -235,7 +237,7 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. Start with 10 PM, 1 AM, 4 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
-- **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake.
+- **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
 - **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. Copies also go to Cloudflare R2 before step 10.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 

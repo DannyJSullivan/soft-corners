@@ -1,10 +1,14 @@
 """Every write to the catalog."""
 
+from collections import defaultdict
+
 from django.db import transaction
+from django.db.models import Value
 
 from catalog.models import (
     Card,
     CardPerson,
+    CardSearch,
     CardSet,
     CardTeam,
     CardVariant,
@@ -15,7 +19,8 @@ from catalog.models import (
     SetKind,
 )
 from catalog.ports import NewRelease, NewSet
-from catalog.rules import BASE, number_sort, slug
+from catalog.rules import BASE, color_and_finish, number_sort, plain_words, slug
+from people.queries import norm
 
 SIGNED = {SetKind.AUTOGRAPH, SetKind.AUTO_RELIC}
 WITH_RELIC = {SetKind.RELIC, SetKind.AUTO_RELIC}
@@ -44,7 +49,53 @@ def add_release(new: NewRelease) -> tuple[Release, dict[tuple[str, str], Card]]:
         _add_sets(release, [s for s in new.sets if s.varies], sets, cards, {s.name: s for s in new.sets})
         _add_people_and_teams(new, cards)
         _add_variants(new, sets, cards)
+        rebuild_search(release)
     return release, cards
+
+
+def rebuild_search(release: Release) -> int:
+    """Writes the search text of each card in a published release. Returns how many cards it has."""
+    cards = Card.objects.filter(set__release=release, set__release__status=ReleaseStatus.PUBLISHED)
+    names, teams = defaultdict(dict), defaultdict(dict)  # dicts, because they drop repeats and keep the order
+    people = CardPerson.objects.filter(card__in=cards).order_by("position")
+    for card, *both in people.values_list("card_id", "printed_name", "person__display_name"):
+        names[card] |= dict.fromkeys(both)
+    for card, team in CardTeam.objects.filter(card__in=cards).order_by("pk").values_list("card_id", "team__name"):
+        teams[card][team] = None
+
+    rows = []
+    for pk, number, title, card_set in cards.values_list("pk", "number", "title", "set__name"):
+        said = (release.year, release.brand, release.name, card_set, title or "", *names[pk], *teams[pk], number)
+        rows.append(
+            CardSearch(
+                card_id=pk,
+                category_id=release.category_id,
+                release_id=release.pk,
+                year=release.year,
+                number=number,
+                doc=norm(Value(plain_words(" ".join(map(str, said))))),
+            )
+        )
+    CardSearch.objects.bulk_create(
+        rows,
+        batch_size=BATCH,
+        update_conflicts=True,
+        unique_fields=["card"],
+        update_fields=["category_id", "release_id", "year", "number", "doc"],
+    )
+    return len(rows)
+
+
+def rebuild_colors() -> int:
+    """Works out every parallel's color and finish again. Returns how many changed."""
+    changed = []
+    for parallel in Parallel.objects.filter(is_base=False).only("name", "color", "finish"):
+        found = color_and_finish(parallel.name)
+        if found != (parallel.color, parallel.finish):
+            parallel.color, parallel.finish = found
+            changed.append(parallel)
+    Parallel.objects.bulk_update(changed, ["color", "finish"], batch_size=BATCH)
+    return len(changed)
 
 
 def _add_sets(
@@ -112,8 +163,15 @@ def _add_variants(new: NewRelease, sets: dict[str, CardSet], cards: dict[tuple[s
         parallels.append(regular)
         made.append((regular, [cards[s.name, number] for number in numbers]))
         for order, p in enumerate(s.parallels, 1):
+            color, finish = color_and_finish(p.name)
             parallel = Parallel(
-                set=card_set, name=p.name, print_run=p.print_run, found_in=list(p.found_in), sort_order=order
+                set=card_set,
+                name=p.name,
+                color=color,
+                finish=finish,
+                print_run=p.print_run,
+                found_in=list(p.found_in),
+                sort_order=order,
             )
             parallels.append(parallel)
             made.append((parallel, [cards[s.name, number] for number in numbers if number in p.numbers]))
