@@ -417,8 +417,11 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 [Soft Corners screens](screens/) sketches the inventory, catalog search, card page, player page, set import and phone screens. They use real Pro Debut cards with sample prices and stats, and are a second draft.
 
 - **Columns are each user’s choice.** Users pick and reorder inventory columns, including SKU, serial number, storage location, paid and value. The account keeps one list for computers and one for phones, in `app_user.preferences`.
-- **The phone inventory has two views.** The table keeps the card name in place while the other columns scroll sideways. The binder shows nine cards at a time, like a binder page. Neither shows money unless the user adds those columns.
-- **Dark mode is the default.** Light mode is one tap away, and the choice is saved to the account. The color scheme is steel blue on mid gray, with these values:
+- **The phone inventory has two views.** The table keeps the card name in place while the other columns scroll sideways. The binder shows nine cards at a time, like a binder page, and copies that share a line in the table share a pocket. Neither shows money unless the user adds those columns. Tapping a card in either one opens its copies.
+- **A phone has a bar along the bottom.** It holds Inventory, Catalog and Account, and Players once that page exists. The phone drawings show an earlier version of it, and leave out the Filters button. Tapping the inventory’s name opens the others.
+- **Adding a card on a phone takes three taps.** Tap a search result, its parallel, then Add. The search stays as it was for the next card. A card with more than 12 versions gets a box to find one.
+- **The Account menu holds the theme and Sign out.** People who are signed out find the theme and Sign in there.
+- **Dark mode is the default.** The menu’s sun, moon and computer choose light, dark, or whatever the device is set to, and the choice is saved to the account. The color scheme is steel blue on mid gray, with these values:
 
 | Color | Dark | Light |
 | --- | --- | --- |

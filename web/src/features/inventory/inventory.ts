@@ -10,6 +10,7 @@ type Schemas = components['schemas']
 export type Overview = Schemas['Overview']
 export type Summary = Schemas['InventorySummary']
 export type Column = Schemas['Column']
+export type Screen = Schemas['Screen']
 export type Condition = Schemas['Condition']
 export type Grader = Schemas['GraderOption']
 export type InventoryPage = Schemas['InventoryPage']
@@ -32,8 +33,19 @@ export function readSearch(raw: Record<string, unknown>): Search {
     parallel: text('parallel'),
     grade: number('grade') ?? (text('grade') as Search['grade']),
     sort: text('sort') as Search['sort'],
+    view: text('view') as Search['view'],
     page: number('page'),
   })
+}
+
+/** What makes a line one line. */
+export function lineKey({ version, condition, grade, place }: Line): string {
+  return [version.id, condition, grade?.id, place].join('|')
+}
+
+/** The grade, or the condition of a card without one. */
+export function conditionName({ grade, condition }: Line, { overview }: Desk): string | undefined {
+  return grade?.name ?? overview.conditions.find(({ value }) => value === condition)?.label
 }
 
 // --- calls -----------------------------------------------------------------------------
@@ -120,8 +132,8 @@ export async function removeItems(items: number[]) {
   read(await apiClient.POST('/api/inventory/items/remove', { body: { items } }))
 }
 
-export async function saveColumns(columns: string[]) {
-  const body = { columns: columns as Schemas['ChosenColumns']['columns'] }
+export async function saveColumns(screen: Screen, columns: string[]) {
+  const body = { screen, columns: columns as Schemas['ChosenColumns']['columns'] }
   read(await apiClient.PUT('/api/inventory/columns', { body }))
 }
 

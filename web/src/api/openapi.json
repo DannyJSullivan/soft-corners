@@ -340,6 +340,14 @@
             "maxItems": 8,
             "title": "Columns",
             "type": "array"
+          },
+          "screen": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Screen"
+              }
+            ],
+            "default": "desktop"
           }
         },
         "required": [
@@ -359,14 +367,14 @@
             "type": "string"
           },
           "shown": {
-            "default": true,
             "title": "Shown",
             "type": "boolean"
           }
         },
         "required": [
           "key",
-          "label"
+          "label",
+          "shown"
         ],
         "title": "Column",
         "type": "object"
@@ -871,6 +879,15 @@
               }
             ],
             "title": "Team"
+          },
+          "view": {
+            "default": "table",
+            "enum": [
+              "table",
+              "binder"
+            ],
+            "title": "View",
+            "type": "string"
           }
         },
         "title": "ItemParams",
@@ -1068,6 +1085,13 @@
             "title": "Inventories",
             "type": "array"
           },
+          "phone_columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "title": "Phone Columns",
+            "type": "array"
+          },
           "places": {
             "items": {
               "type": "string"
@@ -1080,6 +1104,7 @@
           "inventories",
           "places",
           "columns",
+          "phone_columns",
           "conditions"
         ],
         "title": "Overview",
@@ -1163,6 +1188,14 @@
         ],
         "title": "ReleaseOption",
         "type": "object"
+      },
+      "Screen": {
+        "enum": [
+          "desktop",
+          "phone"
+        ],
+        "title": "Screen",
+        "type": "string"
       },
       "SearchParams": {
         "properties": {
@@ -1398,7 +1431,8 @@
       "Theme": {
         "enum": [
           "dark",
-          "light"
+          "light",
+          "device"
         ],
         "title": "Theme",
         "type": "string"
@@ -2175,6 +2209,20 @@
                 "-team"
               ],
               "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "table",
+              "enum": [
+                "table",
+                "binder"
+              ],
+              "title": "View",
               "type": "string"
             }
           },

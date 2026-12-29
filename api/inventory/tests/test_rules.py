@@ -1,6 +1,6 @@
 import pytest
 
-from inventory.rules import COLUMNS, arrange, many_lines, one_line, serial_text, settle_grading, sku_text
+from inventory.rules import COLUMNS, Screen, arrange, many_lines, one_line, serial_text, settle_grading, sku_text
 
 
 @pytest.mark.parametrize(
@@ -30,18 +30,21 @@ def test_the_serial_numbers_of_a_line(serials, print_run, text):
     assert serial_text(serials, print_run) == text
 
 
-def test_columns_start_with_the_sku_on():
-    assert arrange(None) == list(COLUMNS)
-    assert "sku" in [column.key for column in COLUMNS if column.shown]
+@pytest.mark.parametrize("screen", Screen)
+def test_columns_start_with_the_sku_on(screen):
+    columns = arrange(None, screen)
+
+    assert "sku" in [column.key for column in columns if column.shown]
+    assert {column.key for column in columns} == set(COLUMNS)
 
 
 def test_chosen_columns_come_first_in_their_own_order():
-    columns = arrange(["team", "sku", "team", "a column that was dropped"])
+    columns = arrange(["team", "sku", "team", "a column that was dropped"], Screen.DESKTOP)
 
     assert [column.key for column in columns if column.shown] == ["team", "sku"]
     assert [column.key for column in columns][:3] == ["team", "sku", "number"]
     assert len(columns) == len(COLUMNS)
-    assert not any(column.shown for column in arrange([]))
+    assert not any(column.shown for column in arrange([], Screen.PHONE))
 
 
 @pytest.mark.parametrize(

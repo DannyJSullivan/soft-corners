@@ -16,6 +16,7 @@ class Role(models.TextChoices):
 class Theme(models.TextChoices):
     DARK = "dark"
     LIGHT = "light"
+    DEVICE = "device"  # whichever of the two the computer or phone is set to
 
 
 class UserManager(BaseUserManager):

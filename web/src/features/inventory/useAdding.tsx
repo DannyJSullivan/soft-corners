@@ -16,13 +16,13 @@ import {
 } from './inventory'
 import { NameDialog } from './NameDialog'
 
-type Card = CardInfo & { versions: Version[] }
+type Card = CardInfo & { versions: Version[]; version_count: number }
 
 /** Lets a page add its cards to an inventory: what the user owns of them, and the dialog to draw. */
 export function useAdding(signedIn: boolean, cards: Card[]) {
   const [owned, setOwned] = useState<Map<number, number>>(new Map())
   const [changes, setChanges] = useState(0)
-  const [adding, setAdding] = useState<{ card: Card; version: Version; desk: Desk }>()
+  const [adding, setAdding] = useState<{ card: Card; version?: Version; desk: Desk }>()
   const [added, setAdded] = useState<string>()
   const { busy, problem, run } = useAction()
   const refresh = useRefresh()
@@ -47,18 +47,22 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
 
   if (!signedIn) return { keeping: undefined, dialog: null }
 
-  const add = (version: Version) => {
-    const card = cards.find(({ versions }) => versions.includes(version))
+  const choose = ({ id }: { id: number }, version?: Version) => {
+    const card = cards.find((other) => other.id === id)
     if (!card) return
     setAdded(undefined)
     void run(async () => setAdding({ card, version, desk: await getDesk() }))
+  }
+  const add = (version: Version) => {
+    const card = cards.find(({ versions }) => versions.includes(version))
+    if (card) choose(card, version)
   }
   const close = () => setAdding(undefined)
   const inventory = adding && usualInventory(adding.desk.overview.inventories)
   const message = busy ? 'One moment…' : (problem ?? added)
 
   return {
-    keeping: { owned, add },
+    keeping: { owned, add, choose: (card: { id: number }) => choose(card) },
     dialog: (
       <>
         <div role="status">{message && <p className="toast">{message}</p>}</div>
@@ -78,6 +82,7 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
         {adding && inventory && (
           <AddDialog
             {...adding}
+            owned={owned}
             inventory={inventory}
             onClose={close}
             onAdded={(id, text) => {

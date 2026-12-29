@@ -7,6 +7,7 @@ from django.test.utils import CaptureQueriesContext
 from catalog.models import CardSearch, GraderGrade
 from inventory import services
 from inventory.models import Inventory, InventoryItem
+from inventory.queries import PAGE_SIZES
 from people.models import Team
 
 GOLD, REFRACTOR = ("1", "Gold Foil"), ("1", "Refractor")
@@ -329,13 +330,24 @@ def test_sorting(filled, page, sort, order):
 
 
 def test_pages(filled, page, monkeypatch):
-    monkeypatch.setattr("inventory.queries.PAGE_SIZE", 3)
+    monkeypatch.setitem(PAGE_SIZES, "table", 3)
 
     first, second, third = (page(page=number) for number in (1, 2, 3))
 
     assert [len(p["lines"]) for p in (first, second, third)] == [3, 1, 0]
     assert {p["page_count"] for p in (first, second, third)} == {2}
     assert set(names(first) + names(second)) == ALL
+
+
+def test_a_binder_page_has_nine_pockets(add, page):
+    for number in range(10):
+        add(GOLD, {}, {}, storage_location=f"Box {number}")
+
+    pages = [page(view="binder", page=number) for number in (1, 2)]
+
+    assert [len(p["lines"]) for p in pages] == [9, 1]
+    assert {p["page_count"] for p in pages} == {2}
+    assert len(page()["lines"]) == 10
 
 
 def test_the_number_of_queries_does_not_grow_with_the_cards(add, page, versions, send):
@@ -374,14 +386,20 @@ def test_which_versions_you_own(send, add, versions):
 
 
 def test_columns(send):
-    def shown():
-        return [column["key"] for column in send("GET", "", status=200)["columns"] if column["shown"]]
+    def shown(screen="columns"):
+        return [column["key"] for column in send("GET", "", status=200)[screen] if column["shown"]]
 
     assert shown() == ["number", "parallel", "sku", "condition", "copies", "place"]
 
     send("PUT", "/columns", {"columns": ["team", "sku"]})
     assert shown() == ["team", "sku"]
     send("PUT", "/columns", {"columns": []})
+    assert shown() == []
+
+    # A phone has its own.
+    assert shown("phone_columns") == ["parallel", "serial", "sku", "condition", "place"]
+    send("PUT", "/columns", {"screen": "phone", "columns": ["team"]})
+    assert shown("phone_columns") == ["team"]
     assert shown() == []
 
 
@@ -391,7 +409,7 @@ def test_the_conditions_to_pick_from(send):
     ]  # fmt: skip
 
 
-@pytest.mark.parametrize("path", ["/{}/items?sort=password", "/{}/items?grade=x", "/{}/items?team=0", "/owned"])
+@pytest.mark.parametrize("path", ["/{}/items?sort=password", "/{}/items?grade=x", "/{}/items?team=0", "/{}/items?view=x", "/owned"])
 def test_a_wrong_address_is_refused(send, main, path):
     send("GET", path.format(main), status=422)
 

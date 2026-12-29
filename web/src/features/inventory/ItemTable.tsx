@@ -4,28 +4,26 @@ import { type ReactNode, useId, useState } from 'react'
 import { CardPicture } from '../../ui/CardPicture'
 import { count, versionName } from '../../ui/cards'
 import { Swatch } from '../../ui/Swatch'
-import type { Column, Desk, Item, Line } from './inventory'
+import { Copies, type CopyActions } from './Copies'
+import { type Column, conditionName, type Desk, type Line, lineKey } from './inventory'
 
-type Actions = {
-  onEdit: (line: Line, items: Item[]) => void
-  onRemove: (line: Line, items: Item[]) => void
-}
-
-type Props = Actions & {
+type Props = CopyActions & {
   lines: Line[]
   columns: Column[]
   desk: Desk
   /** A column, with "-" in front for the other way round. */
   sort: string
   onSort: (sort: string) => void
+  /** On a phone, tapping a line does this instead of listing its copies beneath it. */
+  onOpen?: (line: Line) => void
 }
 
 const CARD = 'card' // always there and always first, so it isn't among the columns
 
-export function ItemTable({ lines, columns, desk, sort, onSort, ...actions }: Props) {
+export function ItemTable({ lines, columns, desk, sort, onSort, onOpen, ...actions }: Props) {
   const shown = columns.filter((column) => column.shown)
   return (
-    <div className="table">
+    <div className={onOpen ? 'table phone-table' : 'table'}>
       <table>
         <thead>
           <tr>
@@ -40,19 +38,17 @@ export function ItemTable({ lines, columns, desk, sort, onSort, ...actions }: Pr
                 </th>
               )
             })}
-            <th scope="col" aria-label="Show copies" />
+            {!onOpen && <th scope="col" aria-label="Show copies" />}
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => (
-            <LineRow
-              key={[line.version.id, line.condition, line.grade?.id, line.place].join('|')}
-              line={line}
-              shown={shown}
-              desk={desk}
-              {...actions}
-            />
-          ))}
+          {lines.map((line) =>
+            onOpen ? (
+              <PhoneRow key={lineKey(line)} line={line} shown={shown} desk={desk} onOpen={onOpen} />
+            ) : (
+              <LineRow key={lineKey(line)} line={line} shown={shown} desk={desk} {...actions} />
+            ),
+          )}
         </tbody>
       </table>
     </div>
@@ -86,7 +82,7 @@ function cell(key: string, line: Line, desk: Desk): ReactNode {
     case 'sku':
       return line.skus
     case 'condition':
-      return line.grade?.name ?? desk.overview.conditions.find(({ value }) => value === line.condition)?.label
+      return conditionName(line, desk)
     case 'copies':
       return line.copies > 1 ? <strong>×{line.copies}</strong> : 1
     case 'place':
@@ -98,10 +94,32 @@ function cell(key: string, line: Line, desk: Desk): ReactNode {
   }
 }
 
-type LineProps = Actions & { line: Line; shown: Column[]; desk: Desk }
+type LineProps = { line: Line; shown: Column[]; desk: Desk }
+
+/** A phone keeps the first cell in place while the others scroll sideways. */
+function PhoneRow({ line, shown, desk, onOpen }: LineProps & { onOpen: (line: Line) => void }) {
+  const { card, copies } = line
+  return (
+    // The whole row can be tapped. The button in it is for a keyboard or a screen reader, and its click lands here.
+    <tr onClick={() => onOpen(line)}>
+      <td>
+        <button type="button" className="line-name">
+          <span className="name">{card.name}</span>
+          <span className="secondary">
+            {card.number}
+            {copies > 1 && <strong> ×{copies}</strong>}
+          </span>
+        </button>
+      </td>
+      {shown.map(({ key }) => (
+        <td key={key}>{cell(key, line, desk)}</td>
+      ))}
+    </tr>
+  )
+}
 
 /** The copies that share a version, a condition and a place. Each copy is listed beneath it. */
-function LineRow({ line, shown, desk, ...actions }: LineProps) {
+function LineRow({ line, shown, desk, ...actions }: LineProps & CopyActions) {
   const [open, setOpen] = useState(false)
   const list = useId()
   const { card, copies } = line
@@ -111,7 +129,7 @@ function LineRow({ line, shown, desk, ...actions }: LineProps) {
       <tr>
         <td>
           <div className="card-name">
-            <CardPicture card={card} width={34} />
+            <CardPicture card={card} version={line.version} width={34} />
             <div>
               <Link to="/cards/$cardId" params={{ cardId: String(card.id) }}>
                 {card.name}
@@ -143,81 +161,5 @@ function LineRow({ line, shown, desk, ...actions }: LineProps) {
         </tr>
       )}
     </>
-  )
-}
-
-function Copies({ line, desk, onEdit, onRemove }: Actions & { line: Line; desk: Desk }) {
-  const [ticked, setTicked] = useState<number[]>([])
-  const { items, version } = line
-  const chosen = items.filter(({ id }) => ticked.includes(id))
-  // Nothing ticked means all of them.
-  const these = chosen.length ? chosen : items
-  const several = items.length > 1
-  const named = !several ? '' : chosen.length ? ` ${chosen.length} ticked` : ` all ${items.length}`
-  return (
-    <>
-      <ul className="copy-list">
-        {items.map((item, index) => {
-          const name = item.sku ?? (several ? `Copy ${index + 1}` : 'No SKU')
-          return (
-            <li key={item.id}>
-              {several ? (
-                <label className="tick">
-                  <input
-                    type="checkbox"
-                    checked={ticked.includes(item.id)}
-                    onChange={({ target }) => {
-                      const others = ticked.filter((id) => id !== item.id)
-                      setTicked(target.checked ? [...others, item.id] : others)
-                    }}
-                  />
-                  {name}
-                </label>
-              ) : (
-                <span>{name}</span>
-              )}
-              {item.serial_number && (
-                <span>
-                  Serial {item.serial_number}
-                  {version.print_run && ` of ${version.print_run.toLocaleString('en-US')}`}
-                </span>
-              )}
-              <SlabLink item={item} line={line} desk={desk} />
-              {item.notes && <span className="notes">{item.notes}</span>}
-              {several && (
-                <button type="button" aria-label={`Edit ${name}`} onClick={() => onEdit(line, [item])}>
-                  Edit
-                </button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      <div className="button-row">
-        <button type="button" onClick={() => onEdit(line, these)}>
-          Edit or move{named}
-        </button>
-        <button type="button" onClick={() => onRemove(line, these)}>
-          Remove{named}
-        </button>
-      </div>
-    </>
-  )
-}
-
-function SlabLink({ item, line, desk }: { item: Item; line: Line; desk: Desk }) {
-  const { cert_number: cert, slab_url: url } = item
-  if (!cert || !url) return null
-  const company = desk.graders.find(({ grades }) => grades.some(({ id }) => id === line.grade?.id))?.name
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      // This company only has a page where the number is typed in, so it is ready to paste.
-      onClick={line.has_slab_pages ? undefined : () => void navigator.clipboard.writeText(cert).catch(console.error)}
-    >
-      {line.has_slab_pages ? `${cert}, see at ${company}` : `${cert}, copy and look up at ${company}`}
-    </a>
   )
 }

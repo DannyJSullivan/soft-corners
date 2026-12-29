@@ -1,9 +1,10 @@
 import '../features/inventory/inventory.css'
 
 import { createFileRoute, getRouteApi, Link, notFound, redirect, useRouterState } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { ColumnPanel, useColumns } from '../features/inventory/ColumnPanel'
+import { Binder } from '../features/inventory/Binder'
+import { ColumnDialog, ColumnPanel, useColumns } from '../features/inventory/ColumnPanel'
 import { EditDialog } from '../features/inventory/EditDialog'
 import {
   createInventory,
@@ -18,12 +19,16 @@ import {
   type Search,
   useRefresh,
 } from '../features/inventory/inventory'
-import { ItemFilters } from '../features/inventory/ItemFilters'
+import { InventoryLinks } from '../features/inventory/InventoryLinks'
+import { ItemFilters, PhoneFilters } from '../features/inventory/ItemFilters'
 import { ItemTable } from '../features/inventory/ItemTable'
+import { LineDialog } from '../features/inventory/LineDialog'
 import { NameDialog } from '../features/inventory/NameDialog'
 import { RemoveDialog } from '../features/inventory/RemoveDialog'
 import { count } from '../ui/cards'
+import { Dialog } from '../ui/Dialog'
 import { Pages } from '../ui/Pages'
+import { usePhone } from '../ui/usePhone'
 
 export const Route = createFileRoute('/inventory/$inventoryId')({
   validateSearch: readSearch,
@@ -46,15 +51,19 @@ export const Route = createFileRoute('/inventory/$inventoryId')({
 
 const layout = getRouteApi('/inventory')
 
-type Open = { dialog: 'new' | 'name' } | { dialog: 'edit' | 'remove'; line: Line; items: Item[] }
+type Open =
+  | { dialog: 'new' | 'name' | 'inventories' }
+  | { dialog: 'line'; line: Line }
+  | { dialog: 'edit' | 'remove'; line: Line; items: Item[] }
 
 function InventoryScreen() {
   const inventory = Route.useLoaderData()
   const desk = layout.useLoaderData()
-  const { page = 1 } = Route.useSearch()
+  const { page = 1, view } = Route.useSearch()
+  const phone = usePhone()
   const navigate = Route.useNavigate()
   const refresh = useRefresh()
-  const { columns, change, failed } = useColumns(desk.overview.columns)
+  const { columns, change, failed } = useColumns(desk.overview, phone ? 'phone' : 'desktop')
   const [choosing, setChoosing] = useState(false)
   const [open, setOpen] = useState<Open>()
   // The filters follow the address, so a choice shows at once and not when the cards arrive.
@@ -68,59 +77,85 @@ function InventoryScreen() {
   const show = (changed: Search) =>
     navigate({ search: { ...search, ...changed, page: undefined }, resetScroll: false })
   const close = () => setOpen(undefined)
+  const openLine = (line: Line) => setOpen({ dialog: 'line', line })
+  const actions = {
+    onEdit: (line: Line, items: Item[]) => setOpen({ dialog: 'edit', line, items }),
+    onRemove: (line: Line, items: Item[]) => setOpen({ dialog: 'remove', line, items }),
+  }
   const done = () => {
     close()
     void refresh()
   }
 
+  // Only phones have the binder so far. Its address can still be opened on a computer.
+  const binder = view === 'binder'
+  useEffect(() => {
+    if (binder && !phone) {
+      void navigate({ search: (before) => ({ ...before, view: undefined, page: undefined }), replace: true })
+    }
+  }, [binder, phone, navigate])
+
   return (
     <main>
       <div className="inventory-head">
         <div>
-          <h1>{name}</h1>
+          <h1>
+            {phone ? (
+              <button type="button" className="inventory-name" onClick={() => setOpen({ dialog: 'inventories' })}>
+                {name}
+                <span aria-hidden="true">&nbsp;▾</span>
+              </button>
+            ) : (
+              name
+            )}
+          </h1>
           <p className="secondary">
             {count(copies, 'card')}, {count(inventory.players, 'player')}
           </p>
-          <nav className="inventory-tabs" aria-label="Inventories">
-            {desk.overview.inventories.map((other) => (
-              <Link
-                key={other.id}
-                className="button"
-                to="/inventory/$inventoryId"
-                params={{ inventoryId: String(other.id) }}
-                activeOptions={{ includeSearch: false }}
-              >
-                {other.name}, {other.copies.toLocaleString('en-US')}
-              </Link>
-            ))}
-            <button type="button" onClick={() => setOpen({ dialog: 'new' })}>
-              New inventory
-            </button>
-          </nav>
+          {!phone && (
+            <InventoryLinks
+              inventories={desk.overview.inventories}
+              onNew={() => setOpen({ dialog: 'new' })}
+            />
+          )}
         </div>
         <div className="button-row">
-          <button type="button" onClick={() => setOpen({ dialog: 'name' })}>
-            Edit inventory
-          </button>
+          {!phone && (
+            <button type="button" onClick={() => setOpen({ dialog: 'name' })}>
+              Edit inventory
+            </button>
+          )}
           <Link className="button main-button" to="/catalog">
-            Add cards
+            {phone ? 'Add card' : 'Add cards'}
           </Link>
         </div>
       </div>
 
-      <ItemFilters
-        search={search}
-        options={inventory.options}
-        onChange={show}
-        columnsOpen={choosing}
-        onColumns={() => setChoosing(!choosing)}
-      />
-      <p className="secondary" role="status">
+      {phone ? (
+        <PhoneFilters
+          search={search}
+          options={inventory.options}
+          onChange={show}
+          found={found}
+          onColumns={() => setChoosing(true)}
+        />
+      ) : (
+        <ItemFilters
+          search={search}
+          options={inventory.options}
+          onChange={show}
+          columnsOpen={choosing}
+          onColumns={() => setChoosing(!choosing)}
+        />
+      )}
+      <p className="secondary found" role="status">
         {found !== copies && `Showing ${found.toLocaleString('en-US')} of ${count(copies, 'card')}`}
       </p>
-      <div className={choosing ? 'inventory with-columns' : 'inventory'}>
+      <div className={choosing && !phone ? 'inventory with-columns' : 'inventory'}>
         <section aria-label="Cards" aria-busy={busy}>
-          {lines.length ? (
+          {lines.length && phone && binder ? (
+            <Binder lines={lines} onOpen={openLine} />
+          ) : lines.length ? (
             <ItemTable
               key={id}
               lines={lines}
@@ -128,8 +163,8 @@ function InventoryScreen() {
               desk={desk}
               sort={search.sort ?? 'card'}
               onSort={(sort) => show({ sort: sort === 'card' ? undefined : (sort as Search['sort']) })}
-              onEdit={(line, items) => setOpen({ dialog: 'edit', line, items })}
-              onRemove={(line, items) => setOpen({ dialog: 'remove', line, items })}
+              onOpen={phone ? openLine : undefined}
+              {...actions}
             />
           ) : (
             <p className="panel empty">
@@ -162,8 +197,25 @@ function InventoryScreen() {
             )}
           />
         </section>
-        {choosing && <ColumnPanel columns={columns} failed={failed} onChange={change} />}
+        {choosing && !phone && <ColumnPanel columns={columns} failed={failed} onChange={change} />}
       </div>
+
+      {choosing && phone && (
+        <ColumnDialog columns={columns} failed={failed} onChange={change} onClose={() => setChoosing(false)} />
+      )}
+      {open?.dialog === 'inventories' && (
+        <Dialog title="Inventories" closeLabel="Close" onClose={close}>
+          <InventoryLinks
+            inventories={desk.overview.inventories}
+            onOpen={close}
+            onNew={() => setOpen({ dialog: 'new' })}
+          />
+          <button type="button" className="edit-inventory" onClick={() => setOpen({ dialog: 'name' })}>
+            Rename or delete {name}
+          </button>
+        </Dialog>
+      )}
+      {open?.dialog === 'line' && <LineDialog line={open.line} desk={desk} onClose={close} {...actions} />}
 
       {open?.dialog === 'new' && (
         <NameDialog

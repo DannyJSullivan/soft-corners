@@ -11,7 +11,7 @@ from accounts.services import save_preference
 from catalog.models import GraderGrade
 from catalog.queries import get_versions
 from inventory.models import Inventory, InventoryItem
-from inventory.rules import DESKTOP_COLUMNS, settle_grading
+from inventory.rules import Screen, columns_preference, settle_grading
 from shared.errors import NotFound, Refused
 
 NO_INVENTORY = "There is no such inventory."
@@ -20,8 +20,8 @@ NOT_GRADED = "Only a graded card has a slab number."
 OF_ONE_COPY = ("sku", "serial_number", "cert_number")
 
 
-def save_columns(user: User, chosen: list[str]) -> None:
-    save_preference(user, DESKTOP_COLUMNS, chosen)
+def save_columns(user: User, screen: Screen, chosen: list[str]) -> None:
+    save_preference(user, columns_preference(screen), chosen)
 
 
 # --- inventories -----------------------------------------------------------------------
