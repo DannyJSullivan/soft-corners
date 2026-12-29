@@ -46,7 +46,7 @@ price\_point · A raw copy, one source, one day
 2. **Match.** “Shohei Ohtani, Dodgers, 2026” is linked to one `person` because the name, team and year all agree. Anything less certain goes to you for review.
 3. **Publish.** One transaction writes the release, set, cards and parallels, then one `card_variant` for each card in each parallel that exists.
 4. **Own.** You add your copy. `inventory_item` points at the variant and holds what is true only of your copy: 23/50, the SKU, what you paid and where it is stored.
-5. **Price.** A `price_point` points at the same variant. Your card’s value is found through the variant and its grade, so it isn’t copied onto your item.
+5. **Price.** A `price_point` points at the same variant. Your card’s value is found through the variant and its grade, so it isn’t copied onto your item. Only your own estimate is, because it is about your copy.
 6. **Stats.** The stats job adds a `stat_line` for Ohtani’s game. It points at the person and never mentions a card.
 
 ## The tables, group by group
@@ -102,7 +102,7 @@ price\_point · A raw copy, one source, one day
 | Table | One row is |
 | --- | --- |
 | `price_source` | Where a price came from, and whether it may be stored |
-| `price_point` | One price for a variant, grade, source and day. Your own entries are private to you. |
+| `price_point` | One price for a variant, grade, source and day, or one sale that you saved. You can save several from the same day, and only you can see them. |
 | `variant_external_id` | A price source’s own ID for a variant |
 
 ### Player stats
@@ -210,6 +210,15 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Which inventory columns exist, and which a computer and a phone start with | `inventory/rules.py`. The web app asks the API for the lists. |
 | How a line’s SKUs and serial numbers are written, and what changes when a card becomes graded or raw | `inventory/rules.py` |
 | Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries.py` |
+| What each condition means | `CONDITION_HINTS` in `inventory/rules.py` |
+| Which saved sale sets a card’s value | `newest_sale` in `pricing/queries.py` |
+| What a card is worth: your estimate first, then that sale | `_valued` in `inventory/queries.py`. The page, the totals and the nightly job all use it. |
+| Which day an estimate gets | `settle_estimate` in `inventory/rules.py` |
+| Whether a day is still to come, wherever the user is | `shared/dates.py` |
+| The largest amount of money, and how many decimals it has | `Money` in `shared/numbers.py` |
+| Which site a sale’s link leads to | `pricing/rules.py` |
+| How money and days are written on the page | `money.ts` and `days.ts` in `web/src/ui/` |
+| The search for sold listings on eBay | `SoldOnEbay.tsx` in `web/src/ui/` |
 | How the next SKU is suggested | `sku.ts` in `web/src/features/inventory/` |
 | Which API calls are private | `config/tests/test_private.py`. It fails when a new call isn’t on its list. |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
@@ -242,6 +251,7 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. Start with 10 PM, 1 AM, 4 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
+- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The backup runs five minutes later, so the database wakes once for both, and the backup has the new totals.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
 - **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.

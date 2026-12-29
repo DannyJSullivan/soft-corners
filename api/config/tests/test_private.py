@@ -8,10 +8,12 @@ from dataclasses import dataclass, field
 
 import pytest
 from django.test import Client
+from django.utils import timezone
 
 from accounts.models import Role
 from config.api import api
-from inventory.models import Inventory, InventoryItem
+from inventory.models import Inventory, InventoryItem, InventoryValue
+from pricing.models import PricePoint, PriceSource
 
 pytestmark = pytest.mark.django_db
 
@@ -43,6 +45,13 @@ CALLS = {
     ),
     "edit_items": Call("PATCH", "/inventory/items", {**ITEMS, "changes": {"notes": "x"}}, bad={"body": {"items": []}}),
     "remove_items": Call("POST", "/inventory/items/remove", ITEMS, bad={"body": {"items": []}}),
+    "owned_lines": Call("GET", "/inventory/lines?card=CARD", None, 200, {"path": "/inventory/lines"}),
+    "daily_values": Call("GET", "/inventory/INVENTORY/values"),
+    "saved_sales": Call("GET", "/sales?card=CARD", None, 200, {"path": "/sales?card=x"}),
+    "save_sale": Call(
+        "POST", "/sales", {"version_id": "VERSION", "price": 5, "sold_on": "2026-06-14"}, 204, {"body": {"price": -1}}
+    ),
+    "remove_sale": Call("DELETE", "/sales/SALE"),
 }
 
 
@@ -53,7 +62,14 @@ def ids(user, versions):
     item = InventoryItem.objects.create(
         user=user, inventory=main, variant_id=version, sku="SECRET-1", storage_location="Secret box"
     )
-    return {"INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
+    InventoryValue.objects.create(
+        inventory=main, as_of=timezone.now().date(), market_value=5, cost_basis=0, priced_items=1, unpriced_items=0
+    )
+    sale = PricePoint.objects.create(
+        owner=user, variant_id=version, source=PriceSource.objects.get(code="manual"), price=5,
+        as_of="2026-06-14", source_url="https://secret.example/1",
+    )  # fmt: skip
+    return {"SALE": sale.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
 
 
 @pytest.fixture
@@ -75,7 +91,7 @@ def signed_in(user, **options):
 
 
 def everything():
-    return [list(model.objects.order_by("pk").values()) for model in (Inventory, InventoryItem)]
+    return [list(model.objects.order_by("pk").values()) for model in (Inventory, InventoryItem, PricePoint)]
 
 
 def test_every_call_is_listed():
@@ -94,11 +110,11 @@ def test_a_stranger_cannot_read_or_change_anything(name, send, other_user, user)
 
     assert response.status_code == CALLS[name].stranger, response.content
     assert b"ecret" not in response.content and b"SECRET" not in response.content
-    owners = [[row for row in rows if row["user_id"] == user.pk] for rows in everything()]
+    owners = [[row for row in rows if user.pk in (row.get("user_id"), row.get("owner_id"))] for rows in everything()]
     assert owners == before
     user.refresh_from_db()
     assert user.preferences == {}
-    if name == "owned_versions":
+    if name in ("owned_versions", "owned_lines", "saved_sales"):
         assert response.json() == []
 
 
@@ -107,7 +123,7 @@ def test_a_stranger_gets_the_same_answer_as_for_something_missing(name, send, ot
     browser = signed_in(other_user)
     theirs = send(browser, CALLS[name])
 
-    ids.update({"INVENTORY": 10**9, "EMPTY": 10**9, "ITEM": 10**9})
+    ids.update({"INVENTORY": 10**9, "EMPTY": 10**9, "ITEM": 10**9, "SALE": 10**9})
 
     missing = send(browser, CALLS[name])
     assert (missing.status_code, missing.content) == (theirs.status_code, theirs.content)

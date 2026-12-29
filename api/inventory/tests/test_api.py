@@ -360,17 +360,20 @@ def test_the_number_of_queries_does_not_grow_with_the_cards(add, page, versions,
         "list": lambda: page(find="a", sort="-sku"),
         "overview": lambda: send("GET", "", status=200),
         "owned": lambda: send("GET", "/owned?card=1&card=2", status=200),
+        "lines": lambda: send("GET", f"/lines?card={card}", status=200),
         "adding": lambda: add(REFRACTOR, *[{}] * 100),
     }
     add(GOLD)
+    card = InventoryItem.objects.get().variant.card_id
     before = {name: count(ask) for name, ask in asks.items()}
     for number, version in enumerate(versions):
         add(version, *({"sku": f"S{number}-{n}"} for n in range(20)), storage_location=f"Box {number}")
 
     assert {name: count(ask) for name, ask in asks.items()} == before
-    assert before["list"] <= 13
+    assert before["list"] <= 14
     assert before["overview"] <= 4
     assert before["owned"] <= 3
+    assert before["lines"] <= 8
 
 
 def test_which_versions_you_own(send, add, versions):
@@ -381,7 +384,7 @@ def test_which_versions_you_own(send, add, versions):
     card = InventoryItem.objects.first().variant.card_id
 
     assert send("GET", f"/owned?card={card}", status=200) == [
-        {"card_id": card, "version_id": versions[GOLD], "copies": 3}
+        {"card_id": card, "version_id": versions[GOLD], "copies": 3, "value": None, "unpriced": 3}
     ]
 
 
@@ -389,7 +392,7 @@ def test_columns(send):
     def shown(screen="columns"):
         return [column["key"] for column in send("GET", "", status=200)[screen] if column["shown"]]
 
-    assert shown() == ["number", "parallel", "sku", "condition", "copies", "place"]
+    assert shown() == ["number", "parallel", "sku", "condition", "copies", "value", "place"]
 
     send("PUT", "/columns", {"columns": ["team", "sku"]})
     assert shown() == ["team", "sku"]
@@ -405,7 +408,7 @@ def test_columns(send):
 
 def test_the_conditions_to_pick_from(send):
     assert [option["label"] for option in send("GET", "", status=200)["conditions"]] == [
-        "Near mint", "Excellent", "Very good", "Poor"
+        "Mint", "Near mint", "Excellent", "Very good", "Good", "Fair", "Poor"
     ]  # fmt: skip
 
 

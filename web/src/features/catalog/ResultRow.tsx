@@ -17,7 +17,7 @@ export function ResultRow({ card, keeping }: { card: Card; keeping?: Keeping }) 
   const { versions, version_count } = card
   const more = versions.length - MOST_SWATCHES
   const narrowed = versions.length < version_count
-  const copies = (id: number) => keeping?.owned.get(id) ?? 0
+  const copies = (id: number) => keeping?.owned.get(id)?.copies ?? 0
   return (
     <>
       <tr>

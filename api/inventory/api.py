@@ -4,6 +4,7 @@ Someone else's inventory or card gets the same 404 as one that doesn't exist. co
 tries every call here as a stranger, and fails when a new one isn't on its list.
 """
 
+from datetime import date
 from typing import Annotated, Literal
 
 from ninja import Query, Router, Schema, Status
@@ -13,7 +14,7 @@ from pydantic import AfterValidator, Field
 from inventory import queries, services
 from inventory.models import Condition
 from inventory.rules import CARD, COLUMNS, MOST_COPIES, Screen, many_lines, one_line
-from shared.numbers import MAX_ID, MAX_INTEGER
+from shared.numbers import MAX_ID, MAX_INTEGER, Money
 
 router = Router(auth=django_auth)
 
@@ -48,22 +49,25 @@ class Copy(Schema):
     cert_number: Text | None = None
 
 
-class NewCopies(Schema):
-    version_id: Id
+class Details(Schema):
+    """What several copies can share."""
+
     condition: Condition | None = None
     grade_id: Id | None = None
+    value_override: Money | None = None  # for each copy
+    value_override_on: date | None = None  # today, where the user is
     storage_location: Text | None = None
     notes: Notes | None = None
+
+
+class NewCopies(Details):
+    version_id: Id
     copies: list[Copy] = Field(min_length=1, max_length=MOST_COPIES)
 
 
-class Changes(Copy):
+class Changes(Copy, Details):
     """Only what is sent is changed. Null empties it."""
 
-    condition: Condition | None = None
-    grade_id: Id | None = None
-    storage_location: Text | None = None
-    notes: Notes | None = None
     inventory_id: Id = None  # moves the cards
 
 
@@ -103,6 +107,11 @@ def owned_versions(request, card: Annotated[list[Id], Query(min_length=1, max_le
     return queries.owned_versions(request.user, card)
 
 
+@router.get("/lines", response=list[queries.Line], operation_id="owned_lines")
+def owned_lines(request, card: Annotated[Id, Query()]):
+    return queries.owned_lines(request.user, card)
+
+
 @router.patch("/items", response={204: None}, operation_id="edit_items")
 def edit_items(request, body: ItemChanges):
     services.edit_items(request.user, body.items, body.changes.dict(exclude_unset=True))
@@ -125,6 +134,11 @@ def rename_inventory(request, inventory_id: int, body: InventoryName):
 def delete_inventory(request, inventory_id: int):
     services.delete_inventory(request.user, inventory_id)
     return Status(204, None)
+
+
+@router.get("/{int:inventory_id}/values", response=list[queries.DailyValue], operation_id="daily_values")
+def daily_values(request, inventory_id: int):
+    return queries.daily_values(request.user, inventory_id)
 
 
 @router.get("/{int:inventory_id}/items", response=queries.InventoryPage, operation_id="get_inventory")

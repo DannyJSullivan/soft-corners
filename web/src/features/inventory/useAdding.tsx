@@ -2,7 +2,7 @@ import './inventory.css'
 
 import { useEffect, useState } from 'react'
 
-import type { CardInfo, Version } from '../../ui/cards'
+import type { CardInfo, Owned, Version } from '../../ui/cards'
 import { useAction } from '../../ui/useAction'
 import { AddDialog } from './AddDialog'
 import {
@@ -18,9 +18,10 @@ import { NameDialog } from './NameDialog'
 
 type Card = CardInfo & { versions: Version[]; version_count: number }
 
-/** Lets a page add its cards to an inventory: what the user owns of them, and the dialog to draw. */
+/** Lets a page add its cards to an inventory: what the user owns of them, and the dialog to draw. A page that
+ * changes them in another way calls `changed`. */
 export function useAdding(signedIn: boolean, cards: Card[]) {
-  const [owned, setOwned] = useState<Map<number, number>>(new Map())
+  const [owned, setOwned] = useState<Map<number, Owned>>(new Map())
   const [changes, setChanges] = useState(0)
   const [adding, setAdding] = useState<{ card: Card; version?: Version; desk: Desk }>()
   const [added, setAdded] = useState<string>()
@@ -45,7 +46,11 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
     return () => clearTimeout(timer)
   }, [added])
 
-  if (!signedIn) return { keeping: undefined, dialog: null }
+  const changed = () => {
+    setChanges(changes + 1)
+    void refresh()
+  }
+  if (!signedIn) return { keeping: undefined, dialog: null, changes, changed }
 
   const choose = ({ id }: { id: number }, version?: Version) => {
     const card = cards.find((other) => other.id === id)
@@ -62,6 +67,8 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
   const message = busy ? 'One moment…' : (problem ?? added)
 
   return {
+    changes,
+    changed,
     keeping: { owned, add, choose: (card: { id: number }) => choose(card) },
     dialog: (
       <>
@@ -89,8 +96,7 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
               rememberInventory(id)
               close()
               setAdded(text)
-              setChanges(changes + 1)
-              void refresh()
+              changed()
             }}
           />
         )}

@@ -4,8 +4,9 @@ import { type ReactNode, useId, useState } from 'react'
 import { CardPicture } from '../../ui/CardPicture'
 import { count, versionName } from '../../ui/cards'
 import { Swatch } from '../../ui/Swatch'
+import { Worth } from '../../ui/Worth'
 import { Copies, type CopyActions } from './Copies'
-import { type Column, conditionName, type Desk, type Line, lineKey } from './inventory'
+import { type Column, conditionName, type Desk, type Line, lineKey, priceSource } from './inventory'
 
 type Props = CopyActions & {
   lines: Line[]
@@ -30,7 +31,7 @@ export function ItemTable({ lines, columns, desk, sort, onSort, onOpen, ...actio
             {[{ key: CARD, label: 'Card' }, ...shown].map(({ key, label }) => {
               const way = sort === key ? 'ascending' : sort === `-${key}` ? 'descending' : undefined
               return (
-                <th key={key} scope="col" aria-sort={way}>
+                <th key={key} scope="col" aria-sort={way} className={cellClass(key)}>
                   <button type="button" onClick={() => onSort(way === 'ascending' ? `-${key}` : key)}>
                     {label}
                     {way && <span aria-hidden="true">{way === 'ascending' ? ' ↑' : ' ↓'}</span>}
@@ -54,6 +55,8 @@ export function ItemTable({ lines, columns, desk, sort, onSort, onOpen, ...actio
     </div>
   )
 }
+
+const cellClass = (key: string) => (key === 'value' ? 'money' : undefined)
 
 /** What a line shows in each column. The API names the columns, in COLUMNS in api/inventory/rules.py. */
 function cell(key: string, line: Line, desk: Desk): ReactNode {
@@ -85,6 +88,8 @@ function cell(key: string, line: Line, desk: Desk): ReactNode {
       return conditionName(line, desk)
     case 'copies':
       return line.copies > 1 ? <strong>×{line.copies}</strong> : 1
+    case 'value':
+      return <Worth {...line}>{priceSource(line.items)}</Worth>
     case 'place':
       return line.place
     case 'serial':
@@ -112,7 +117,9 @@ function PhoneRow({ line, shown, desk, onOpen }: LineProps & { onOpen: (line: Li
         </button>
       </td>
       {shown.map(({ key }) => (
-        <td key={key}>{cell(key, line, desk)}</td>
+        <td key={key} className={cellClass(key)}>
+          {cell(key, line, desk)}
+        </td>
       ))}
     </tr>
   )
@@ -139,7 +146,9 @@ function LineRow({ line, shown, desk, ...actions }: LineProps & CopyActions) {
           </div>
         </td>
         {shown.map(({ key }) => (
-          <td key={key}>{cell(key, line, desk)}</td>
+          <td key={key} className={cellClass(key)}>
+            {cell(key, line, desk)}
+          </td>
         ))}
         <td className="actions">
           <button
@@ -156,7 +165,7 @@ function LineRow({ line, shown, desk, ...actions }: LineProps & CopyActions) {
       {open && (
         <tr className="copies-of-line" id={list}>
           <td colSpan={shown.length + 2}>
-            <Copies line={line} desk={desk} {...actions} />
+            <Copies line={line} desk={desk} withValues {...actions} />
           </td>
         </tr>
       )}

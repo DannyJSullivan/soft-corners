@@ -46,11 +46,14 @@ class Purchase(models.Model):
 
 
 class Condition(models.TextChoices):
-    """eBay's four sports card conditions."""
+    """How a raw card looks, best first, in the words of PSA's scale. rules.py says what each one means."""
 
+    MINT = "mint"
     NEAR_MINT = "near_mint"
     EXCELLENT = "excellent"
     VERY_GOOD = "very_good"
+    GOOD = "good"
+    FAIR = "fair"
     POOR = "poor"
 
 
@@ -77,7 +80,9 @@ class InventoryItem(models.Model):
     sold_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     # Fees and shipping.
     selling_costs = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # What the user thinks it is worth, and the day they said so.
     value_override = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    value_override_on = models.DateField(null=True, blank=True)
     storage_location = models.CharField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -109,6 +114,11 @@ class InventoryItem(models.Model):
             models.CheckConstraint(condition=Q(sold_price__gte=0), name="inventory_item_sold_price_check"),
             models.CheckConstraint(condition=Q(selling_costs__gte=0), name="inventory_item_selling_costs_check"),
             models.CheckConstraint(condition=Q(value_override__gte=0), name="inventory_item_value_override_check"),
+            models.CheckConstraint(
+                condition=Q(value_override__isnull=True, value_override_on__isnull=True)
+                | Q(value_override__isnull=False, value_override_on__isnull=False),
+                name="inventory_item_value_override_has_day",
+            ),
         ]
         indexes = [
             models.Index(

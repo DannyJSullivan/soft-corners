@@ -1,7 +1,7 @@
 import type { components, operations } from '../../api/schema'
 import { apiClient } from '../../apiClient'
 import { reader, withoutEmpty } from '../../searchParams'
-import type { Version } from '../../ui/cards'
+import type { Owned, Version } from '../../ui/cards'
 
 export type Card = components['schemas']['CardSummary']
 export type Choice = components['schemas']['Choice']
@@ -10,8 +10,8 @@ export type Options = components['schemas']['FilterOptions']
 
 /** What a page adds to the versions of a card for someone who is signed in. */
 export type Keeping = {
-  /** How many copies they have of each version, by its ID. */
-  owned: Map<number, number>
+  /** What they have of each version, by its ID. */
+  owned: Map<number, Owned>
   add: (version: Version) => void
   /** Adds a card whose version is still to be picked. */
   choose: (card: Card) => void

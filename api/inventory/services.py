@@ -3,15 +3,19 @@
 from collections import Counter
 from collections.abc import Collection
 from contextlib import contextmanager
+from datetime import date
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from accounts.models import User
 from accounts.services import save_preference
 from catalog.models import GraderGrade
 from catalog.queries import get_versions
-from inventory.models import Inventory, InventoryItem
-from inventory.rules import Screen, columns_preference, settle_grading
+from inventory.models import Inventory, InventoryItem, InventoryValue
+from inventory.queries import values_now
+from inventory.rules import Screen, columns_preference, settle_estimate, settle_grading
+from shared.dates import is_future
 from shared.errors import NotFound, Refused
 
 NO_INVENTORY = "There is no such inventory."
@@ -71,6 +75,7 @@ def add_copies(user: User, inventory_id: int, version_id: int, shared: dict, cop
         raise NotFound("There is no such version of a card.")
     _check_serials([copy.get("serial_number") for copy in copies], version[1].print_run)
     _check_grade(shared)
+    shared = _dated(shared)
     if not shared.get("grade_id") and any(copy.get("cert_number") for copy in copies):
         raise Refused(NOT_GRADED)
     rows = [{**shared, **copy} for copy in copies]
@@ -90,7 +95,7 @@ def edit_items(user: User, item_ids: Collection[int], changes: dict) -> None:
     if several and any(changes.get(name) is not None for name in OF_ONE_COPY):
         raise Refused("A SKU, serial number or slab number belongs to one card. Change those one card at a time.")
     _check_grade(changes)
-    changes = settle_grading(changes)
+    changes = _dated(settle_grading(changes))
     with _saving_cards(user, [changes["sku"]] if changes.get("sku") else []):
         items = _lock(user, item_ids)
         if "inventory_id" in changes:
@@ -131,6 +136,14 @@ def _check_grade(details: dict) -> None:
         raise Refused("There is no such grade.")
 
 
+def _dated(details: dict) -> dict:
+    """The day comes from the user's own computer or phone, because only that knows their time zone."""
+    now = timezone.now()
+    if details.get("value_override_on") and is_future(details["value_override_on"], now):
+        raise Refused("That day hasn’t come yet.")
+    return settle_estimate(details, now.date())
+
+
 def _check_serials(serials: list[int | None], print_run: int | None) -> None:
     highest = max(filter(None, serials), default=0)
     if print_run and highest > print_run:
@@ -150,3 +163,19 @@ def _saving_cards(user: User, skus: list[str]):
             raise
         taken = InventoryItem.objects.filter(user=user, sku__in=skus).order_by("pk").values_list("sku", flat=True)
         raise Refused(f"You already have a card with the SKU {taken.first() or skus[0]}.") from error
+
+
+# --- every night -----------------------------------------------------------------------
+
+
+def save_daily_values(day: date) -> int:
+    """Saves what every inventory with cards is worth, for the chart. Running it again replaces that day's rows."""
+    rows = [InventoryValue(as_of=day, **row) for row in values_now()]
+    InventoryValue.objects.bulk_create(
+        rows,
+        batch_size=1000,
+        update_conflicts=True,
+        unique_fields=["inventory", "as_of"],
+        update_fields=["market_value", "cost_basis", "priced_items", "unpriced_items"],
+    )
+    return len(rows)
