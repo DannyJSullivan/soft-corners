@@ -27,7 +27,7 @@ ssh "$pi" "set -e
   cd $folder
   chmod 755 update
   # The container writes here as \"nobody\". You can read the files, which are encrypted.
-  sudo install -d -o 65534 -g 65534 -m 755 backups
+  sudo install -d -o 65534 -g 65534 -m 755 backups backups/photos
   sudo ./update --again
   sed -i \"s|FOLDER|\$PWD|\" soft-corners-{update,values,backup}.service
   sudo chown root:root soft-corners-*.service soft-corners-*.timer

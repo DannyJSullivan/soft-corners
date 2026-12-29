@@ -3,25 +3,39 @@
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal
+from uuid import uuid4
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet, Sum
 from django.utils import timezone
 
 from accounts.models import User
 from accounts.services import save_preference
 from catalog.models import GraderGrade
 from catalog.queries import get_versions
-from inventory.models import Inventory, InventoryItem, InventoryValue, Purchase
-from inventory.ports import CardSale
-from inventory.queries import NO_PURCHASE, values_now
+from inventory.models import Inventory, InventoryItem, InventoryValue, ItemPhoto, PhotoSide, Purchase
+from inventory.ports import CardSale, photo_store
+from inventory.queries import NO_ITEM, NO_PURCHASE, needed_store, values_now
 from inventory.rules import Screen, columns_preference, not_given, settle_estimate, settle_grading, shares, split
+from inventory.rules.photos import (
+    ALL_PHOTOS,
+    KEPT,
+    LEFT_OVER,
+    LONG_SIDE,
+    MOST_PHOTOS,
+    SMALL_SIDE,
+    NotPlain,
+    check_photo,
+    file_names,
+    upload_keys,
+)
 from shared.dates import is_future
 from shared.errors import NotFound, Refused
 
 NO_INVENTORY = "There is no such inventory."
-NO_ITEM = "One of these cards is not in your inventories."
 FUTURE_DAY = "That day hasn’t come yet."
 NOT_GRADED = "Only a graded card has a slab number."
 OF_ONE_COPY = ("sku", "serial_number", "cert_number")
@@ -71,9 +85,9 @@ def _name_is_free(name: str):
 # --- cards -----------------------------------------------------------------------------
 
 
-def add_copies(user: User, inventory_id: int, version_id: int, shared: dict, copies: list[dict]) -> None:
+def add_copies(user: User, inventory_id: int, version_id: int, shared: dict, copies: list[dict]) -> list[int]:
     """Adds one card for each of `copies`, which hold what differs: SKU, serial number and slab number. `shared`
-    can name the purchase they join, or hold the details of a new one."""
+    can name the purchase they join, or hold the details of a new one. Returns their IDs, in the same order."""
     version = get_versions([version_id]).get(version_id)
     if version is None:
         raise NotFound("There is no such version of a card.")
@@ -92,12 +106,13 @@ def add_copies(user: User, inventory_id: int, version_id: int, shared: dict, cop
         if bought:
             _one_at_a_time(user)
         purchase = _purchase(user, bought)
-        InventoryItem.objects.bulk_create(
+        items = InventoryItem.objects.bulk_create(
             InventoryItem(user=user, inventory_id=inventory_id, variant_id=version_id, purchase_id=purchase, **row)
             for row in rows
         )
         if purchase:
             _split_again(user, {purchase})
+    return [item.pk for item in items]
 
 
 def edit_items(user: User, item_ids: Collection[int], changes: dict) -> None:
@@ -127,6 +142,7 @@ def remove_items(user: User, item_ids: Collection[int]) -> None:
     """Removes all of these cards, or none of them. The other cards of a purchase then split its total."""
     with transaction.atomic():
         items = _lock(user, item_ids)
+        _drop_photos(ItemPhoto.objects.filter(item__in=items))
         InventoryItem.objects.filter(user=user, pk__in=item_ids).delete()
         _split_again(user, _purchases_of(items))
 
@@ -296,6 +312,86 @@ def undo_sale(user: User, item_ids: Collection[int]) -> None:
         )
 
 
+# --- photos ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PhotoUpload:
+    """Two addresses that each take one JPEG of the size that was asked for, for a few minutes."""
+
+    upload: str
+    url: str
+    small_url: str
+
+
+def start_upload(user: User, item_id: int, size: int, small_size: int) -> PhotoUpload:
+    """The browser sends the files straight to the photo store, and add_photo then checks and keeps them."""
+    store = needed_store()
+    _check_item(user, item_id)
+    stored = ItemPhoto.objects.aggregate(size=Sum("size", default=0))["size"]
+    if stored + size + small_size > ALL_PHOTOS:
+        raise Refused("There is no room for more photos on this site.")
+    upload = uuid4().hex
+    large, small = file_names(upload_keys(user.pk, upload)[0])
+    return PhotoUpload(upload, store.upload_link(large, size), store.upload_link(small, small_size))
+
+
+def add_photo(user: User, item_id: int, upload: str, side: PhotoSide) -> None:
+    """Keeps an upload, unless its files hold more than a picture. A new front or back replaces the old one."""
+    store = needed_store()
+    _check_item(user, item_id)
+    waiting, kept = upload_keys(user.pk, upload)
+    files = [store.read(name) for name in file_names(waiting)]
+    if None in files:
+        raise Refused("The photo didn’t arrive. Try again.")
+    try:
+        for file, longest in zip(files, (LONG_SIDE, SMALL_SIDE), strict=True):
+            check_photo(file.body, longest)
+    except NotPlain as error:
+        store.delete(file_names(waiting))
+        raise Refused(f"This photo can’t be kept. {error}") from error
+    for file, name in zip(files, file_names(kept), strict=True):
+        store.move(file, name)
+    try:
+        with transaction.atomic():
+            _lock(user, [item_id])
+            photos = ItemPhoto.objects.filter(item=item_id)
+            if side != PhotoSide.OTHER:
+                _drop_photos(photos.filter(side=side))
+            if photos.count() >= MOST_PHOTOS:
+                raise Refused(f"A card can have {MOST_PHOTOS} photos. Remove one first.")
+            size = sum(len(file.body) for file in files)
+            ItemPhoto.objects.create(item_id=item_id, side=side, storage_key=kept, size=size)
+    except (NotFound, Refused):
+        store.delete(file_names(kept))
+        raise
+
+
+def remove_photo(user: User, photo_id: int) -> int:
+    """Returns the ID of the card it was of."""
+    with transaction.atomic():
+        photo = ItemPhoto.objects.filter(item__user=user, pk=photo_id).first()
+        if photo is None:
+            raise NotFound("There is no such photo.")
+        _drop_photos(ItemPhoto.objects.filter(pk=photo.pk))
+    return photo.item_id
+
+
+def _check_item(user: User, item_id: int) -> None:
+    if not InventoryItem.objects.filter(user=user, pk=item_id).exists():
+        raise NotFound(NO_ITEM)
+
+
+def _drop_photos(photos: QuerySet[ItemPhoto]) -> None:
+    """Deletes these photos, and their files once that is certain. When the photo store doesn't answer then,
+    tidy_photos deletes the files later."""
+    names = [name for key in photos.values_list("storage_key", flat=True) for name in file_names(key)]
+    photos.delete()
+    store = photo_store()
+    if names and store:
+        transaction.on_commit(lambda: store.delete(names), robust=True)
+
+
 # --- every night -----------------------------------------------------------------------
 
 
@@ -310,3 +406,19 @@ def save_daily_values(day: date) -> int:
         update_fields=["market_value", "cost_basis", "priced_items", "unpriced_items"],
     )
     return len(rows)
+
+
+def tidy_photos(now: datetime) -> int:
+    """Deletes files that no photo has, such as when the photo store didn't answer. Returns how many."""
+    store = photo_store()
+    if store is None:
+        return 0
+    # The files first, so that a photo added in between is among the rows.
+    files = store.files(KEPT)
+    keys = ItemPhoto.objects.values_list("storage_key", flat=True)
+    known = {name for key in keys for name in file_names(key)}
+    left = [name for name, saved_at in files.items() if name not in known and saved_at < now - LEFT_OVER]
+    if left and not known:
+        raise Refused(f"The database has no photos, and the photo store has {len(files)} files. Nothing was deleted.")
+    store.delete(left)
+    return len(left)

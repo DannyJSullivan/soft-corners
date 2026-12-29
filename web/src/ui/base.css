@@ -286,6 +286,9 @@ dialog {
   color: var(--text);
   overflow-y: auto;
 }
+dialog.wide {
+  width: min(1200px, calc(100vw - 24px));
+}
 dialog::backdrop {
   background: #0009;
 }
@@ -318,6 +321,9 @@ dialog form > p {
   border: 1px solid var(--divider);
   border-radius: 6px;
   background: var(--selected);
+}
+.toast button {
+  margin-left: 16px;
 }
 
 /* --- the page header --- */
@@ -445,6 +451,9 @@ dialog form > p {
   }
   dialog.full {
     height: calc(100dvh - 48px);
+  }
+  dialog.wide {
+    width: 100%;
   }
   .dialog-title {
     position: sticky;

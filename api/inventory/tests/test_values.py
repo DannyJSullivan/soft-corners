@@ -188,7 +188,7 @@ def test_what_an_estimate_cannot_be(call, add):
 
 def test_several_copies_can_get_a_value_as_they_are_added(call, main, versions, page):
     body = {"version_id": versions[GOLD], "copies": [{}, {}], "value_override": "1.25"}
-    call("POST", f"/inventory/{main.pk}/items", body)
+    call("POST", f"/inventory/{main.pk}/items", body, 201)
 
     assert page()["value"] == "2.50"
 

@@ -45,7 +45,7 @@ def main(user):
 def add(call, main, versions):
     """Adds copies, and gives the IDs of all cards so far."""
 
-    def add(version=GOLD, copies=1, status=204, **shared):
+    def add(version=GOLD, copies=1, status=201, **shared):
         body = {"version_id": versions[version], "copies": [{}] * copies, **shared}
         call("POST", f"/inventory/{main.pk}/items", body, status)
         return list(InventoryItem.objects.order_by("pk").values_list("pk", flat=True))

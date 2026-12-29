@@ -33,6 +33,10 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:?}
       API_SECRET: ${API_SECRET:?}
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-}
+      R2_ENDPOINT: &r2-endpoint ${R2_ENDPOINT:?}
+      R2_PHOTO_BUCKET: &photo-bucket ${R2_PHOTO_BUCKET:?}
+      R2_PHOTO_KEY_ID: &photo-key ${R2_PHOTO_KEY_ID:?}
+      R2_PHOTO_SECRET: &photo-secret ${R2_PHOTO_SECRET:?}
     # Only the Pi itself can connect. Tailscale Funnel passes on what Vercel sends.
     ports: ["127.0.0.1:18085:8000"]
     networks: [api]
@@ -81,6 +85,21 @@ services:
       DJANGO_SECRET_KEY: unused
     networks: [admin]
 
+  # The same timer runs this next. It deletes photo files that no card has.
+  tidy-photos:
+    <<: *app
+    profiles: [values]
+    restart: "no"
+    command: python manage.py tidy_photos
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      DJANGO_SECRET_KEY: unused
+      R2_ENDPOINT: *r2-endpoint
+      R2_PHOTO_BUCKET: *photo-bucket
+      R2_PHOTO_KEY_ID: *photo-key
+      R2_PHOTO_SECRET: *photo-secret
+    networks: [admin]
+
   # soft-corners-backup.timer runs this every night. The profile keeps `up` from starting it.
   backup:
     <<: *app
@@ -91,13 +110,31 @@ services:
       DATABASE_URL: ${DATABASE_URL:?}
       DJANGO_SECRET_KEY: unused
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:?}
-      # Only here, so the parts that visitors reach can't open the bucket.
-      R2_ENDPOINT: ${R2_ENDPOINT:?}
+      R2_ENDPOINT: *r2-endpoint
+      # Only here, so the parts that visitors reach can't open this bucket.
       R2_BACKUP_BUCKET: ${R2_BACKUP_BUCKET:?}
       R2_BACKUP_KEY_ID: ${R2_BACKUP_KEY_ID:?}
       R2_BACKUP_SECRET: ${R2_BACKUP_SECRET:?}
     # No other container can see this folder.
     volumes: ["./backups:/backups"]
+    networks: [admin]
+
+  # The same timer runs this next. It copies new photos to the Pi and never uses the database.
+  backup-photos:
+    <<: *app
+    profiles: [backup]
+    restart: "no"
+    command: python manage.py backup_photos /photos
+    environment:
+      DATABASE_URL: postgresql://unused
+      DJANGO_SECRET_KEY: unused
+      BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:?}
+      R2_ENDPOINT: *r2-endpoint
+      R2_PHOTO_BUCKET: *photo-bucket
+      # A key that can only read.
+      R2_PHOTO_KEY_ID: ${R2_PHOTO_READ_KEY_ID:?}
+      R2_PHOTO_SECRET: ${R2_PHOTO_READ_SECRET:?}
+    volumes: ["./backups/photos:/photos"]
     networks: [admin]
 
 # The Pi's firewall keeps networks with these names away from the Pi, the home network and each other.

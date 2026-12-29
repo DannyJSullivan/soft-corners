@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Puts copied photos back in R2: the ones that the bucket doesn't have, and never the removed ones.
+#   scripts/restore-photos backups/photos
+# It uses the bucket in .env, to prove that the copies work. For the live bucket:
+#   COMPOSE_ENV_FILES=.env.prod scripts/restore-photos backups/photos
+set -euo pipefail
+
+stop() { printf '%s\n' "$1" >&2; exit 1; }
+
+[[ $# -eq 1 && -d $1/photos ]] || stop 'Give the folder that holds the folder photos: scripts/restore-photos backups/photos'
+folder=$(cd "$1" && pwd)
+cd "$(dirname "$0")/.."
+
+# Typed or pasted, so the key is never saved on this computer or seen by other programs.
+read -rsp 'Private key (AGE-SECRET-KEY-...): ' key && echo >&2
+[[ $key == AGE-SECRET-KEY-* ]] || stop 'A private key starts with AGE-SECRET-KEY-.'
+
+printf '%s\n' "$key" |
+  docker compose run --rm --no-deps -T -v "$folder:/photos:ro" api python manage.py restore_photos /photos

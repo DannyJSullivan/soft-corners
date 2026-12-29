@@ -179,7 +179,7 @@ Then fit the box again on more games and update these numbers.
 
 ### Step 18. Open the site
 
-- **Build:** rate limits on sign-in and sign-up, an alert when the nightly jobs or backups fail, and open sign-up.
+- **Build:** rate limits on sign-in and sign-up, a limit on how many photo uploads one user can start, an alert when the nightly jobs or backups fail, and open sign-up.
 - **Done when:** a second backup has been restored, the pre-launch list in the terms doc is finished, and one other person has signed up and added a card without help.
 
 ## Rules for Claude Code
