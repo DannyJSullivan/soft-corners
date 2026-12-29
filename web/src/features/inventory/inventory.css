@@ -27,6 +27,41 @@
   gap: 18px;
 }
 
+.totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2.2fr;
+  align-items: center;
+  gap: 20px 24px;
+}
+.totals-panel {
+  margin-top: 24px;
+  padding: 24px;
+}
+.totals .figure {
+  font: 700 40px/1.15 'Barlow Condensed', Barlow, sans-serif;
+}
+
+.your-card {
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px;
+}
+.your-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.your-line .version > a {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.your-line + .your-line {
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+
 .item-filters {
   display: grid;
   grid-template-columns: 1.35fr repeat(4, 1fr) auto;
@@ -91,6 +126,7 @@
   align-items: center;
   gap: 4px 24px;
   min-height: 44px;
+  padding: 5px 0;
 }
 .copy-list li + li {
   border-top: 1px solid var(--divider);
@@ -349,8 +385,22 @@
     margin: 12px 0;
   }
   .phone-filters .find-box {
-    flex: 1 0 100%;
+    flex: 1 0 calc(100% - 110px); /* the rest is for Totals */
   }
+  .totals {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 16px;
+  }
+  .totals .value-chart {
+    grid-column: 1 / -1;
+  }
+  .totals .value-chart .plot {
+    height: 150px;
+  }
+  .your-card {
+    padding: 16px;
+  }
+
   .find-box input {
     width: 100%;
   }

@@ -9,6 +9,7 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `compose.yaml` | The API and admin containers |
 | `update` | Run by the Pi. Downloads, migrates and restarts |
 | `soft-corners-update.*` | Runs `update` every five minutes |
+| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart |
 | `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2 |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
@@ -87,3 +88,5 @@ R2 needs a payment method, even when everything fits in [what is free each month
 ## When something is wrong
 
 On the Pi, `journalctl -u soft-corners-update` shows each update, and `sudo docker compose logs` in the folder shows the app. An update that fails is not tried again until there is a new image. To try the same one again, run `sudo ./update --again`.
+
+`journalctl -u soft-corners-values` shows the nightly totals. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.

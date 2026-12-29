@@ -59,8 +59,19 @@
 .card-page {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   gap: 32px;
   margin: 20px 0 36px;
+}
+.card-page > .card-picture {
+  grid-row: span 2;
+}
+.card-page .yours {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 22px;
 }
 .card-page + h2 {
   margin-bottom: 12px;
@@ -134,8 +145,13 @@
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 16px;
   }
-  .card-page .card-picture {
+  .card-page > .card-picture {
+    grid-row: auto;
     width: 100%;
+  }
+  .card-page .yours {
+    grid-column: 1 / -1;
+    gap: 16px;
   }
   .catalog {
     grid-template-columns: minmax(0, 1fr);

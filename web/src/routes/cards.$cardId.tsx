@@ -6,6 +6,7 @@ import { getCard } from '../features/catalog/catalog'
 import { Marks } from '../features/catalog/Marks'
 import { VersionTable } from '../features/catalog/VersionTable'
 import { useAdding } from '../features/inventory/useAdding'
+import { YourCard } from '../features/inventory/YourCard'
 import { CardPicture } from '../ui/CardPicture'
 
 export const Route = createFileRoute('/cards/$cardId')({
@@ -26,7 +27,7 @@ const root = getRouteApi('__root__')
 function CardPage() {
   const card = Route.useLoaderData()
   const { user } = root.useLoaderData()
-  const { keeping, dialog } = useAdding(!!user, [card])
+  const { keeping, dialog, changes, changed } = useAdding(!!user, [card])
   const { versions } = card
   return (
     <main>
@@ -51,9 +52,14 @@ function CardPage() {
           {card.title && <p>{card.title}</p>}
           <p className="secondary">{card.teams.join(', ')}</p>
         </div>
+        {user && (
+          <div className="yours">
+            <YourCard key={card.id} card={card} changes={changes} onChanged={changed} />
+          </div>
+        )}
       </div>
       <h2>{versions.length === 1 ? 'One version' : `All ${versions.length} versions`}</h2>
-      <VersionTable versions={versions} keeping={keeping} />
+      <VersionTable card={card} keeping={keeping} />
       {dialog}
     </main>
   )

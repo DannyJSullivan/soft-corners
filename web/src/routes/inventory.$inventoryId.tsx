@@ -24,7 +24,8 @@ import { ItemFilters, PhoneFilters } from '../features/inventory/ItemFilters'
 import { ItemTable } from '../features/inventory/ItemTable'
 import { LineDialog } from '../features/inventory/LineDialog'
 import { NameDialog } from '../features/inventory/NameDialog'
-import { RemoveDialog } from '../features/inventory/RemoveDialog'
+import { RemoveCopies } from '../features/inventory/RemoveDialog'
+import { Totals } from '../features/inventory/Totals'
 import { count } from '../ui/cards'
 import { Dialog } from '../ui/Dialog'
 import { Pages } from '../ui/Pages'
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/inventory/$inventoryId')({
 const layout = getRouteApi('/inventory')
 
 type Open =
-  | { dialog: 'new' | 'name' | 'inventories' }
+  | { dialog: 'new' | 'name' | 'inventories' | 'totals' }
   | { dialog: 'line'; line: Line }
   | { dialog: 'edit' | 'remove'; line: Line; items: Item[] }
 
@@ -131,6 +132,11 @@ function InventoryScreen() {
         </div>
       </div>
 
+      {!phone && copies > 0 && (
+        <section className="panel totals-panel" aria-label="Totals">
+          <Totals inventory={inventory} />
+        </section>
+      )}
       {phone ? (
         <PhoneFilters
           search={search}
@@ -138,6 +144,7 @@ function InventoryScreen() {
           onChange={show}
           found={found}
           onColumns={() => setChoosing(true)}
+          onTotals={copies ? () => setOpen({ dialog: 'totals' }) : undefined}
         />
       ) : (
         <ItemFilters
@@ -215,6 +222,11 @@ function InventoryScreen() {
           </button>
         </Dialog>
       )}
+      {open?.dialog === 'totals' && (
+        <Dialog title="Totals" closeLabel="Close" onClose={close}>
+          <Totals inventory={inventory} />
+        </Dialog>
+      )}
       {open?.dialog === 'line' && <LineDialog line={open.line} desk={desk} onClose={close} {...actions} />}
 
       {open?.dialog === 'new' && (
@@ -251,9 +263,9 @@ function InventoryScreen() {
         />
       )}
       {open?.dialog === 'edit' && (
-        <EditDialog {...open} inventory={id} desk={desk} onClose={close} onSaved={done} />
+        <EditDialog {...open} desk={desk} onClose={close} onSaved={done} />
       )}
-      {open?.dialog === 'remove' && <RemoveDialog {...open} onClose={close} onRemoved={done} />}
+      {open?.dialog === 'remove' && <RemoveCopies {...open} onClose={close} onRemoved={done} />}
     </main>
   )
 }

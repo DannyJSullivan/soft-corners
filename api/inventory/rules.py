@@ -1,8 +1,10 @@
-"""Which columns the inventory has, and how the details of a card are read and written out."""
+"""Which columns the inventory has, what each condition means, and how the details of a card are read and
+written out."""
 
 import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 
 MOST_COPIES = 100  # that can be added at once
@@ -39,14 +41,15 @@ COLUMNS = {
     "sku": "SKU",
     "condition": "Condition",
     "copies": "Copies",
+    "value": "Value",
     "place": "Kept in",
     "serial": "Serial",
     "team": "Team",
 }
-# What each kind of screen shows until the user chooses. A phone has the number under the name, and the copies
-# beside it.
+# What each kind of screen shows until the user chooses. A phone has the number under the name, the copies
+# beside it, and no money.
 FIRST_COLUMNS = {
-    Screen.DESKTOP: ("number", "parallel", "sku", "condition", "copies", "place"),
+    Screen.DESKTOP: ("number", "parallel", "sku", "condition", "copies", "value", "place"),
     Screen.PHONE: ("parallel", "serial", "sku", "condition", "place"),
 }
 
@@ -65,7 +68,18 @@ def arrange(chosen: Collection[str] | None, screen: Screen) -> list[Column]:
     return [Column(key, COLUMNS[key], key in first) for key in (*first, *rest)]
 
 
-# --- grades ----------------------------------------------------------------------------
+# --- conditions and grades -------------------------------------------------------------
+
+# Every value of models.Condition, and what to look for. The words follow PSA's scale.
+CONDITION_HINTS = {
+    "mint": "Four sharp corners, clean and well centered. One tiny flaw at most, like a PSA 9 or 10.",
+    "near_mint": "A little wear on a corner or an edge when you look closely, like a PSA 7 or 8.",
+    "excellent": "Corners that start to round, or light wear on the surface, like a PSA 5 or 6.",
+    "very_good": "Rounded corners, some scuffs or one light crease, like a PSA 3 or 4.",
+    "good": "Wear all over, such as scratches, stains or several creases, like a PSA 2.",
+    "fair": "Heavy wear, dirt or creases, but nothing is missing, like a PSA 1.5.",
+    "poor": "Badly damaged, such as a heavy crease, writing or a missing piece, like a PSA 1.",
+}
 
 
 def settle_grading(changes: dict) -> dict:
@@ -77,6 +91,15 @@ def settle_grading(changes: dict) -> dict:
         return {**changes, "grade_id": None, "cert_number": None}
     if "grade_id" in changes:
         return {**changes, "cert_number": None}
+    return changes
+
+
+def settle_estimate(changes: dict, today: date) -> dict:
+    """The same changes, where a user's own value always has the day it was set, and no value has no day."""
+    changes = dict(changes)
+    day = changes.pop("value_override_on", None)
+    if "value_override" in changes:
+        changes["value_override_on"] = None if changes["value_override"] is None else day or today
     return changes
 
 
