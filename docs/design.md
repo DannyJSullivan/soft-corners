@@ -333,7 +333,7 @@ Postgres is fast enough to handle search without a separate search server. In a 
 - **One box.** “2026 topps ohtani gold /50” is split into year, brand, player, color and print run. Anything not recognized is searched as text, which includes the release’s name. Series 1, Series 2 and Update share the brand Topps, so “series 1” is what tells them apart.
 - **Filters.** Year, brand, release, set, player, team, rookie, “1st”, Pro Debut, autograph, relic, color, print run, and “only cards I own”.
 - **Results by card.** Each card appears once, and its parallels open beneath it. Otherwise one player’s base card could fill several pages.
-- **Typos.** Misspelled names are matched by similarity. “ohtni” found Shohei Ohtani in the test, after loosening Postgres’s default match level.
+- **Typos.** A word that is on no card is replaced by the most similar word that is, and the page says so. “ohtni” found Shohei Ohtani in the test, after loosening Postgres’s default match level.
 - **Player pages.** Because each player is one record, all their cards are one lookup, including leader and dual cards.
 
 ## Stack, repo and hosting

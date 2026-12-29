@@ -12,6 +12,8 @@
     "types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts && openapi-typescript src/api/auth-openapi.json -o src/api/auth-schema.d.ts"
   },
   "dependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
     "@tanstack/react-router": "^1.172.1",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

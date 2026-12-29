@@ -1,0 +1,41 @@
+/* Every color in the app. docs/design.md lists the light ones, for step 10. */
+:root {
+  color-scheme: dark;
+  --page: #23272c;
+  --panel: #2d3238;
+  --table-header: #393f47;
+  --text: #f0f2f4;
+  --text-secondary: #b8bfc7;
+  --accent: #a9c7e8;
+  --on-accent: #13222f;
+  --selected: #40536a;
+  --divider: #454c55;
+  --field-border: #7f8893;
+}
+
+/* Parallels. The API names the colors, in COLORS in api/catalog/rules.py. */
+.swatch,
+.card-picture {
+  --parallel: #b9bfc6;
+}
+[data-color='Base'] { --parallel: #ffffff; }
+[data-color='Aqua'] { --parallel: #35b5b5; }
+[data-color='Black'] { --parallel: #15181b; }
+[data-color='Blue'] { --parallel: #2a6bcb; }
+[data-color='Bronze'] { --parallel: #a5692f; }
+[data-color='Fuchsia'] { --parallel: #d42f8c; }
+[data-color='Gold'] { --parallel: #d4a31c; }
+[data-color='Green'] { --parallel: #2f9150; }
+[data-color='Lime Green'] { --parallel: #8fce3a; }
+[data-color='Magenta'] { --parallel: #c2247a; }
+[data-color='Orange'] { --parallel: #e8771c; }
+[data-color='Pink'] { --parallel: #f08cb8; }
+[data-color='Platinum'] { --parallel: #dfe3e6; }
+[data-color='Purple'] { --parallel: #7c49b5; }
+[data-color='Red'] { --parallel: #cc2626; }
+[data-color='Rose Gold'] { --parallel: #d99a8b; }
+[data-color='Silver'] { --parallel: #b9bfc6; }
+[data-color='Teal'] { --parallel: #1f8a8a; }
+[data-color='White'] { --parallel: #ffffff; }
+[data-color='Yellow'] { --parallel: #f0d02e; }
+[data-color='One of one'] { --parallel: #8a6a1c; --stripe: #f1d57a; }
