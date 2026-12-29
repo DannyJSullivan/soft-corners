@@ -6,6 +6,7 @@ fields they cover say db_constraint=False. people/models.py explains db_index=Fa
 """
 
 from django.conf import settings
+from django.contrib.postgres.functions import RandomUUID
 from django.db import models
 from django.db.models import Q
 
@@ -35,11 +36,14 @@ class Purchase(models.Model):
     # Everything paid, with tax and shipping.
     total_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
+    # What an exported file calls it. Unlike the primary key, it stays the same when the file is imported again.
+    permanent_id = models.UUIDField(db_default=RandomUUID(), editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "purchase"
         constraints = [
+            models.UniqueConstraint(fields=["user", "permanent_id"], name="purchase_permanent_id_key"),
             models.UniqueConstraint(fields=["id", "user"], name="purchase_id_user_key"),
             models.CheckConstraint(condition=Q(total_cost__gte=0), name="purchase_total_cost_check"),
         ]
@@ -88,11 +92,13 @@ class InventoryItem(models.Model):
     value_override_on = models.DateField(null=True, blank=True)
     storage_location = models.CharField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
+    permanent_id = models.UUIDField(db_default=RandomUUID(), editable=False)  # like the one of a purchase
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "inventory_item"
         constraints = [
+            models.UniqueConstraint(fields=["user", "permanent_id"], name="inventory_item_permanent_id_key"),
             models.UniqueConstraint(
                 fields=["user", "sku"], condition=Q(sku__isnull=False), name="one_sku_per_user"
             ),
@@ -145,15 +151,23 @@ class PhotoSide(models.TextChoices):
 
 
 class ItemPhoto(models.Model):
+    """One photo of one physical card. rules/photos.py says which two files it has."""
+
     item = models.ForeignKey(InventoryItem, models.CASCADE)
-    side = models.CharField(choices=PhotoSide)
+    side = models.CharField(choices=PhotoSide)  # other = a close-up
     storage_key = models.CharField()
+    size = models.IntegerField()  # of both files, in bytes
+    created_at = models.DateTimeField(auto_now_add=True)
     sort_order = models.SmallIntegerField(default=0)
 
     class Meta:
         db_table = "item_photo"
         constraints = [
             models.CheckConstraint(condition=Q(side__in=PhotoSide.values), name="item_photo_side_check"),
+            models.UniqueConstraint(fields=["storage_key"], name="item_photo_storage_key_key"),
+            models.UniqueConstraint(
+                fields=["item", "side"], condition=~Q(side=PhotoSide.OTHER), name="one_front_and_back_per_item"
+            ),
         ]
 
 

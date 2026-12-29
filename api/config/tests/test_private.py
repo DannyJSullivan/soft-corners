@@ -7,12 +7,14 @@ import json
 from dataclasses import dataclass, field
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
 
 from accounts.models import Role
 from config.api import api
-from inventory.models import Inventory, InventoryItem, InventoryValue, Purchase
+from conftest import jpeg
+from inventory.models import Inventory, InventoryItem, InventoryValue, ItemPhoto, Purchase
 from pricing.models import PricePoint, PriceSource
 
 pytestmark = pytest.mark.django_db
@@ -27,16 +29,22 @@ class Call:
     body: dict | None = None
     # What a stranger gets. 404 = the call names something of the owner's.
     stranger: int = 404
-    bad: dict = field(default_factory=dict)  # the path or body of a request that is refused with 422
+    bad: dict = field(default_factory=dict)  # the path, body or file of a request that is refused with 422
+    file: str | None = None  # sent instead of a body
 
 
 ITEMS = {"items": ["ITEM"]}
+UPLOAD = "0123456789abcdef" * 2
+CARDS = "Inventory,Release,Set,Card number,SKU\nMine,2026 Brand Series 1,Base Set,1,SECRET-1"
 CALLS = {
     "save_theme": Call("PUT", "/account/theme", {"theme": "light"}, 204, {"body": {"theme": "pink"}}),
     "save_grading_fees": Call("PUT", "/account/grading-fees", {"count": False}, 204, {"body": {"count": "x"}}),
     "get_overview": Call("GET", "/inventory", stranger=200),
     "create_inventory": Call("POST", "/inventory", {"name": "Main"}, 201, {"body": {"name": " "}}),
     "save_columns": Call("PUT", "/inventory/columns", {"columns": ["sku"]}, 204, {"body": {"columns": ["no"]}}),
+    "export_cards": Call("GET", "/inventory/export", stranger=200),
+    "preview_import": Call("POST", "/inventory/import/preview", None, 200, {"file": None}, CARDS),
+    "import_cards": Call("POST", "/inventory/import", None, 200, {"file": None}, CARDS),
     "owned_versions": Call("GET", "/inventory/owned?card=CARD", None, 200, {"path": "/inventory/owned"}),
     "rename_inventory": Call("PATCH", "/inventory/INVENTORY", {"name": "Mine"}, bad={"body": {}}),
     "delete_inventory": Call("DELETE", "/inventory/EMPTY"),
@@ -51,6 +59,15 @@ CALLS = {
         bad={"body": {"sold_on": "2026-06-14", "sales": []}},
     ),
     "undo_sale": Call("POST", "/inventory/items/undo-sale", ITEMS, bad={"body": {"items": []}}),
+    "get_photos": Call("GET", "/inventory/items/ITEM/photos"),
+    "start_upload": Call(
+        "POST", "/inventory/items/ITEM/photos/upload", {"size": 9, "small_size": 9}, bad={"body": {"size": 10**9}}
+    ),
+    "add_photo": Call(
+        "POST", "/inventory/items/ITEM/photos", {"upload": UPLOAD, "side": "front"},
+        bad={"body": {"upload": "../../2/a", "side": "front"}},
+    ),
+    "remove_photo": Call("DELETE", "/inventory/photos/PHOTO"),
     "get_purchases": Call("GET", "/inventory/purchases", stranger=200),
     "get_purchase": Call("GET", "/inventory/purchases/PURCHASE"),
     "update_purchase": Call(
@@ -68,7 +85,7 @@ CALLS = {
 
 
 @pytest.fixture
-def ids(user, versions):
+def ids(user, versions, store):
     version = versions["1", "Gold Foil"]
     main, empty = (Inventory.objects.create(user=user, name=name) for name in ("Main", "Secret name"))
     purchase = Purchase.objects.create(user=user, source="Secret seller", total_cost=5)
@@ -83,7 +100,10 @@ def ids(user, versions):
         owner=user, variant_id=version, source=PriceSource.objects.get(code="manual"), price=5,
         as_of="2026-06-14", source_url="https://secret.example/1",
     )  # fmt: skip
-    return {"SALE": sale.pk, "PURCHASE": purchase.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
+    photo = ItemPhoto.objects.create(item=item, side="back", storage_key=f"photos/{user.pk}/secret", size=9)
+    store.put(f"incoming/{user.pk}/{UPLOAD}.jpg", jpeg())
+    store.put(f"incoming/{user.pk}/{UPLOAD}-small.jpg", jpeg(480, 360))
+    return {"PHOTO": photo.pk, "SALE": sale.pk, "PURCHASE": purchase.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
 
 
 @pytest.fixture
@@ -93,6 +113,9 @@ def send(ids):
         body = "" if body is None else json.dumps(body)
         for name, pk in ids.items():
             path, body = path.replace(name, str(pk)), body.replace(f'"{name}"', str(pk))
+        if call.file:
+            file = changed.get("file", call.file)
+            return browser.post(f"/api{path}", {"file": SimpleUploadedFile("cards.csv", file.encode())} if file else {})
         return browser.generic(call.method, f"/api{path}", body, content_type="application/json")
 
     return send
@@ -104,8 +127,11 @@ def signed_in(user, **options):
     return browser
 
 
+MODELS = (Inventory, InventoryItem, Purchase, PricePoint, ItemPhoto)
+
+
 def everything():
-    return [list(model.objects.order_by("pk").values()) for model in (Inventory, InventoryItem, Purchase, PricePoint)]
+    return [list(model.objects.order_by("pk").values()) for model in MODELS]
 
 
 def test_every_call_is_listed():
@@ -124,7 +150,10 @@ def test_a_stranger_cannot_read_or_change_anything(name, send, other_user, user)
 
     assert response.status_code == CALLS[name].stranger, response.content
     assert b"ecret" not in response.content and b"SECRET" not in response.content
-    owners = [[row for row in rows if user.pk in (row.get("user_id"), row.get("owner_id"))] for rows in everything()]
+    owners = [
+        [row for row in rows if "item_id" in row or user.pk in (row.get("user_id"), row.get("owner_id"))]
+        for rows in everything()
+    ]
     assert owners == before
     user.refresh_from_db()
     assert user.preferences == {}
@@ -137,7 +166,7 @@ def test_a_stranger_gets_the_same_answer_as_for_something_missing(name, send, ot
     browser = signed_in(other_user)
     theirs = send(browser, CALLS[name])
 
-    ids.update({"INVENTORY": 10**9, "EMPTY": 10**9, "ITEM": 10**9, "SALE": 10**9, "PURCHASE": 10**9})
+    ids.update({"INVENTORY": 10**9, "EMPTY": 10**9, "ITEM": 10**9, "SALE": 10**9, "PURCHASE": 10**9, "PHOTO": 10**9})
 
     missing = send(browser, CALLS[name])
     assert (missing.status_code, missing.content) == (theirs.status_code, theirs.content)
@@ -210,7 +239,7 @@ def test_a_sku_that_someone_else_uses_is_free(ids, other_user, client):
 
     response = client.post(f"/api/inventory/{mine.pk}/items", body, content_type="application/json")
 
-    assert response.status_code == 204
+    assert response.status_code == 201
 
 
 def test_an_admin_is_a_stranger_too(ids, other_user, send):

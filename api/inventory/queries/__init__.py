@@ -1,5 +1,6 @@
 """Every read of what people own. Each one looks only at the rows of the user it is given."""
 
+from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -31,7 +32,8 @@ from accounts.models import COUNT_GRADING_FEES, User
 from catalog.models import CardPerson, CardTeam, GraderGrade
 from catalog.queries import CardInfo, Option, Version, get_versions
 from catalog.rules import grade_name, plain_words, slab_url
-from inventory.models import Condition, Inventory, InventoryItem, InventoryValue, Purchase
+from inventory.models import Condition, Inventory, InventoryItem, InventoryValue, ItemPhoto, PhotoSide, Purchase
+from inventory.ports import PhotoStore, photo_store
 from inventory.rules import (
     CARD,
     CONDITION_HINTS,
@@ -44,10 +46,11 @@ from inventory.rules import (
     sku_order,
     sku_text,
 )
+from inventory.rules.photos import LONG_SIDE, MOST_BYTES, MOST_PHOTOS, SMALL_SIDE, file_names
 from people.models import Team
 from people.queries import norm
 from pricing.queries import newest_sale
-from shared.errors import NotFound
+from shared.errors import NotFound, Refused
 
 PAGE_SIZES = {"table": 50, "binder": 9}  # lines, not copies. A binder page has nine pockets.
 GRADED, RAW = "graded", "raw"
@@ -57,6 +60,7 @@ CHART_DAYS = timedelta(days=365)
 MOST_PURCHASES = 100  # to pick from
 
 NO_PURCHASE = "There is no such purchase."
+NO_ITEM = "One of these cards is not in your inventories."
 
 
 def _owned(user: User, show: str = "owned") -> QuerySet[InventoryItem]:
@@ -115,6 +119,7 @@ class Overview:
     columns: list[Column]
     phone_columns: list[Column]
     conditions: list[ConditionOption]
+    takes_photos: bool
 
 
 def get_overview(user: User) -> Overview:
@@ -127,6 +132,7 @@ def get_overview(user: User) -> Overview:
         columns=_columns(user, Screen.DESKTOP),
         phone_columns=_columns(user, Screen.PHONE),
         conditions=[ConditionOption(value, value.label.capitalize(), CONDITION_HINTS[value]) for value in Condition],
+        takes_photos=photo_store() is not None,
     )
 
 
@@ -195,6 +201,8 @@ class Item:
     sold_price: Decimal | None
     selling_costs: Decimal | None
     profit: Decimal | None
+    photos: int
+    picture: str | None  # a small one: its front, or else its first photo. The link stops working after a while
 
 
 @dataclass(frozen=True)
@@ -413,6 +421,8 @@ def _describe(user: User, lines: list[dict]) -> list[Line]:
     found = found.filter(pk__in=ids).select_related("grade__grader", "purchase") if ids else ()
     items = {item.pk: item for item in found}
     versions = get_versions({line["variant_id"] for line in lines}) if lines else {}
+    store = photo_store()
+    photos = _photo_keys(ids) if store and ids else {}
     described = []
     for line in lines:
         # A copy that was removed a moment ago is in the line, and no longer among the items.
@@ -466,6 +476,8 @@ def _describe(user: User, lines: list[dict]) -> list[Line]:
                         sold_price=item.sold_price,
                         selling_costs=item.selling_costs,
                         profit=item.profit,
+                        photos=len(keys := photos.get(item.pk, ())),
+                        picture=store.link(file_names(keys[0])[1]) if keys else None,
                     )
                     for item in copies
                 ],
@@ -492,6 +504,62 @@ def _options(items: QuerySet[InventoryItem]) -> ItemOptions:
         parallels=sorted(parallels.values(), key=lambda p: (not p.is_base, p.name.casefold())),
         grades=[Option(pk, grade_name(code, label)) for pk, code, label in grades],
     )
+
+
+# --- photos ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Photo:
+    id: int
+    side: PhotoSide
+    url: str  # both links stop working after a while
+    small_url: str
+
+
+@dataclass(frozen=True)
+class PhotoLimits:
+    photos: int  # of one card
+    long_side: int  # pixels
+    small_side: int
+    bytes: int  # of one file
+
+
+@dataclass(frozen=True)
+class CardPhotos:
+    photos: list[Photo]  # the front, the back, then the close-ups
+    limits: PhotoLimits
+
+
+def needed_store() -> PhotoStore:
+    store = photo_store()
+    if store is None:
+        raise Refused("This site doesn’t take photos yet.")
+    return store
+
+
+def get_photos(user: User, item_id: int) -> CardPhotos:
+    """The photos of one physical card, sold or not."""
+    store = needed_store()
+    if not _owned(user, "all").filter(pk=item_id).exists():
+        raise NotFound(NO_ITEM)
+    photos = []
+    for photo in _in_order(ItemPhoto.objects.filter(item=item_id)):
+        large, small = file_names(photo.storage_key)
+        photos.append(Photo(photo.pk, PhotoSide(photo.side), store.link(large), store.link(small)))
+    return CardPhotos(photos, PhotoLimits(MOST_PHOTOS, LONG_SIDE, SMALL_SIDE, MOST_BYTES))
+
+
+def _in_order(photos: QuerySet[ItemPhoto]) -> QuerySet[ItemPhoto]:
+    sides = Case(*(When(side=side, then=n) for n, side in enumerate(PhotoSide)), output_field=IntegerField())
+    return photos.order_by(sides, "pk")
+
+
+def _photo_keys(item_ids: Collection[int]) -> dict[int, list[str]]:
+    keys = defaultdict(list)
+    for item, key in _in_order(ItemPhoto.objects.filter(item__in=item_ids)).values_list("item", "storage_key"):
+        keys[item].append(key)
+    return keys
 
 
 # --- purchases -------------------------------------------------------------------------

@@ -94,7 +94,7 @@ price\_point · A raw copy, one source, one day
 | `inventory` | One named collection. Each user can have several. |
 | `purchase` | One time you paid: a single card, a lot or a box. Holds the date, seller and total, each of them optional. |
 | `inventory_item` | One physical card, in exactly one inventory |
-| `item_photo` | One photo. The picture itself is in file storage. |
+| `item_photo` | One photo of one physical card: its front, its back or a close-up. A large and a small file of it are in file storage. |
 | `inventory_value` | What an inventory was worth on one day |
 
 ### Prices
@@ -157,10 +157,10 @@ soft-corners/
     catalog/         releases, sets, cards, parallels, search
     importing/       set sheets, review, publish
     pricing/         price sources and saved prices
-    inventory/       inventories, owned cards, photos, daily values
+    inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
     integrations/    natstat/  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py, and the commands that load people, rosters and set sheets and match names
+    jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py and numbers.py
   web/src/
     routes/          one file per page, which puts features together
@@ -204,21 +204,29 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How a card’s name is written out, and how releases, sets and cards are ordered and told apart | `catalog/rules.py` |
 | How a search is read, a parallel’s color and finish, and the print run groups | `catalog/rules.py` |
 | Which cards a search finds, and their order | `search_cards` in `catalog/queries.py` |
-| What a card cost you, with or without grading fees, and the profit on it | `_costed` in `inventory/queries.py`, because the database sorts by it and adds it up. The page, the totals and the nightly job all use it. |
-| How a purchase or a sale is split to the cent, and what is left of a total | `split`, `shares` and `not_given` in `inventory/rules.py` |
+| What a card cost you, with or without grading fees, and the profit on it | `_costed` in `inventory/queries/`, because the database sorts by it and adds it up. The page, the totals and the nightly job all use it. |
+| How a purchase or a sale is split to the cent, and what is left of a total | `split`, `shares` and `not_given` in `inventory/rules/` |
 | When a purchase is split again, and when it is deleted | `_split_again` in `inventory/services.py` |
-| What the “Show” filter offers, and which cards count as yours | `SHOWS` in `inventory/queries.py` |
+| What the “Show” filter offers, and which cards count as yours | `SHOWS` in `inventory/queries/` |
 | What a sale of cards looks like to a service | `CardSale` in `inventory/ports.py` |
 | Whether grading fees count | `COUNT_GRADING_FEES` in `accounts/models.py`. It comes with the session check. |
 | When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
-| Which inventory columns exist, and which a computer and a phone start with | `inventory/rules.py`. The web app asks the API for the lists. |
-| How a line’s SKUs and serial numbers are written, and what changes when a card becomes graded or raw | `inventory/rules.py` |
-| Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries.py` |
-| What each condition means | `CONDITION_HINTS` in `inventory/rules.py` |
+| Which inventory columns exist, and which a computer and a phone start with | `inventory/rules/`. The web app asks the API for the lists. |
+| How a line’s SKUs and serial numbers are written, and what changes when a card becomes graded or raw | `inventory/rules/` |
+| Which owned cards fit the filters, which copies share a line, and how lines are sorted | `get_inventory` in `inventory/queries/` |
+| What each condition means | `CONDITION_HINTS` in `inventory/rules/` |
 | Which saved sale sets a card’s value | `newest_sale` in `pricing/queries.py` |
-| What a card is worth: your estimate first, then that sale | `_valued` in `inventory/queries.py`. The page, the totals and the nightly job all use it. |
-| Which day an estimate gets | `settle_estimate` in `inventory/rules.py` |
+| What a card is worth: your estimate first, then that sale | `_valued` in `inventory/queries/`. The page, the totals and the nightly job all use it. |
+| Which day an estimate gets | `settle_estimate` in `inventory/rules/` |
+| The columns of the CSV file, how each cell is written and read, how large a file can be, and which slab numbers look too short | `inventory/rules/csv_file.py`. `csvFiles.ts` in the web app repeats the 4 MB, to refuse a file before it is sent. |
+| Which rows of a file are added | `read_cards` in `inventory/queries/csv_files.py`. The preview and the import both use it. |
+| Which card and parallel the names in a file mean | `find_versions` in `catalog/queries.py` |
+| How many photos a card can have, how large they are, where their files go, and what a photo file may hold | `inventory/rules/photos.py`. The web app asks the API for the limits. |
+| How a photo is made smaller, and loses its location | `photos.ts` in `web/src/features/inventory/`. The API checks the result and refuses anything else. |
+| What the app needs from the place that keeps photos | `PhotoStore` in `inventory/ports.py`. `config/photos.py` connects R2 to it. |
+| How long the links to a photo work | `integrations/file_storage/r2.py` |
+| Which photo stands for a card in lists | `_in_order` in `inventory/queries/` for one copy, and `linePicture` in `inventory.ts` for a line of copies |
 | Whether a day is still to come, wherever the user is | `shared/dates.py` |
 | The largest amount of money, and how many decimals it has | `Money` in `shared/numbers.py` |
 | Which site a sale’s link leads to | `pricing/rules.py` |
@@ -256,9 +264,9 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. Start with 10 PM, 1 AM, 4 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
-- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The backup runs five minutes later, so the database wakes once for both, and the backup has the new totals.
+- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The backup runs five minutes later, so the database wakes once for both, and the backup has the new totals. Right after the totals, `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
-- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31.
+- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 
 **When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.
@@ -271,3 +279,29 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 - **Grading fees.** Each card has a grading cost. A setting on the account decides whether it counts toward what the card cost. It starts switched on. A grading cost without a purchase price isn’t a cost, because the total would look complete when it isn’t.
 - **Sold cards.** They stay in their inventory with the sale date, price and fees. The inventory page hides them until the user changes the “Show” filter. Copies sold together can share one price, which is split to the cent, or have a price each. A sold card has no value and no place, but its row keeps both in case the sale is undone. Sold copies have lines of their own.
 - **Two changes at once.** A change to a user’s cards first locks that user’s row, so two of them can’t both split the same lot.
+
+## How photos work
+
+A photo is there to record a card's condition before it is put away. Each physical card can have ten: one front, one back and close-ups.
+
+1. **Shrink.** The browser draws the picture again, at most 2,000 pixels long, and a small copy of 480 for lists. That leaves out the location, the time and the kind of phone. The original isn't kept.
+2. **Send.** The API gives two links that each take one JPEG of an exact size for five minutes. The browser sends the files straight to R2, into the folder `incoming/`.
+3. **Check.** The API reads both files back. It refuses a file with any part that a picture doesn't need, so a changed browser can't store a location either.
+4. **Keep.** Only then does it move them to `photos/` and add the row. A new front or back replaces the old one.
+
+- **Private.** The bucket has no public address. The API makes links that stop working after 10 to 15 minutes, and only for the owner's cards.
+- **Removing.** The files go as soon as the row is gone. If R2 doesn't answer then, `tidy_photos` deletes them a night or two later. It refuses to delete anything when the database has no photos at all, in case that database is new or half restored.
+- **Room.** New photos stop at 8 GB for everyone together, because R2 is free up to 10 GB. Uploads that were never finished don't count toward it, and R2 deletes them after a day.
+- **Without a bucket,** the app works and offers no photos.
+
+## How the CSV file works
+
+One file holds every card in every inventory, sold ones too, with one row per physical card. Photos, saved sales, the value chart and empty inventories aren't in it.
+
+- **The file survives a spreadsheet.** Slab numbers, SKUs and card numbers are written as `="0012345678"`, which a spreadsheet shows as text and leaves alone. Without that, it drops the zeros in front or turns 3-2 into a day. The import reads them with or without it.
+- **Nothing is added twice.** Every card and purchase has a `permanent_id`, which the file holds. A card that is already here stays as it is, whatever the file says. A row that someone wrote by hand has no ID, so it gets one worked out from what it says. The same file then adds nothing the second time, and two equal rows are two copies.
+- **Cards are found by name.** The release, set, card number, variation and parallel must all match the catalog. Capitals don't matter, and neither does punctuation in a release or a set. The import never guesses.
+- **A preview comes first.** It says how many cards are new, which inventories get them and what is wrong with a row. Rows with a problem are left out, and the rest can still be added. The import checks everything again and saves it in one transaction.
+- **Warnings.** A Beckett number with fewer than 10 digits has probably lost its zeros. The card is still added.
+- **Purchases.** Cards with the same purchase ID were bought together. A share that isn't an even split counts as typed.
+- **Limits.** A file can have 4 MB and 20,000 cards, which is below the 4.5 MB that Vercel's own functions take. It names no limit for requests that it passes on to the Pi. An export has no limit, so one with more cards has to be split before it can be imported.

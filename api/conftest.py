@@ -2,6 +2,7 @@
 
 import importlib
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -12,9 +13,65 @@ from catalog.models import Card, CardSet, CardVariant, Manufacturer, Parallel, R
 from catalog.ports import NewCard, NewParallel, NewPerson, NewRelease, NewSet
 from catalog.services import add_release
 from config import settings as api_settings
+from inventory.ports import StoredFile
 from people.models import Category, Franchise, Person, Team
 
 ADMIN_ORIGIN = "https://admin.example"
+
+
+def jpeg_part(kind, body):
+    return bytes((0xFF, kind)) + (len(body) + 2).to_bytes(2) + body
+
+
+def jpeg(width=2000, height=1500, extra=b""):
+    """The parts of a JPEG without a real picture in it. `extra` goes in front, where cameras put their notes."""
+    tables = jpeg_part(0xDB, b"\0" * 65) + jpeg_part(0xC4, b"\0" * 20)
+    frame = jpeg_part(0xC0, b"\x08" + height.to_bytes(2) + width.to_bytes(2) + b"\x01\x01\x11\0")
+    return b"\xff\xd8" + extra + tables + frame + jpeg_part(0xDA, b"\x01\x01\0\0\x3f\0") + b"\x12\x34\xff\xd9"
+
+
+GPS = jpeg_part(0xE1, b"Exif\0\0MM\0*\0\0\0\x08 GPS 39.7559 N, 104.9942 W")
+
+
+class FakeStore:
+    """Keeps photos in memory. `saved` has each file's bytes by its name."""
+
+    def __init__(self):
+        self.saved, self.times = {}, {}
+
+    def put(self, name, body, time=None):
+        self.saved[name], self.times[name] = body, time or datetime.now(UTC)
+
+    def save_photo(self, name, body):
+        self.put(name, body)
+
+    def upload_link(self, name, size):
+        return f"https://store.example/{name}?size={size}"
+
+    def link(self, name):
+        return f"https://store.example/{name}?view"
+
+    def read(self, name):
+        body = self.saved.get(name)
+        return None if body is None else StoredFile(name, str(hash(body)), body)
+
+    def move(self, file, name):
+        self.put(name, self.saved.pop(file.name))
+
+    def delete(self, names):
+        for name in names:
+            self.saved.pop(name, None)
+
+    def files(self, folder):
+        return {name: self.times[name] for name in self.saved if name.startswith(f"{folder}/")}
+
+
+@pytest.fixture(autouse=True)
+def store(monkeypatch):
+    """Every test gets this, so that none can reach the real bucket, even where its settings are filled in."""
+    fake = FakeStore()
+    monkeypatch.setattr("config.photos.photo_store", lambda: fake)
+    return fake
 
 
 @contextmanager

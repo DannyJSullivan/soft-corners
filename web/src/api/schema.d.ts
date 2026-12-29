@@ -158,6 +158,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Cards
+         * @description A CSV file. The web app's link gives it its name, with the day where the user is.
+         */
+        get: operations["export_cards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Cards */
+        post: operations["import_cards"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Import */
+        post: operations["preview_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items": {
         parameters: {
             query?: never;
@@ -226,6 +280,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/items/{item_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Photos */
+        get: operations["get_photos"];
+        put?: never;
+        /** Add Photo */
+        post: operations["add_photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/items/{item_id}/photos/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Upload */
+        post: operations["start_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/lines": {
         parameters: {
             query?: never;
@@ -255,6 +344,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Photo
+         * @description Answers with the photos that the card still has.
+         */
+        delete: operations["remove_photo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -414,6 +523,12 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** CardPhotos */
+        CardPhotos: {
+            limits: components["schemas"]["PhotoLimits"];
+            /** Photos */
+            photos: components["schemas"]["Photo"][];
+        };
         /** CardPlayer */
         CardPlayer: {
             /** Id */
@@ -547,6 +662,15 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** FileInventory */
+        FileInventory: {
+            /** Cards */
+            cards: number;
+            /** Is New */
+            is_new: boolean;
+            /** Name */
+            name: string;
+        };
         /** FilterOptions */
         FilterOptions: {
             /** Colors */
@@ -578,6 +702,25 @@ export interface components {
         Hello: {
             /** Message */
             message: string;
+        };
+        /** ImportPreview */
+        ImportPreview: {
+            /** Adds */
+            adds: number;
+            /** Already Here */
+            already_here: number;
+            /** Inventories */
+            inventories: components["schemas"]["FileInventory"][];
+            /** Notes */
+            notes: string[];
+            /** Problem Count */
+            problem_count: number;
+            /** Problems */
+            problems: components["schemas"]["RowNote"][];
+            /** Warning Count */
+            warning_count: number;
+            /** Warnings */
+            warnings: components["schemas"]["RowNote"][];
         };
         /** InventoryName */
         InventoryName: {
@@ -644,6 +787,10 @@ export interface components {
             notes: string | null;
             /** Paid */
             paid: string | null;
+            /** Photos */
+            photos: number;
+            /** Picture */
+            picture: string | null;
             /** Profit */
             profit: string | null;
             purchase: components["schemas"]["PurchaseSummary"] | null;
@@ -791,6 +938,12 @@ export interface components {
             /** Version Id */
             version_id: number;
         };
+        /** NewPhoto */
+        NewPhoto: {
+            side: components["schemas"]["PhotoSide"];
+            /** Upload */
+            upload: string;
+        };
         /** NewSale */
         NewSale: {
             /** Grade Id */
@@ -826,6 +979,8 @@ export interface components {
             phone_columns: components["schemas"]["Column"][];
             /** Places */
             places: string[];
+            /** Takes Photos */
+            takes_photos: boolean;
         };
         /** OwnedVersion */
         OwnedVersion: {
@@ -846,6 +1001,54 @@ export interface components {
             is_base: boolean;
             /** Name */
             name: string;
+        };
+        /** Photo */
+        Photo: {
+            /** Id */
+            id: number;
+            side: components["schemas"]["PhotoSide"];
+            /** Small Url */
+            small_url: string;
+            /** Url */
+            url: string;
+        };
+        /** PhotoLimits */
+        PhotoLimits: {
+            /** Bytes */
+            bytes: number;
+            /** Long Side */
+            long_side: number;
+            /** Photos */
+            photos: number;
+            /** Small Side */
+            small_side: number;
+        };
+        /**
+         * PhotoSide
+         * @enum {string}
+         */
+        PhotoSide: "front" | "back" | "other";
+        /**
+         * PhotoSizes
+         * @description In bytes. The links then take files of exactly these sizes.
+         */
+        PhotoSizes: {
+            /** Size */
+            size: number;
+            /** Small Size */
+            small_size: number;
+        };
+        /**
+         * PhotoUpload
+         * @description Two addresses that each take one JPEG of the size that was asked for, for a few minutes.
+         */
+        PhotoUpload: {
+            /** Small Url */
+            small_url: string;
+            /** Upload */
+            upload: string;
+            /** Url */
+            url: string;
         };
         /**
          * PrintRun
@@ -930,6 +1133,15 @@ export interface components {
             name: string;
             /** Sets */
             sets: components["schemas"]["Option"][];
+        };
+        /** RowNote */
+        RowNote: {
+            /** Card */
+            card: string;
+            /** Row */
+            row: number;
+            /** Text */
+            text: string;
         };
         /**
          * SaleOfItems
@@ -1316,6 +1528,84 @@ export interface operations {
             };
         };
     };
+    export_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    import_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+        };
+    };
+    preview_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+        };
+    };
     edit_items: {
         parameters: {
             query?: never;
@@ -1404,6 +1694,80 @@ export interface operations {
             };
         };
     };
+    get_photos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPhotos"];
+                };
+            };
+        };
+    };
+    add_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPhoto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPhotos"];
+                };
+            };
+        };
+    };
+    start_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoSizes"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUpload"];
+                };
+            };
+        };
+    };
     owned_lines: {
         parameters: {
             query: {
@@ -1444,6 +1808,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnedVersion"][];
+                };
+            };
+        };
+    };
+    remove_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPhotos"];
                 };
             };
         };
@@ -1605,12 +1991,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ItemList"];
+                };
             };
         };
     };

@@ -1,5 +1,5 @@
 [Unit]
-Description=Save what every Soft Corners inventory is worth today
+Description=Save what every Soft Corners inventory is worth today, and tidy up its photos
 Wants=network-online.target
 After=docker.service network-online.target
 
@@ -8,4 +8,5 @@ Type=oneshot
 # install fills in the folder.
 WorkingDirectory=FOLDER
 ExecStart=/usr/bin/docker compose run --rm --no-deps -T values
+ExecStart=/usr/bin/docker compose run --rm --no-deps -T tidy-photos
 TimeoutStartSec=10min

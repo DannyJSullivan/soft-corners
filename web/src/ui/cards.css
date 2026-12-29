@@ -28,6 +28,10 @@
   border-radius: 5%;
   outline: 1px solid var(--divider);
 }
+img.card-picture {
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+}
 .card-name {
   display: flex;
   align-items: center;

@@ -7,7 +7,7 @@ import { money } from '../../ui/money'
 import { Swatch } from '../../ui/Swatch'
 import { Worth } from '../../ui/Worth'
 import { Copies, type CopyActions } from './Copies'
-import { type Column, conditionName, daysName, type Desk, type Line, lineKey, priceSource } from './inventory'
+import { type Column, conditionName, daysName, type Desk, type Line, lineKey, linePicture, priceSource } from './inventory'
 
 type Props = CopyActions & {
   lines: Line[]
@@ -164,7 +164,7 @@ function LineRow({ line, shown, desk, ...actions }: LineProps & CopyActions) {
       <tr>
         <td>
           <div className="card-name">
-            <CardPicture card={card} version={line.version} width={34} />
+            <CardPicture card={card} version={line.version} photo={linePicture(line)} width={34} />
             <div>
               <Link to="/cards/$cardId" params={{ cardId: String(card.id) }}>
                 {card.name}

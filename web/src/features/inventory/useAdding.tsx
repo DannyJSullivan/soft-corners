@@ -15,8 +15,13 @@ import {
   usualInventory,
 } from './inventory'
 import { NameDialog } from './NameDialog'
+import { PhotoDialog, type PhotographedCopy } from './PhotoDialog'
 
 type Card = CardInfo & { versions: Version[]; version_count: number }
+type Added = { card: Card; version: Version; copies: PhotographedCopy[] }
+
+const SHOWN = 5000 // milliseconds
+const SHOWN_WITH_BUTTON = 15_000
 
 /** Lets a page add its cards to an inventory: what the user owns of them, and the dialog to draw. A page that
  * changes them in another way calls `changed`. */
@@ -24,7 +29,8 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
   const [owned, setOwned] = useState<Map<number, Owned>>(new Map())
   const [changes, setChanges] = useState(0)
   const [adding, setAdding] = useState<{ card: Card; version?: Version; desk: Desk }>()
-  const [added, setAdded] = useState<string>()
+  const [added, setAdded] = useState<{ text: string; toPhotograph?: Added }>()
+  const [photographing, setPhotographing] = useState<Added>()
   const { busy, problem, run } = useAction()
   const refresh = useRefresh()
 
@@ -42,7 +48,7 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
 
   useEffect(() => {
     if (!added) return
-    const timer = setTimeout(() => setAdded(undefined), 5000)
+    const timer = setTimeout(() => setAdded(undefined), added.toPhotograph ? SHOWN_WITH_BUTTON : SHOWN)
     return () => clearTimeout(timer)
   }, [added])
 
@@ -64,7 +70,7 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
   }
   const close = () => setAdding(undefined)
   const inventory = adding && usualInventory(adding.desk.overview.inventories)
-  const message = busy ? 'One moment…' : (problem ?? added)
+  const message = busy ? 'One moment…' : (problem ?? added?.text)
 
   return {
     changes,
@@ -72,7 +78,27 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
     keeping: { owned, add, choose: (card: { id: number }) => choose(card) },
     dialog: (
       <>
-        <div role="status">{message && <p className="toast">{message}</p>}</div>
+        <div role="status">
+          {message && (
+            <div className="toast">
+              {message}
+              {message === added?.text && added.toPhotograph && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotographing(added.toPhotograph)
+                    setAdded(undefined)
+                  }}
+                >
+                  Add photos
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {photographing && (
+          <PhotoDialog {...photographing} onChanged={changed} onClose={() => setPhotographing(undefined)} />
+        )}
         {adding && !inventory && (
           <NameDialog
             title="Name your first inventory"
@@ -92,10 +118,11 @@ export function useAdding(signedIn: boolean, cards: Card[]) {
             owned={owned}
             inventory={inventory}
             onClose={close}
-            onAdded={(id, text) => {
+            onAdded={(id, text, version, copies) => {
               rememberInventory(id)
               close()
-              setAdded(text)
+              const { card, desk } = adding
+              setAdded({ text, toPhotograph: desk.overview.takes_photos ? { card, version, copies } : undefined })
               changed()
             }}
           />

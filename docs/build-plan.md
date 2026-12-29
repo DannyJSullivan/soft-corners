@@ -141,6 +141,8 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 ### Step 13. Add photos and CSV files
 
 - **Build:** front and back photos that go straight from the browser to Cloudflare R2, with location data removed first. Add CSV import and export.
+- **Decided: two pull requests.** The first has photos, and the second has CSV files.
+- **Decided: what the CSV file leaves out.** Photos, saved sales, the value chart and empty inventories wait for the download of all your data in step 17.
 - **Done when:** a phone photo with location data has none after upload, photo links stop working after a short time, and an exported file can be imported again without losing anything. Slab numbers keep their leading zeros, and the import warns when a Beckett number looks too short.
 
 ## Stage 4: Player stats
@@ -179,7 +181,7 @@ Then fit the box again on more games and update these numbers.
 
 ### Step 18. Open the site
 
-- **Build:** rate limits on sign-in and sign-up, an alert when the nightly jobs or backups fail, and open sign-up.
+- **Build:** rate limits on sign-in and sign-up, a limit on how many photo uploads one user can start, an alert when the nightly jobs or backups fail, and open sign-up.
 - **Done when:** a second backup has been restored, the pre-launch list in the terms doc is finished, and one other person has signed up and added a card without help.
 
 ## Rules for Claude Code

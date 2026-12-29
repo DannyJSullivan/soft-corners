@@ -85,6 +85,26 @@
         "title": "CardInfo",
         "type": "object"
       },
+      "CardPhotos": {
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/PhotoLimits"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "photos",
+          "limits"
+        ],
+        "title": "CardPhotos",
+        "type": "object"
+      },
       "CardPlayer": {
         "properties": {
           "id": {
@@ -546,6 +566,29 @@
         "title": "DailyValue",
         "type": "object"
       },
+      "FileInventory": {
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "is_new": {
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cards",
+          "is_new"
+        ],
+        "title": "FileInventory",
+        "type": "object"
+      },
       "FilterOptions": {
         "properties": {
           "colors": {
@@ -641,6 +684,66 @@
           "message"
         ],
         "title": "Hello",
+        "type": "object"
+      },
+      "ImportPreview": {
+        "properties": {
+          "adds": {
+            "title": "Adds",
+            "type": "integer"
+          },
+          "already_here": {
+            "title": "Already Here",
+            "type": "integer"
+          },
+          "inventories": {
+            "items": {
+              "$ref": "#/components/schemas/FileInventory"
+            },
+            "title": "Inventories",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "problem_count": {
+            "title": "Problem Count",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "warning_count": {
+            "title": "Warning Count",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "adds",
+          "already_here",
+          "inventories",
+          "problem_count",
+          "problems",
+          "warning_count",
+          "warnings",
+          "notes"
+        ],
+        "title": "ImportPreview",
         "type": "object"
       },
       "InventoryName": {
@@ -854,6 +957,21 @@
             ],
             "title": "Paid"
           },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "profit": {
             "anyOf": [
               {
@@ -982,7 +1100,9 @@
           "sold_on",
           "sold_price",
           "selling_costs",
-          "profit"
+          "profit",
+          "photos",
+          "picture"
         ],
         "title": "Item",
         "type": "object"
@@ -1485,6 +1605,24 @@
         "title": "NewCopies",
         "type": "object"
       },
+      "NewPhoto": {
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/PhotoSide"
+          },
+          "upload": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Upload",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload",
+          "side"
+        ],
+        "title": "NewPhoto",
+        "type": "object"
+      },
       "NewSale": {
         "properties": {
           "grade_id": {
@@ -1598,6 +1736,10 @@
             },
             "title": "Places",
             "type": "array"
+          },
+          "takes_photos": {
+            "title": "Takes Photos",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1605,7 +1747,8 @@
           "places",
           "columns",
           "phone_columns",
-          "conditions"
+          "conditions",
+          "takes_photos"
         ],
         "title": "Overview",
         "type": "object"
@@ -1666,6 +1809,117 @@
           "is_base"
         ],
         "title": "ParallelOption",
+        "type": "object"
+      },
+      "Photo": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "side": {
+            "$ref": "#/components/schemas/PhotoSide"
+          },
+          "small_url": {
+            "title": "Small Url",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "url",
+          "small_url"
+        ],
+        "title": "Photo",
+        "type": "object"
+      },
+      "PhotoLimits": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "long_side": {
+            "title": "Long Side",
+            "type": "integer"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "small_side": {
+            "title": "Small Side",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photos",
+          "long_side",
+          "small_side",
+          "bytes"
+        ],
+        "title": "PhotoLimits",
+        "type": "object"
+      },
+      "PhotoSide": {
+        "enum": [
+          "front",
+          "back",
+          "other"
+        ],
+        "title": "PhotoSide",
+        "type": "string"
+      },
+      "PhotoSizes": {
+        "description": "In bytes. The links then take files of exactly these sizes.",
+        "properties": {
+          "size": {
+            "maximum": 3000000,
+            "minimum": 1,
+            "title": "Size",
+            "type": "integer"
+          },
+          "small_size": {
+            "maximum": 3000000,
+            "minimum": 1,
+            "title": "Small Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size",
+          "small_size"
+        ],
+        "title": "PhotoSizes",
+        "type": "object"
+      },
+      "PhotoUpload": {
+        "description": "Two addresses that each take one JPEG of the size that was asked for, for a few minutes.",
+        "properties": {
+          "small_url": {
+            "title": "Small Url",
+            "type": "string"
+          },
+          "upload": {
+            "title": "Upload",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload",
+          "url",
+          "small_url"
+        ],
+        "title": "PhotoUpload",
         "type": "object"
       },
       "PrintRun": {
@@ -1984,6 +2238,29 @@
           "sets"
         ],
         "title": "ReleaseOption",
+        "type": "object"
+      },
+      "RowNote": {
+        "properties": {
+          "card": {
+            "title": "Card",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "card",
+          "text"
+        ],
+        "title": "RowNote",
         "type": "object"
       },
       "SaleOfItems": {
@@ -2911,6 +3188,114 @@
         "summary": "Save Columns"
       }
     },
+    "/api/inventory/export": {
+      "get": {
+        "description": "A CSV file. The web app's link gives it its name, with the day where the user is.",
+        "operationId": "export_cards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Export Cards"
+      }
+    },
+    "/api/inventory/import": {
+      "post": {
+        "operationId": "import_cards",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Import Cards"
+      }
+    },
+    "/api/inventory/import/preview": {
+      "post": {
+        "operationId": "preview_import",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Preview Import"
+      }
+    },
     "/api/inventory/items": {
       "patch": {
         "operationId": "edit_items",
@@ -3019,6 +3404,126 @@
         "summary": "Undo Sale"
       }
     },
+    "/api/inventory/items/{item_id}/photos": {
+      "get": {
+        "operationId": "get_photos",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardPhotos"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Photos"
+      },
+      "post": {
+        "operationId": "add_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardPhotos"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Photo"
+      }
+    },
+    "/api/inventory/items/{item_id}/photos/upload": {
+      "post": {
+        "operationId": "start_upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoSizes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUpload"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Start Upload"
+      }
+    },
     "/api/inventory/lines": {
       "get": {
         "operationId": "owned_lines",
@@ -3102,6 +3607,41 @@
           }
         ],
         "summary": "Owned Versions"
+      }
+    },
+    "/api/inventory/photos/{photo_id}": {
+      "delete": {
+        "description": "Answers with the photos that the card still has.",
+        "operationId": "remove_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardPhotos"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Remove Photo"
       }
     },
     "/api/inventory/purchases": {
@@ -3490,8 +4030,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemList"
+                }
+              }
+            },
+            "description": "Created"
           }
         },
         "security": [

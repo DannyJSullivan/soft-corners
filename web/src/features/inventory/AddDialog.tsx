@@ -9,7 +9,8 @@ import { CardHeading } from './CardHeading'
 import { CopyFields } from './CopyFields'
 import { DetailFields } from './DetailFields'
 import { type CopyText, copyValues, dated, type Details, NOT_BOUGHT, NOT_GRADED, sharedValues } from './fields'
-import { addCopies, type Desk, type Summary } from './inventory'
+import { addCopies, type Desk, itemName, type Summary } from './inventory'
+import type { PhotographedCopy } from './PhotoDialog'
 import { countUp } from './sku'
 import { VersionTiles } from './VersionTiles'
 
@@ -24,7 +25,7 @@ type Props = {
   desk: Desk
   inventory: Summary
   onClose: () => void
-  onAdded: (inventory: number, message: string) => void
+  onAdded: (inventory: number, message: string, version: Version, copies: PhotographedCopy[]) => void
 }
 
 export function AddDialog({ card, version: picked, owned, desk, inventory, onClose, onAdded }: Props) {
@@ -57,12 +58,16 @@ export function AddDialog({ card, version: picked, owned, desk, inventory, onClo
 
   async function add() {
     if (!version) return
-    await addCopies(details.inventory, {
+    const added = await addCopies(details.inventory, {
       version_id: version.id,
       ...dated(sharedValues(details)),
       copies: copies.map((copy) => copyValues(copy, details.grading)),
     })
-    onAdded(details.inventory, `Added ${count(many, 'copy', 'copies')} to ${into}.`)
+    const named = added.map((id, index) => ({
+      id,
+      name: itemName({ sku: copies[index]?.sku.trim() || null }, index, many > 1),
+    }))
+    onAdded(details.inventory, `Added ${count(many, 'copy', 'copies')} to ${into}.`, version, named)
   }
 
   const amountField = (
