@@ -1,10 +1,11 @@
-"""Which columns the inventory has, what each condition means, and how the details of a card are read and
-written out."""
+"""Which columns the inventory has, what each condition means, how an amount is split across cards, and how the
+details of a card are read and written out."""
 
 import re
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 
 MOST_COPIES = 100  # that can be added at once
@@ -45,6 +46,10 @@ COLUMNS = {
     "place": "Kept in",
     "serial": "Serial",
     "team": "Team",
+    "bought": "Bought",
+    "paid": "Paid",
+    "sold": "Sold",
+    "profit": "Profit",
 }
 # What each kind of screen shows until the user chooses. A phone has the number under the name, the copies
 # beside it, and no money.
@@ -101,6 +106,30 @@ def settle_estimate(changes: dict, today: date) -> dict:
     if "value_override" in changes:
         changes["value_override_on"] = None if changes["value_override"] is None else day or today
     return changes
+
+
+# --- what a card cost, and what it sold for --------------------------------------------
+
+
+def split(amount: Decimal, ways: int) -> list[Decimal]:
+    """An amount in equal parts that add up to exactly that amount. The first ones get the cents left over."""
+    each, left = divmod(int(amount * 100), ways)
+    return [Decimal(each + (n < left)) / 100 for n in range(ways)]
+
+
+def shares(total: Decimal | None, typed: Sequence[Decimal | None]) -> list[Decimal | None]:
+    """What each card of a purchase cost. A share that the user typed stays as it is, and the other cards split
+    what is left. Without a total, only the typed ones are known."""
+    if total is None:
+        return list(typed)
+    others = typed.count(None)
+    rest = iter(split(not_given(total, typed), others) if others else ())
+    return [next(rest) if share is None else share for share in typed]
+
+
+def not_given(total: Decimal, given: Iterable[Decimal | None]) -> Decimal:
+    """The part of a purchase that no card has. Below zero = the cards have more than was paid."""
+    return total - sum(share for share in given if share is not None)
 
 
 # --- several copies on one line --------------------------------------------------------

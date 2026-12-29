@@ -124,9 +124,9 @@ Each physical card gets its own row in `inventory_item`, even when a user owns t
 - **Optional details.** SKU, purchase date and price, sold date and price, selling costs, grade, certificate number, serial number, storage location and notes. SKUs are unique per user.
 - **Purchase price and selling costs** are additions to the original list, because profit cannot be worked out without them.
 - **Graded or raw, not both.** A graded card has a grade picked from its company’s own list, and its slab number. A raw card has one of seven conditions: mint, near mint, excellent, very good, good, fair or poor. They follow PSA’s scale, and the app says what to look for in each. Notes hold the details, such as a soft corner. [eBay has only four](https://developer.ebay.com/api-docs/user-guides/static/mip-user-guide/mip-enum-condition-descriptor-ids-for-trading-cards.html), so a later listing would turn mint and near mint into “near mint or better”, and good and fair into “poor”.
-- **Lots.** Cards bought together point at one `purchase` with the date, seller and total. Each card holds its share, split evenly unless the user changes it.
+- **Lots.** Cards bought together point at one `purchase` with the date, seller and total. Each card holds its share, split evenly unless the user changes it. When cards join or leave, the shares are split again, except those the user typed.
 - **Grading fees.** Each card can hold a grading cost. Each user chooses whether it counts toward what the card cost.
-- **Sold cards.** They stay in the inventory, hidden until the user filters for them.
+- **Sold cards.** They stay in the inventory, hidden until the user filters for them. Several copies can be sold for one price, split to the cent, or for a price each. Profit is the price without selling costs and without what the card cost. It stays blank for a card that is still owned or has no saved cost.
 - **Cards missing from the catalog** can be added by name. They should appear in an admin queue, so real demand decides which sets to import next.
 - **Catalog edits cannot delete a user’s cards.** The database refuses to remove a variant that someone owns.
 
@@ -419,11 +419,12 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 [Soft Corners screens](screens/) sketches the inventory, catalog search, card page, player page, set import and phone screens. They use real Pro Debut cards with sample prices and stats, and are a second draft.
 
 - **Columns are each user’s choice.** Users pick and reorder inventory columns, including SKU, serial number, storage location, paid and value. The account keeps one list for computers and one for phones, in `app_user.preferences`.
-- **The phone inventory has two views.** The table keeps the card name in place while the other columns scroll sideways. The binder shows nine cards at a time, like a binder page, and copies that share a line in the table share a pocket. Neither shows money unless the user adds those columns. Tapping a card in either one opens its copies. A Totals button opens the inventory’s value and its chart, which a computer always shows.
-- **The card page holds the user’s prices.** Below the card are their copies, what each is worth, and a price record with their estimates and saved sales. Each version links to eBay’s sold listings.
+- **The phone inventory has two views.** The table keeps the card name in place while the other columns scroll sideways. The binder shows nine cards at a time, like a binder page, and copies that share a line in the table share a pocket. Neither shows money unless the user adds those columns. Tapping a card in either one opens its copies. A Totals button opens the inventory’s value, cost, sales, profit and chart, which a computer always shows.
+- **Sold cards show their price and profit on a computer.** “Sold cards” in the Show filter adds those two columns even when the user hasn’t ticked them. Every sold line says so.
+- **The card page holds the user’s prices.** Below the card are their copies, what each is worth, and a price record with their estimates, saved sales, and what they paid and sold for. Sold copies have a list of their own. Each version links to eBay’s sold listings.
 - **A phone has a bar along the bottom.** It holds Inventory, Catalog and Account, and Players once that page exists. The phone drawings show an earlier version of it, and leave out the Filters button. Tapping the inventory’s name opens the others.
 - **Adding a card on a phone takes three taps.** Tap a search result, its parallel, then Add. The search stays as it was for the next card. A card with more than 12 versions gets a box to find one.
-- **The Account menu holds the theme and Sign out.** People who are signed out find the theme and Sign in there.
+- **The Account menu holds the theme, whether grading fees count, and Sign out.** People who are signed out find the theme and Sign in there.
 - **Dark mode is the default.** The menu’s sun, moon and computer choose light, dark, or whatever the device is set to, and the choice is saved to the account. The color scheme is steel blue on mid gray, with these values:
 
 | Color | Dark | Light |

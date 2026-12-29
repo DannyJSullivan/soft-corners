@@ -9,25 +9,31 @@ import type { Line, Sale } from './inventory'
 
 type Price = {
   key: string
-  day: string
+  /** Null for a purchase without one. */
+  day: string | null
   version: Version
   grade: string
   amount: string
   source: ReactNode
-  /** Left out for an estimate, which is changed with the copy it is for. */
+  /** Left out for the user's own copies, whose prices are changed with the copy. */
   sale?: Sale
 }
 
-/** The user's estimates, one row for the copies that share one. */
-function estimates(lines: Line[]): Price[] {
+/** The user's estimates, and what they paid and sold for. Copies that share a price share a row. */
+function ownPrices(lines: Line[]): Price[] {
   const found = new Map<string, Price & { copies: number }>()
   for (const { version, grade, items } of lines) {
-    for (const { value, valued_on: day, is_estimate } of items) {
-      if (!is_estimate || value === null || !day) continue
-      const key = [version.id, grade?.id, value, day].join('|')
+    const add = (what: string, amount: string | null, day: string | null) => {
+      if (amount === null) return
+      const key = [what, version.id, grade?.id, amount, day].join('|')
       const copies = (found.get(key)?.copies ?? 0) + 1
-      const source = copies > 1 ? `Your estimate for ${count(copies, 'copy', 'copies')}` : 'Your estimate'
-      found.set(key, { key, day, version, grade: grade?.name ?? 'Raw', amount: value, source, copies })
+      const source = copies > 1 ? `${what} for each of ${count(copies, 'copy', 'copies')}` : what
+      found.set(key, { key, day, version, grade: grade?.name ?? 'Raw', amount, source, copies })
+    }
+    for (const { value, valued_on, is_estimate, paid, purchase, sold_price, sold_on } of items) {
+      if (is_estimate) add('Your estimate', value, valued_on)
+      add('What you sold it for', sold_price, sold_on)
+      add('What you paid', paid, purchase?.purchased_on ?? null)
     }
   }
   return [...found.values()]
@@ -66,7 +72,7 @@ export function PriceRecord({ versions, lines, sales, onRemove }: Props) {
     ]
   })
   // An estimate comes before a sale on the same day, because it is the one that counts.
-  const prices = [...estimates(lines), ...saved].sort((a, b) => b.day.localeCompare(a.day))
+  const prices = [...ownPrices(lines), ...saved].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''))
   if (!prices.length) return <p>No prices yet. Look for sales on eBay below, then save the ones that fit.</p>
   return (
     <div className="table">
@@ -87,7 +93,7 @@ export function PriceRecord({ versions, lines, sales, onRemove }: Props) {
           {prices.map(({ key, day, version, grade, amount, source, sale }) => (
             <tr key={key}>
               <td>
-                {dayName(day)}
+                {day ? dayName(day) : 'No day'}
                 {phone && (
                   <>
                     <p className="secondary">
@@ -112,7 +118,7 @@ export function PriceRecord({ versions, lines, sales, onRemove }: Props) {
                 {sale && (
                   <button
                     type="button"
-                    aria-label={`Remove the sale of ${dayName(day)}, ${money(amount)}`}
+                    aria-label={`Remove the sale of ${dayName(sale.sold_on)}, ${money(amount)}`}
                     onClick={() => onRemove(sale)}
                   >
                     Remove

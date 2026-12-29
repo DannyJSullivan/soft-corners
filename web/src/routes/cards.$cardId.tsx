@@ -54,7 +54,8 @@ function CardPage() {
         </div>
         {user && (
           <div className="yours">
-            <YourCard key={card.id} card={card} changes={changes} onChanged={changed} />
+            {/* What a card cost depends on the setting, so it loads again when that changes. */}
+            <YourCard key={`${card.id} ${user.count_grading_fees}`} card={card} changes={changes} onChanged={changed} />
           </div>
         )}
       </div>

@@ -13,13 +13,15 @@ from pydantic import AfterValidator, Field
 
 from inventory import queries, services
 from inventory.models import Condition
+from inventory.ports import CardSale
 from inventory.rules import CARD, COLUMNS, MOST_COPIES, Screen, many_lines, one_line
 from shared.numbers import MAX_ID, MAX_INTEGER, Money
 
 router = Router(auth=django_auth)
 
 Id = Annotated[int, Field(ge=1, le=MAX_ID)]
-Items = Annotated[list[Id], Field(min_length=1, max_length=5000)]
+MOST_ITEMS = 5000
+Items = Annotated[list[Id], Field(min_length=1, max_length=MOST_ITEMS)]
 # An empty box means there is nothing to save.
 Text = Annotated[str, Field(max_length=100), AfterValidator(lambda text: one_line(text) or None)]
 Notes = Annotated[str, Field(max_length=2000), AfterValidator(lambda text: many_lines(text) or None)]
@@ -36,6 +38,7 @@ class ItemParams(Schema):
     set: Id | None = None
     parallel: Text | None = None
     grade: Literal[queries.GRADED, queries.RAW] | Id | None = None
+    show: Literal[*queries.SHOWS] = "owned"
     sort: Literal[*queries.SORTS, *(f"-{key}" for key in queries.SORTS)] = CARD
     view: Literal[*queries.PAGE_SIZES] = "table"
     page: int = Field(1, ge=1, le=100_000)
@@ -49,6 +52,12 @@ class Copy(Schema):
     cert_number: Text | None = None
 
 
+class PurchaseDetails(Schema):
+    purchased_on: date | None = None
+    source: Text | None = None
+    total_cost: Money | None = None  # everything paid, for all of its cards
+
+
 class Details(Schema):
     """What several copies can share."""
 
@@ -56,6 +65,8 @@ class Details(Schema):
     grade_id: Id | None = None
     value_override: Money | None = None  # for each copy
     value_override_on: date | None = None  # today, where the user is
+    grading_cost: Money | None = None  # for each copy
+    purchase: Id | PurchaseDetails | None = None  # one to join, or a new one
     storage_location: Text | None = None
     notes: Notes | None = None
 
@@ -78,6 +89,30 @@ class ItemChanges(Schema):
 
 class ItemList(Schema):
     items: Items
+
+
+class Share(Schema):
+    item_id: Id
+    share: Money | None  # null = an even split of what the other shares leave
+
+
+class PurchaseChanges(PurchaseDetails):
+    """Only what is sent is changed. Null empties it."""
+
+    shares: list[Share] = Field([], max_length=MOST_ITEMS)
+
+
+class SaleOfItems(Schema):
+    """One price for one card, or for several that were sold together and split it."""
+
+    items: Items
+    price: Money
+    costs: Money | None = None  # fees and shipping
+
+
+class SoldItems(Schema):
+    sold_on: date
+    sales: list[SaleOfItems] = Field(min_length=1, max_length=MOST_COPIES)
 
 
 class ChosenColumns(Schema):
@@ -121,6 +156,35 @@ def edit_items(request, body: ItemChanges):
 @router.post("/items/remove", response={204: None}, operation_id="remove_items")
 def remove_items(request, body: ItemList):
     services.remove_items(request.user, body.items)
+    return Status(204, None)
+
+
+@router.post("/items/sell", response={204: None}, operation_id="sell_items")
+def sell_items(request, body: SoldItems):
+    services.sell_items(request.user, body.sold_on, [CardSale(**sale.dict()) for sale in body.sales])
+    return Status(204, None)
+
+
+@router.post("/items/undo-sale", response={204: None}, operation_id="undo_sale")
+def undo_sale(request, body: ItemList):
+    services.undo_sale(request.user, body.items)
+    return Status(204, None)
+
+
+@router.get("/purchases", response=list[queries.PurchaseSummary], operation_id="get_purchases")
+def get_purchases(request):
+    return queries.get_purchases(request.user)
+
+
+@router.get("/purchases/{int:purchase_id}", response=queries.PurchasePage, operation_id="get_purchase")
+def get_purchase(request, purchase_id: int):
+    return queries.get_purchase(request.user, purchase_id)
+
+
+@router.patch("/purchases/{int:purchase_id}", response={204: None}, operation_id="update_purchase")
+def update_purchase(request, purchase_id: int, body: PurchaseChanges):
+    typed = {card.item_id: card.share for card in body.shares}
+    services.update_purchase(request.user, purchase_id, body.dict(exclude_unset=True, exclude={"shares"}), typed)
     return Status(204, None)
 
 

@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react'
 
 import { Binder } from '../features/inventory/Binder'
 import { ColumnDialog, ColumnPanel, useColumns } from '../features/inventory/ColumnPanel'
-import { EditDialog } from '../features/inventory/EditDialog'
+import { CopyDialogs, copyActions, type CopyOpen } from '../features/inventory/CopyDialogs'
 import {
+  type Column,
   createInventory,
   deleteInventory,
   getInventory,
-  type Item,
   type Line,
   orSignIn,
   readSearch,
@@ -24,7 +24,6 @@ import { ItemFilters, PhoneFilters } from '../features/inventory/ItemFilters'
 import { ItemTable } from '../features/inventory/ItemTable'
 import { LineDialog } from '../features/inventory/LineDialog'
 import { NameDialog } from '../features/inventory/NameDialog'
-import { RemoveCopies } from '../features/inventory/RemoveDialog'
 import { Totals } from '../features/inventory/Totals'
 import { count } from '../ui/cards'
 import { Dialog } from '../ui/Dialog'
@@ -55,7 +54,7 @@ const layout = getRouteApi('/inventory')
 type Open =
   | { dialog: 'new' | 'name' | 'inventories' | 'totals' }
   | { dialog: 'line'; line: Line }
-  | { dialog: 'edit' | 'remove'; line: Line; items: Item[] }
+  | CopyOpen
 
 function InventoryScreen() {
   const inventory = Route.useLoaderData()
@@ -73,16 +72,16 @@ function InventoryScreen() {
     structuralSharing: true,
   })
   const search = readSearch(asked)
-  const { id, name, copies, found, lines } = inventory
+  const { id, name, copies, sold, found, lines } = inventory
+  const shown = { owned: copies, sold, all: copies + sold }[search.show ?? 'owned']
 
   const show = (changed: Search) =>
     navigate({ search: { ...search, ...changed, page: undefined }, resetScroll: false })
   const close = () => setOpen(undefined)
   const openLine = (line: Line) => setOpen({ dialog: 'line', line })
-  const actions = {
-    onEdit: (line: Line, items: Item[]) => setOpen({ dialog: 'edit', line, items }),
-    onRemove: (line: Line, items: Item[]) => setOpen({ dialog: 'remove', line, items }),
-  }
+  const actions = copyActions(setOpen)
+  // A list of sold cards says little without these, so a computer shows them even when they aren't ticked.
+  const forSold = ({ key }: Column) => search.show === 'sold' && !phone && (key === 'sold' || key === 'profit')
   const done = () => {
     close()
     void refresh()
@@ -132,7 +131,7 @@ function InventoryScreen() {
         </div>
       </div>
 
-      {!phone && copies > 0 && (
+      {!phone && copies + sold > 0 && (
         <section className="panel totals-panel" aria-label="Totals">
           <Totals inventory={inventory} />
         </section>
@@ -144,7 +143,7 @@ function InventoryScreen() {
           onChange={show}
           found={found}
           onColumns={() => setChoosing(true)}
-          onTotals={copies ? () => setOpen({ dialog: 'totals' }) : undefined}
+          onTotals={copies + sold ? () => setOpen({ dialog: 'totals' }) : undefined}
         />
       ) : (
         <ItemFilters
@@ -156,7 +155,8 @@ function InventoryScreen() {
         />
       )}
       <p className="secondary found" role="status">
-        {found !== copies && `Showing ${found.toLocaleString('en-US')} of ${count(copies, 'card')}`}
+        {found !== shown &&
+          `Showing ${found.toLocaleString('en-US')} of ${count(shown, search.show === 'sold' ? 'sold card' : 'card')}`}
       </p>
       <div className={choosing && !phone ? 'inventory with-columns' : 'inventory'}>
         <section aria-label="Cards" aria-busy={busy}>
@@ -166,7 +166,7 @@ function InventoryScreen() {
             <ItemTable
               key={id}
               lines={lines}
-              columns={columns}
+              columns={columns.map((column) => (forSold(column) ? { ...column, shown: true } : column))}
               desk={desk}
               sort={search.sort ?? 'card'}
               onSort={(sort) => show({ sort: sort === 'card' ? undefined : (sort as Search['sort']) })}
@@ -175,7 +175,14 @@ function InventoryScreen() {
             />
           ) : (
             <p className="panel empty">
-              {copies ? (
+              {!copies && sold && !search.show ? (
+                <>
+                  Every card here is sold.{' '}
+                  <Link to="/inventory/$inventoryId" params={{ inventoryId: String(id) }} search={{ show: 'sold' }}>
+                    Show the sold cards
+                  </Link>
+                </>
+              ) : copies || sold ? (
                 <>
                   No cards match.{' '}
                   <Link to="/inventory/$inventoryId" params={{ inventoryId: String(id) }}>
@@ -253,7 +260,7 @@ function InventoryScreen() {
             done()
           }}
           deleting={{
-            empty: !copies,
+            empty: !copies && !sold,
             remove: async () => {
               await deleteInventory(id)
               // A new page load, because this address no longer leads anywhere.
@@ -262,10 +269,7 @@ function InventoryScreen() {
           }}
         />
       )}
-      {open?.dialog === 'edit' && (
-        <EditDialog {...open} desk={desk} onClose={close} onSaved={done} />
-      )}
-      {open?.dialog === 'remove' && <RemoveCopies {...open} onClose={close} onRemoved={done} />}
+      <CopyDialogs open={open} desk={desk} onClose={close} onDone={done} />
     </main>
   )
 }

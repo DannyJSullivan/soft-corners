@@ -1,11 +1,12 @@
 import './account.css'
 
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { type ReactNode, useId } from 'react'
 
 import { Computer, Moon, Sun } from '../../ui/icons'
 import { setTheme, type Theme, useTheme } from '../../ui/theme'
-import { saveTheme, signOut, type User } from './session'
+import { useAction } from '../../ui/useAction'
+import { saveGradingFees, saveTheme, signOut, type User } from './session'
 
 const THEMES: { theme: Theme; label: string; Icon: () => ReactNode }[] = [
   { theme: 'light', label: 'Light', Icon: Sun },
@@ -30,6 +31,7 @@ export function AccountMenu({ user }: { user: User | null }) {
       <div id={menu} popover="auto" className="account-menu">
         {user && <strong className="username">{user.username}</strong>}
         <ThemePicker signedIn={!!user} />
+        {user && <GradingFees user={user} />}
         {user ? (
           <button
             type="button"
@@ -52,6 +54,36 @@ export function AccountMenu({ user }: { user: User | null }) {
         )}
       </div>
     </div>
+  )
+}
+
+function GradingFees({ user }: { user: User }) {
+  const router = useRouter()
+  const { busy, problem, run } = useAction()
+  return (
+    <>
+      <label className="grading-fees">
+        <input
+          type="checkbox"
+          checked={user.count_grading_fees}
+          disabled={busy}
+          onChange={({ target }) => {
+            const count = target.checked
+            void run(async () => {
+              await saveGradingFees(count)
+              // What cards cost, and the profit on them, is different now on every page.
+              await router.invalidate()
+            })
+          }}
+        />
+        Count grading fees in what a card cost
+      </label>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
   )
 }
 

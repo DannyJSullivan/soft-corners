@@ -1644,6 +1644,11 @@ export interface components {
         Timestamp: number;
         User: {
             /**
+             * @description Whether grading fees are part of what a card cost.
+             * @example true
+             */
+            count_grading_fees: boolean;
+            /**
              * @description The display name for the user.
              * @example Magic Wizard
              */

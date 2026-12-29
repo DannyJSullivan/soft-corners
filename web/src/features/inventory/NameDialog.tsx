@@ -69,7 +69,7 @@ export function NameDialog({ title, deleting, ...form }: Props) {
           <p className="secondary">
             {deleting.empty
               ? 'This inventory is empty, so it can be deleted.'
-              : 'To delete this inventory, move or remove its cards first.'}
+              : 'To delete this inventory, move or remove its cards first, and the sold ones too.'}
           </p>
           {problem && (
             <p className="problem" role="alert">

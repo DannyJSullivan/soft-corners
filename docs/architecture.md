@@ -92,7 +92,7 @@ price\_point · A raw copy, one source, one day
 | --- | --- |
 | `app_user` | One account, with its username, email, role and display preferences |
 | `inventory` | One named collection. Each user can have several. |
-| `purchase` | One time you paid: a single card, a lot or a box. Holds the date, seller and total. |
+| `purchase` | One time you paid: a single card, a lot or a box. Holds the date, seller and total, each of them optional. |
 | `inventory_item` | One physical card, in exactly one inventory |
 | `item_photo` | One photo. The picture itself is in file storage. |
 | `inventory_value` | What an inventory was worth on one day |
@@ -204,7 +204,12 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How a card’s name is written out, and how releases, sets and cards are ordered and told apart | `catalog/rules.py` |
 | How a search is read, a parallel’s color and finish, and the print run groups | `catalog/rules.py` |
 | Which cards a search finds, and their order | `search_cards` in `catalog/queries.py` |
-| What a card cost you, with or without grading fees | `inventory/rules.py` |
+| What a card cost you, with or without grading fees, and the profit on it | `_costed` in `inventory/queries.py`, because the database sorts by it and adds it up. The page, the totals and the nightly job all use it. |
+| How a purchase or a sale is split to the cent, and what is left of a total | `split`, `shares` and `not_given` in `inventory/rules.py` |
+| When a purchase is split again, and when it is deleted | `_split_again` in `inventory/services.py` |
+| What the “Show” filter offers, and which cards count as yours | `SHOWS` in `inventory/queries.py` |
+| What a sale of cards looks like to a service | `CardSale` in `inventory/ports.py` |
+| Whether grading fees count | `COUNT_GRADING_FEES` in `accounts/models.py`. It comes with the session check. |
 | When two names are the same player, or the same team, and who is suggested | `people/rules.py` |
 | Which grades exist, and where a slab is looked up | The grader\_grade and grader tables. Owned cards and prices both point at a grade. |
 | Which inventory columns exist, and which a computer and a phone start with | `inventory/rules.py`. The web app asks the API for the lists. |
@@ -260,8 +265,9 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 
 ## How purchases, grading and sales work
 
-- **Lots.** A `purchase` holds the date, seller and total paid, with tax and shipping. Each card in it holds its share. The app splits the total evenly, and the user can change any card’s share. The page shows any part of the total not yet given to a card. A card bought alone is a purchase of one, so dates and sellers are stored in one place.
+- **Lots.** A `purchase` holds the date, seller and total paid, with tax and shipping. Each card in it holds its share. The app splits the total evenly, and the user can change any card’s share. A share that the user typed stays (`purchase_price_typed`), and the other cards split the rest again whenever the total or the cards change. Typed shares can’t add up to more than the total. The page shows any part of the total not yet given to a card. A card bought alone is a purchase of one, so dates and sellers are stored in one place. A purchase without cards is deleted.
 - **Grading companies.** Users pick a company and then one of its grades. The list has PSA, Beckett, SGC, CGC and TAG, and an admin can add more. [A migration](../api/catalog/migrations/0002_graders.sql) fills it in.
 - **Slab numbers.** The number on the slab is saved with the card. PSA, Beckett, CGC and TAG have an address for each slab, so the app links straight to it. SGC only has a lookup page, so the app opens that page and copies the number. Beckett looks up its vintage label, BVG, separately, so BVG is its own entry in the list.
-- **Grading fees.** Each card has a grading cost. A setting on the account decides whether it counts toward what the card cost. It starts switched on.
-- **Sold cards.** They stay in their inventory with the sale date, price and fees. The inventory page hides them until the user changes the “Show” filter.
+- **Grading fees.** Each card has a grading cost. A setting on the account decides whether it counts toward what the card cost. It starts switched on. A grading cost without a purchase price isn’t a cost, because the total would look complete when it isn’t.
+- **Sold cards.** They stay in their inventory with the sale date, price and fees. The inventory page hides them until the user changes the “Show” filter. Copies sold together can share one price, which is split to the cent, or have a price each. A sold card has no value and no place, but its row keeps both in case the sale is undone. Sold copies have lines of their own.
+- **Two changes at once.** A change to a user’s cards first locks that user’s row, so two of them can’t both split the same lot.

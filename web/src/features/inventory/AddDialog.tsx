@@ -8,7 +8,7 @@ import { usePhone } from '../../ui/usePhone'
 import { CardHeading } from './CardHeading'
 import { CopyFields } from './CopyFields'
 import { DetailFields } from './DetailFields'
-import { type CopyText, copyValues, dated, type Details, NOT_GRADED, sharedValues } from './fields'
+import { type CopyText, copyValues, dated, type Details, NOT_BOUGHT, NOT_GRADED, sharedValues } from './fields'
 import { addCopies, type Desk, type Summary } from './inventory'
 import { countUp } from './sku'
 import { VersionTiles } from './VersionTiles'
@@ -33,7 +33,9 @@ export function AddDialog({ card, version: picked, owned, desk, inventory, onClo
   const [details, setDetails] = useState<Details>({
     inventory: inventory.id,
     grading: NOT_GRADED,
+    gradingCost: '',
     value: '',
+    bought: NOT_BOUGHT,
     place: '',
     notes: '',
   })
@@ -147,7 +149,7 @@ export function AddDialog({ card, version: picked, owned, desk, inventory, onClo
             </div>
             <details ref={more} className="more-details">
               <summary>
-                More details <span className="secondary">Grade, value, SKU, serial number</span>
+                More details <span className="secondary">Grade, value, cost, SKU</span>
               </summary>
               <DetailFields desk={desk} details={details} onChange={setDetails} copies={many} />
               {countingField}

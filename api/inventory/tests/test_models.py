@@ -95,12 +95,23 @@ def test_a_sku_is_unique_for_each_user(add_item, other_user, base):
 )
 def test_money_is_never_negative(add_item, field):
     with refused_by(f"inventory_item_{field}_check"):
-        add_item(**{field: -1})
+        add_item(**{"sold_on": "2026-06-14", field: -1})
 
 
 def test_a_serial_number_starts_at_1(add_item):
     with refused_by("inventory_item_serial_number_check"):
         add_item(serial_number=0)
+
+
+def test_a_sale_has_a_day(add_item):
+    for field in ("sold_price", "selling_costs"):
+        with refused_by("inventory_item_sale_has_day"):
+            add_item(**{field: 1})
+
+
+def test_a_typed_share_has_a_price(add_item):
+    with refused_by("inventory_item_typed_share_has_price"):
+        add_item(purchase_price_typed=True)
 
 
 def test_an_estimate_and_its_day_come_together(add_item):

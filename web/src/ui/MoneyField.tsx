@@ -4,10 +4,11 @@ type Props = {
   onChange: (value: string) => void
   required?: boolean
   describedBy?: string
+  placeholder?: string
 }
 
 /** An amount in dollars, as typed. */
-export function MoneyField({ label, value, onChange, required, describedBy }: Props) {
+export function MoneyField({ label, value, onChange, required, describedBy, placeholder }: Props) {
   return (
     <label className="field">
       {label}
@@ -23,6 +24,7 @@ export function MoneyField({ label, value, onChange, required, describedBy }: Pr
           step={0.01}
           required={required}
           aria-describedby={describedBy}
+          placeholder={placeholder}
           autoComplete="off"
         />
       </span>
