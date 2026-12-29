@@ -131,6 +131,10 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 - **Decided: seven conditions,** which follow PSA’s scale, with a short description of each.
 - **Decided: phones show no money at first.** A Totals button opens the value and the chart.
 - **Decided: no price lookups from CardSight in this step.**
+- **Decided: copies sold together** have one price for all of them, split to the cent, or a price for each.
+- **Decided: “Sold cards” shows the Sold and Profit columns on a computer,** even when they aren’t ticked. Phones still show no money at first.
+- **Decided: profit stays blank for cards you still own.**
+- **Decided: no page that lists every purchase yet.** A purchase opens from any of its cards.
 - **After the first part is live:** run `deploy/pi/install` once, which adds the nightly job to the Pi.
 - **Done when:** a total always says how many cards have no price, and saved prices are visible only to the user who saved them. A $100 lot of three cards adds up to exactly $100, and sold cards stay hidden until you filter for them.
 

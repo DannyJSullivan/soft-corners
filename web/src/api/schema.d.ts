@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/account/grading-fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Grading Fees */
+        put: operations["save_grading_fees"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/theme": {
         parameters: {
             query?: never;
@@ -175,6 +192,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/items/sell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sell Items */
+        post: operations["sell_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/items/undo-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Sale */
+        post: operations["undo_sale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/lines": {
         parameters: {
             query?: never;
@@ -207,6 +258,41 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Purchases */
+        get: operations["get_purchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/purchases/{purchase_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Purchase */
+        get: operations["get_purchase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Purchase */
+        patch: operations["update_purchase"];
         trace?: never;
     };
     "/api/inventory/{inventory_id}": {
@@ -376,10 +462,14 @@ export interface components {
             condition?: components["schemas"]["Condition"] | null;
             /** Grade Id */
             grade_id?: number | null;
+            /** Grading Cost */
+            grading_cost?: number | string | null;
             /** Inventory Id */
             inventory_id?: number;
             /** Notes */
             notes?: string | null;
+            /** Purchase */
+            purchase?: number | components["schemas"]["PurchaseDetails"] | null;
             /** Serial Number */
             serial_number?: number | null;
             /** Sku */
@@ -406,7 +496,7 @@ export interface components {
         /** ChosenColumns */
         ChosenColumns: {
             /** Columns */
-            columns: ("number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team")[];
+            columns: ("number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "bought" | "paid" | "sold" | "profit")[];
             /** @default desktop */
             screen: components["schemas"]["Screen"];
         };
@@ -479,6 +569,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** GradingFees */
+        GradingFees: {
+            /** Count */
+            count: boolean;
+        };
         /** Hello */
         Hello: {
             /** Message */
@@ -504,12 +599,24 @@ export interface components {
             options: components["schemas"]["ItemOptions"];
             /** Page Count */
             page_count: number;
+            /** Paid */
+            paid: string | null;
             /** Players */
             players: number;
+            /** Profit */
+            profit: string | null;
+            /** Sold */
+            sold: number;
+            /** Sold Price */
+            sold_price: string | null;
             /** Unpriced */
             unpriced: number;
             /** Value */
             value: string | null;
+            /** Without Cost */
+            without_cost: number;
+            /** Without Profit */
+            without_profit: number;
         };
         /** InventorySummary */
         InventorySummary: {
@@ -527,18 +634,31 @@ export interface components {
         Item: {
             /** Cert Number */
             cert_number: string | null;
+            /** Grading Cost */
+            grading_cost: string | null;
             /** Id */
             id: number;
             /** Is Estimate */
             is_estimate: boolean;
             /** Notes */
             notes: string | null;
+            /** Paid */
+            paid: string | null;
+            /** Profit */
+            profit: string | null;
+            purchase: components["schemas"]["PurchaseSummary"] | null;
+            /** Selling Costs */
+            selling_costs: string | null;
             /** Serial Number */
             serial_number: number | null;
             /** Sku */
             sku: string | null;
             /** Slab Url */
             slab_url: string | null;
+            /** Sold On */
+            sold_on: string | null;
+            /** Sold Price */
+            sold_price: string | null;
             /** Value */
             value: string | null;
             /** Valued On */
@@ -588,11 +708,17 @@ export interface components {
             /** Set */
             set?: number | null;
             /**
+             * Show
+             * @default owned
+             * @enum {string}
+             */
+            show: "owned" | "sold" | "all";
+            /**
              * Sort
              * @default card
              * @enum {string}
              */
-            sort: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-value" | "-place" | "-serial" | "-team";
+            sort: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "bought" | "paid" | "sold" | "profit" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-value" | "-place" | "-serial" | "-team" | "-bought" | "-paid" | "-sold" | "-profit";
             /** Team */
             team?: number | null;
             /**
@@ -604,7 +730,8 @@ export interface components {
         };
         /**
          * Line
-         * @description The copies that share an inventory, a version, a condition or grade, and a place.
+         * @description The copies that share an inventory, a version, a condition or grade, and a place. Sold copies have a line
+         *     of their own, without a place.
          */
         Line: {
             card: components["schemas"]["CardInfo"];
@@ -616,19 +743,31 @@ export interface components {
             has_slab_pages: boolean;
             /** Inventory Id */
             inventory_id: number;
+            /** Is Sold */
+            is_sold: boolean;
             /** Items */
             items: components["schemas"]["Item"][];
+            /** Paid */
+            paid: string | null;
             /** Place */
             place: string | null;
+            /** Profit */
+            profit: string | null;
             /** Serials */
             serials: string;
             /** Skus */
             skus: string;
+            /** Sold Price */
+            sold_price: string | null;
             /** Unpriced */
             unpriced: number;
             /** Value */
             value: string | null;
             version: components["schemas"]["Version"];
+            /** Without Cost */
+            without_cost: number;
+            /** Without Profit */
+            without_profit: number;
         };
         /** NewCopies */
         NewCopies: {
@@ -637,8 +776,12 @@ export interface components {
             copies: components["schemas"]["Copy"][];
             /** Grade Id */
             grade_id?: number | null;
+            /** Grading Cost */
+            grading_cost?: number | string | null;
             /** Notes */
             notes?: string | null;
+            /** Purchase */
+            purchase?: number | components["schemas"]["PurchaseDetails"] | null;
             /** Storage Location */
             storage_location?: string | null;
             /** Value Override */
@@ -710,6 +853,75 @@ export interface components {
          * @enum {string}
          */
         PrintRun: "1" | "2-25" | "26-99" | "100-up" | "none";
+        /**
+         * PurchaseChanges
+         * @description Only what is sent is changed. Null empties it.
+         */
+        PurchaseChanges: {
+            /** Purchased On */
+            purchased_on?: string | null;
+            /**
+             * Shares
+             * @default []
+             */
+            shares: components["schemas"]["Share"][];
+            /** Source */
+            source?: string | null;
+            /** Total Cost */
+            total_cost?: number | string | null;
+        };
+        /** PurchaseDetails */
+        PurchaseDetails: {
+            /** Purchased On */
+            purchased_on?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Total Cost */
+            total_cost?: number | string | null;
+        };
+        /** PurchasePage */
+        PurchasePage: {
+            /** Cards */
+            cards: components["schemas"]["PurchasedCard"][];
+            /** Id */
+            id: number;
+            /** Not Given */
+            not_given: string | null;
+            /** Purchased On */
+            purchased_on: string | null;
+            /** Source */
+            source: string | null;
+            /** Total Cost */
+            total_cost: string | null;
+        };
+        /** PurchaseSummary */
+        PurchaseSummary: {
+            /** Cards */
+            cards: number;
+            /** Id */
+            id: number;
+            /** Purchased On */
+            purchased_on: string | null;
+            /** Source */
+            source: string | null;
+            /** Total Cost */
+            total_cost: string | null;
+        };
+        /** PurchasedCard */
+        PurchasedCard: {
+            card: components["schemas"]["CardInfo"];
+            /** Is Sold */
+            is_sold: boolean;
+            /** Is Typed */
+            is_typed: boolean;
+            /** Item Id */
+            item_id: number;
+            /** Share */
+            share: string | null;
+            /** Sku */
+            sku: string | null;
+            version: components["schemas"]["Version"];
+        };
         /** ReleaseOption */
         ReleaseOption: {
             /** Id */
@@ -718,6 +930,18 @@ export interface components {
             name: string;
             /** Sets */
             sets: components["schemas"]["Option"][];
+        };
+        /**
+         * SaleOfItems
+         * @description One price for one card, or for several that were sold together and split it.
+         */
+        SaleOfItems: {
+            /** Costs */
+            costs?: number | string | null;
+            /** Items */
+            items: number[];
+            /** Price */
+            price: number | string;
         };
         /** SavedSale */
         SavedSale: {
@@ -816,6 +1040,23 @@ export interface components {
             /** Release Name */
             release_name: string;
         };
+        /** Share */
+        Share: {
+            /** Item Id */
+            item_id: number;
+            /** Share */
+            share: number | string | null;
+        };
+        /** SoldItems */
+        SoldItems: {
+            /** Sales */
+            sales: components["schemas"]["SaleOfItems"][];
+            /**
+             * Sold On
+             * Format: date
+             */
+            sold_on: string;
+        };
         /**
          * Theme
          * @enum {string}
@@ -852,6 +1093,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    save_grading_fees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradingFees"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     save_theme: {
         parameters: {
             query?: never;
@@ -1097,6 +1360,50 @@ export interface operations {
             };
         };
     };
+    sell_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoldItems"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    undo_sale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemList"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     owned_lines: {
         parameters: {
             query: {
@@ -1138,6 +1445,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OwnedVersion"][];
                 };
+            };
+        };
+    };
+    get_purchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSummary"][];
+                };
+            };
+        };
+    };
+    get_purchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePage"];
+                };
+            };
+        };
+    };
+    update_purchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseChanges"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1193,7 +1566,8 @@ export interface operations {
                 set?: number | null;
                 parallel?: string | null;
                 grade?: ("graded" | "raw") | number | null;
-                sort?: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-value" | "-place" | "-serial" | "-team";
+                show?: "owned" | "sold" | "all";
+                sort?: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "value" | "place" | "serial" | "team" | "bought" | "paid" | "sold" | "profit" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-value" | "-place" | "-serial" | "-team" | "-bought" | "-paid" | "-sold" | "-profit";
                 view?: "table" | "binder";
                 page?: number;
             };

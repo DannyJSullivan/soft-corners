@@ -5,21 +5,20 @@ import { useEffect, useState } from 'react'
 import { type CardInfo, count, type Version, versionName } from '../../ui/cards'
 import { SoldOnEbay } from '../../ui/SoldOnEbay'
 import { Swatch } from '../../ui/Swatch'
-import { Copies } from './Copies'
-import { EditDialog } from './EditDialog'
+import { Copies, type CopyActions } from './Copies'
+import { CopyDialogs, copyActions, type CopyOpen } from './CopyDialogs'
 import {
   conditionName,
   type Desk,
   getDesk,
   getOwnedLines,
   getSales,
-  type Item,
   type Line,
   lineKey,
   type Sale,
 } from './inventory'
 import { PriceRecord } from './PriceRecord'
-import { RemoveCopies, RemoveSale } from './RemoveDialog'
+import { RemoveSale } from './RemoveDialog'
 import { SaleDialog } from './SaleDialog'
 
 type Props = {
@@ -30,7 +29,7 @@ type Props = {
 }
 
 type Open =
-  | { dialog: 'edit' | 'remove'; line: Line; items: Item[] }
+  | CopyOpen
   | { dialog: 'save' }
   | { dialog: 'sale'; sale: Sale }
 
@@ -67,8 +66,12 @@ export function YourCard({ card, changes, onChanged }: Props) {
   if (!found) return null
 
   const { lines, sales, desk } = found
-  const copies = lines.reduce((sum, line) => sum + line.copies, 0)
+  const kept = lines.filter(({ is_sold }) => !is_sold)
+  const gone = lines.filter(({ is_sold }) => is_sold)
+  const copiesOn = (these: Line[]) => these.reduce((sum, line) => sum + line.copies, 0)
+  const copies = copiesOn(kept)
   const owned = new Set(lines.map(({ version }) => version.id))
+  const actions = copyActions(setOpen)
   const close = () => setOpen(undefined)
   const done = () => {
     close()
@@ -80,30 +83,13 @@ export function YourCard({ card, changes, onChanged }: Props) {
       {copies > 0 && (
         <section className="panel your-card" aria-labelledby="your-copies">
           <h2 id="your-copies">{copies === 1 ? 'Your copy' : `Your ${count(copies, 'copy', 'copies')}`}</h2>
-          {lines.map((line) => {
-            const { version, place, inventory_id, grade } = line
-            const inventory = desk.overview.inventories.find(({ id }) => id === inventory_id)?.name
-            const about = [conditionName(line, desk), inventory, place && `Kept in ${place}`]
-            return (
-              <div key={lineKey(line)} className="your-line">
-                <div className="version">
-                  <Swatch version={version} />
-                  <div>
-                    <strong>{versionName(version)}</strong>
-                    <p className="secondary">{about.filter(Boolean).join(', ')}</p>
-                  </div>
-                  <SoldOnEbay card={card} version={version} grade={grade?.name} />
-                </div>
-                <Copies
-                  line={line}
-                  desk={desk}
-                  withValues
-                  onEdit={(_, items) => setOpen({ dialog: 'edit', line, items })}
-                  onRemove={(_, items) => setOpen({ dialog: 'remove', line, items })}
-                />
-              </div>
-            )
-          })}
+          <YourLines card={card} lines={kept} desk={desk} {...actions} />
+        </section>
+      )}
+      {gone.length > 0 && (
+        <section className="panel your-card" aria-labelledby="sold-copies">
+          <h2 id="sold-copies">You sold {count(copiesOn(gone), 'copy', 'copies')}</h2>
+          <YourLines card={card} lines={gone} desk={desk} {...actions} />
         </section>
       )}
       <section className="panel your-card" aria-labelledby="price-record">
@@ -115,7 +101,7 @@ export function YourCard({ card, changes, onChanged }: Props) {
         </div>
         <p className="secondary">
           Only you can see these prices. Your own estimate sets the value of a copy. Without one, the newest sale you
-          saved for that version and grade does.
+          saved for that version and grade does. What you paid or sold for is only listed.
         </p>
         <PriceRecord
           versions={card.versions}
@@ -125,8 +111,7 @@ export function YourCard({ card, changes, onChanged }: Props) {
         />
       </section>
 
-      {open?.dialog === 'edit' && <EditDialog {...open} desk={desk} onClose={close} onSaved={done} />}
-      {open?.dialog === 'remove' && <RemoveCopies {...open} onClose={close} onRemoved={done} />}
+      <CopyDialogs open={open} desk={desk} onClose={close} onDone={done} />
       {open?.dialog === 'save' && (
         <SaleDialog
           card={card}
@@ -147,4 +132,28 @@ export function YourCard({ card, changes, onChanged }: Props) {
       )}
     </>
   )
+}
+
+type LinesProps = CopyActions & { card: CardInfo; lines: Line[]; desk: Desk }
+
+/** Each version, condition and place, with its copies. */
+function YourLines({ card, lines, desk, ...actions }: LinesProps) {
+  return lines.map((line) => {
+    const { version, place, inventory_id, grade } = line
+    const inventory = desk.overview.inventories.find(({ id }) => id === inventory_id)?.name
+    const about = [conditionName(line, desk), inventory, place && `Kept in ${place}`]
+    return (
+      <div key={lineKey(line)} className="your-line">
+        <div className="version">
+          <Swatch version={version} />
+          <div>
+            <strong>{versionName(version)}</strong>
+            <p className="secondary">{about.filter(Boolean).join(', ')}</p>
+          </div>
+          <SoldOnEbay card={card} version={version} grade={grade?.name} />
+        </div>
+        <Copies line={line} desk={desk} withValues {...actions} />
+      </div>
+    )
+  })
 }

@@ -238,6 +238,21 @@
             ],
             "title": "Grade Id"
           },
+          "grading_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Cost"
+          },
           "inventory_id": {
             "maximum": 9223372036854775807,
             "minimum": 1,
@@ -255,6 +270,22 @@
               }
             ],
             "title": "Notes"
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/PurchaseDetails"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase"
           },
           "serial_number": {
             "anyOf": [
@@ -361,11 +392,15 @@
                 "value",
                 "place",
                 "serial",
-                "team"
+                "team",
+                "bought",
+                "paid",
+                "sold",
+                "profit"
               ],
               "type": "string"
             },
-            "maxItems": 9,
+            "maxItems": 13,
             "title": "Columns",
             "type": "array"
           },
@@ -582,6 +617,19 @@
         "title": "GraderOption",
         "type": "object"
       },
+      "GradingFees": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "GradingFees",
+        "type": "object"
+      },
       "Hello": {
         "properties": {
           "message": {
@@ -642,9 +690,46 @@
             "title": "Page Count",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "players": {
             "title": "Players",
             "type": "integer"
+          },
+          "profit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit"
+          },
+          "sold": {
+            "title": "Sold",
+            "type": "integer"
+          },
+          "sold_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold Price"
           },
           "unpriced": {
             "title": "Unpriced",
@@ -660,6 +745,14 @@
               }
             ],
             "title": "Value"
+          },
+          "without_cost": {
+            "title": "Without Cost",
+            "type": "integer"
+          },
+          "without_profit": {
+            "title": "Without Profit",
+            "type": "integer"
           }
         },
         "required": [
@@ -669,6 +762,12 @@
           "players",
           "value",
           "unpriced",
+          "paid",
+          "without_cost",
+          "sold",
+          "sold_price",
+          "profit",
+          "without_profit",
           "found",
           "page_count",
           "lines",
@@ -714,6 +813,17 @@
             ],
             "title": "Cert Number"
           },
+          "grading_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Cost"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -732,6 +842,49 @@
               }
             ],
             "title": "Notes"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
+          "profit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit"
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selling_costs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selling Costs"
           },
           "serial_number": {
             "anyOf": [
@@ -766,6 +919,29 @@
             ],
             "title": "Slab Url"
           },
+          "sold_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold On"
+          },
+          "sold_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold Price"
+          },
           "value": {
             "anyOf": [
               {
@@ -799,7 +975,14 @@
           "notes",
           "value",
           "valued_on",
-          "is_estimate"
+          "is_estimate",
+          "grading_cost",
+          "paid",
+          "purchase",
+          "sold_on",
+          "sold_price",
+          "selling_costs",
+          "profit"
         ],
         "title": "Item",
         "type": "object"
@@ -949,6 +1132,16 @@
             ],
             "title": "Set"
           },
+          "show": {
+            "default": "owned",
+            "enum": [
+              "owned",
+              "sold",
+              "all"
+            ],
+            "title": "Show",
+            "type": "string"
+          },
           "sort": {
             "default": "card",
             "enum": [
@@ -962,6 +1155,10 @@
               "place",
               "serial",
               "team",
+              "bought",
+              "paid",
+              "sold",
+              "profit",
               "-card",
               "-number",
               "-parallel",
@@ -971,7 +1168,11 @@
               "-value",
               "-place",
               "-serial",
-              "-team"
+              "-team",
+              "-bought",
+              "-paid",
+              "-sold",
+              "-profit"
             ],
             "title": "Sort",
             "type": "string"
@@ -1003,7 +1204,7 @@
         "type": "object"
       },
       "Line": {
-        "description": "The copies that share an inventory, a version, a condition or grade, and a place.",
+        "description": "The copies that share an inventory, a version, a condition or grade, and a place. Sold copies have a line\nof their own, without a place.",
         "properties": {
           "card": {
             "$ref": "#/components/schemas/CardInfo"
@@ -1040,12 +1241,27 @@
             "title": "Inventory Id",
             "type": "integer"
           },
+          "is_sold": {
+            "title": "Is Sold",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Item"
             },
             "title": "Items",
             "type": "array"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
           },
           "place": {
             "anyOf": [
@@ -1058,6 +1274,17 @@
             ],
             "title": "Place"
           },
+          "profit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit"
+          },
           "serials": {
             "title": "Serials",
             "type": "string"
@@ -1065,6 +1292,17 @@
           "skus": {
             "title": "Skus",
             "type": "string"
+          },
+          "sold_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold Price"
           },
           "unpriced": {
             "title": "Unpriced",
@@ -1083,6 +1321,14 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "without_cost": {
+            "title": "Without Cost",
+            "type": "integer"
+          },
+          "without_profit": {
+            "title": "Without Profit",
+            "type": "integer"
           }
         },
         "required": [
@@ -1093,9 +1339,15 @@
           "grade",
           "has_slab_pages",
           "place",
+          "is_sold",
           "copies",
           "value",
           "unpriced",
+          "paid",
+          "without_cost",
+          "sold_price",
+          "profit",
+          "without_profit",
           "skus",
           "serials",
           "items"
@@ -1137,6 +1389,21 @@
             ],
             "title": "Grade Id"
           },
+          "grading_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Cost"
+          },
           "notes": {
             "anyOf": [
               {
@@ -1148,6 +1415,22 @@
               }
             ],
             "title": "Notes"
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/PurchaseDetails"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase"
           },
           "storage_location": {
             "anyOf": [
@@ -1397,6 +1680,286 @@
         "title": "PrintRun",
         "type": "string"
       },
+      "PurchaseChanges": {
+        "description": "Only what is sent is changed. Null empties it.",
+        "properties": {
+          "purchased_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchased On"
+          },
+          "shares": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "maxItems": 5000,
+            "title": "Shares",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
+          }
+        },
+        "title": "PurchaseChanges",
+        "type": "object"
+      },
+      "PurchaseDetails": {
+        "properties": {
+          "purchased_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchased On"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
+          }
+        },
+        "title": "PurchaseDetails",
+        "type": "object"
+      },
+      "PurchasePage": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/PurchasedCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "not_given": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Given"
+          },
+          "purchased_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchased On"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
+          }
+        },
+        "required": [
+          "id",
+          "purchased_on",
+          "source",
+          "total_cost",
+          "not_given",
+          "cards"
+        ],
+        "title": "PurchasePage",
+        "type": "object"
+      },
+      "PurchaseSummary": {
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "purchased_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchased On"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
+          }
+        },
+        "required": [
+          "id",
+          "purchased_on",
+          "source",
+          "total_cost",
+          "cards"
+        ],
+        "title": "PurchaseSummary",
+        "type": "object"
+      },
+      "PurchasedCard": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CardInfo"
+          },
+          "is_sold": {
+            "title": "Is Sold",
+            "type": "boolean"
+          },
+          "is_typed": {
+            "title": "Is Typed",
+            "type": "boolean"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "item_id",
+          "card",
+          "version",
+          "sku",
+          "is_sold",
+          "share",
+          "is_typed"
+        ],
+        "title": "PurchasedCard",
+        "type": "object"
+      },
       "ReleaseOption": {
         "properties": {
           "id": {
@@ -1421,6 +1984,55 @@
           "sets"
         ],
         "title": "ReleaseOption",
+        "type": "object"
+      },
+      "SaleOfItems": {
+        "description": "One price for one card, or for several that were sold together and split it.",
+        "properties": {
+          "costs": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costs"
+          },
+          "items": {
+            "items": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "items",
+          "price"
+        ],
+        "title": "SaleOfItems",
         "type": "object"
       },
       "SavedSale": {
@@ -1726,6 +2338,61 @@
         "title": "SetOption",
         "type": "object"
       },
+      "Share": {
+        "properties": {
+          "item_id": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "required": [
+          "item_id",
+          "share"
+        ],
+        "title": "Share",
+        "type": "object"
+      },
+      "SoldItems": {
+        "properties": {
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/SaleOfItems"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sales",
+            "type": "array"
+          },
+          "sold_on": {
+            "format": "date",
+            "title": "Sold On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sold_on",
+          "sales"
+        ],
+        "title": "SoldItems",
+        "type": "object"
+      },
       "Theme": {
         "enum": [
           "dark",
@@ -1823,6 +2490,33 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/grading-fees": {
+      "put": {
+        "operationId": "save_grading_fees",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradingFees"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Save Grading Fees"
+      }
+    },
     "/api/account/theme": {
       "put": {
         "operationId": "save_theme",
@@ -2271,6 +2965,60 @@
         "summary": "Remove Items"
       }
     },
+    "/api/inventory/items/sell": {
+      "post": {
+        "operationId": "sell_items",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoldItems"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Sell Items"
+      }
+    },
+    "/api/inventory/items/undo-sale": {
+      "post": {
+        "operationId": "undo_sale",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Undo Sale"
+      }
+    },
     "/api/inventory/lines": {
       "get": {
         "operationId": "owned_lines",
@@ -2354,6 +3102,103 @@
           }
         ],
         "summary": "Owned Versions"
+      }
+    },
+    "/api/inventory/purchases": {
+      "get": {
+        "operationId": "get_purchases",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseSummary"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Purchases"
+      }
+    },
+    "/api/inventory/purchases/{purchase_id}": {
+      "get": {
+        "operationId": "get_purchase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Purchase"
+      },
+      "patch": {
+        "operationId": "update_purchase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Update Purchase"
       }
     },
     "/api/inventory/{inventory_id}": {
@@ -2522,6 +3367,21 @@
           },
           {
             "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "owned",
+              "enum": [
+                "owned",
+                "sold",
+                "all"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -2537,6 +3397,10 @@
                 "place",
                 "serial",
                 "team",
+                "bought",
+                "paid",
+                "sold",
+                "profit",
                 "-card",
                 "-number",
                 "-parallel",
@@ -2546,7 +3410,11 @@
                 "-value",
                 "-place",
                 "-serial",
-                "-team"
+                "-team",
+                "-bought",
+                "-paid",
+                "-sold",
+                "-profit"
               ],
               "title": "Sort",
               "type": "string"

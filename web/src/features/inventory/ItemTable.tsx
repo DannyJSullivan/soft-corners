@@ -3,10 +3,11 @@ import { type ReactNode, useId, useState } from 'react'
 
 import { CardPicture } from '../../ui/CardPicture'
 import { count, versionName } from '../../ui/cards'
+import { money } from '../../ui/money'
 import { Swatch } from '../../ui/Swatch'
 import { Worth } from '../../ui/Worth'
 import { Copies, type CopyActions } from './Copies'
-import { type Column, conditionName, type Desk, type Line, lineKey, priceSource } from './inventory'
+import { type Column, conditionName, daysName, type Desk, type Line, lineKey, priceSource } from './inventory'
 
 type Props = CopyActions & {
   lines: Line[]
@@ -56,7 +57,9 @@ export function ItemTable({ lines, columns, desk, sort, onSort, onOpen, ...actio
   )
 }
 
-const cellClass = (key: string) => (key === 'value' ? 'money' : undefined)
+const cellClass = (key: string) => (['value', 'paid', 'sold', 'profit'].includes(key) ? 'money' : undefined)
+
+const NO_COST = { none: 'No cost', lacking: 'with no cost' }
 
 /** What a line shows in each column. The API names the columns, in COLUMNS in api/inventory/rules.py. */
 function cell(key: string, line: Line, desk: Desk): ReactNode {
@@ -89,7 +92,31 @@ function cell(key: string, line: Line, desk: Desk): ReactNode {
     case 'copies':
       return line.copies > 1 ? <strong>×{line.copies}</strong> : 1
     case 'value':
-      return <Worth {...line}>{priceSource(line.items)}</Worth>
+      return !line.is_sold && <Worth {...line}>{priceSource(line.items)}</Worth>
+    case 'bought':
+      return (
+        <>
+          {daysName(line.items.map(({ purchase }) => purchase?.purchased_on))}
+          <p className="secondary">
+            {[...new Set(line.items.map(({ purchase }) => purchase?.source).filter(Boolean))].join(', ')}
+          </p>
+        </>
+      )
+    case 'paid':
+      return <Worth copies={line.copies} value={line.paid} unpriced={line.without_cost} {...NO_COST} />
+    case 'sold':
+      return (
+        line.sold_price !== null && (
+          <>
+            {money(line.sold_price)}
+            <p className="secondary">{daysName(line.items.map(({ sold_on }) => sold_on))}</p>
+          </>
+        )
+      )
+    case 'profit':
+      return line.is_sold && (
+        <Worth copies={line.copies} value={line.profit} unpriced={line.without_profit} {...NO_COST} />
+      )
     case 'place':
       return line.place
     case 'serial':
@@ -103,7 +130,7 @@ type LineProps = { line: Line; shown: Column[]; desk: Desk }
 
 /** A phone keeps the first cell in place while the others scroll sideways. */
 function PhoneRow({ line, shown, desk, onOpen }: LineProps & { onOpen: (line: Line) => void }) {
-  const { card, copies } = line
+  const { card, copies, is_sold } = line
   return (
     // The whole row can be tapped. The button in it is for a keyboard or a screen reader, and its click lands here.
     <tr onClick={() => onOpen(line)}>
@@ -113,6 +140,7 @@ function PhoneRow({ line, shown, desk, onOpen }: LineProps & { onOpen: (line: Li
           <span className="secondary">
             {card.number}
             {copies > 1 && <strong> ×{copies}</strong>}
+            {is_sold && ', sold'}
           </span>
         </button>
       </td>
@@ -129,7 +157,7 @@ function PhoneRow({ line, shown, desk, onOpen }: LineProps & { onOpen: (line: Li
 function LineRow({ line, shown, desk, ...actions }: LineProps & CopyActions) {
   const [open, setOpen] = useState(false)
   const list = useId()
-  const { card, copies } = line
+  const { card, copies, is_sold } = line
   const counted = shown.some(({ key }) => key === 'copies')
   return (
     <>
@@ -142,6 +170,7 @@ function LineRow({ line, shown, desk, ...actions }: LineProps & CopyActions) {
                 {card.name}
               </Link>
               {copies > 1 && !counted && <strong> ×{copies}</strong>}
+              {is_sold && <p className="secondary">Sold</p>}
             </div>
           </div>
         </td>

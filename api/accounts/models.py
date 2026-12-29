@@ -19,6 +19,10 @@ class Theme(models.TextChoices):
     DEVICE = "device"  # whichever of the two the computer or phone is set to
 
 
+# The preference that says whether grading fees are part of what a card cost. They are, until a user says no.
+COUNT_GRADING_FEES = "count_grading_fees"
+
+
 class UserManager(BaseUserManager):
     """What Django's createsuperuser command calls. Everyone else signs up through allauth."""
 

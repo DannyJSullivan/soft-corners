@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from accounts.models import Role
 from config.api import api
-from inventory.models import Inventory, InventoryItem, InventoryValue
+from inventory.models import Inventory, InventoryItem, InventoryValue, Purchase
 from pricing.models import PricePoint, PriceSource
 
 pytestmark = pytest.mark.django_db
@@ -33,6 +33,7 @@ class Call:
 ITEMS = {"items": ["ITEM"]}
 CALLS = {
     "save_theme": Call("PUT", "/account/theme", {"theme": "light"}, 204, {"body": {"theme": "pink"}}),
+    "save_grading_fees": Call("PUT", "/account/grading-fees", {"count": False}, 204, {"body": {"count": "x"}}),
     "get_overview": Call("GET", "/inventory", stranger=200),
     "create_inventory": Call("POST", "/inventory", {"name": "Main"}, 201, {"body": {"name": " "}}),
     "save_columns": Call("PUT", "/inventory/columns", {"columns": ["sku"]}, 204, {"body": {"columns": ["no"]}}),
@@ -45,6 +46,17 @@ CALLS = {
     ),
     "edit_items": Call("PATCH", "/inventory/items", {**ITEMS, "changes": {"notes": "x"}}, bad={"body": {"items": []}}),
     "remove_items": Call("POST", "/inventory/items/remove", ITEMS, bad={"body": {"items": []}}),
+    "sell_items": Call(
+        "POST", "/inventory/items/sell", {"sold_on": "2026-06-14", "sales": [{**ITEMS, "price": 5}]},
+        bad={"body": {"sold_on": "2026-06-14", "sales": []}},
+    ),
+    "undo_sale": Call("POST", "/inventory/items/undo-sale", ITEMS, bad={"body": {"items": []}}),
+    "get_purchases": Call("GET", "/inventory/purchases", stranger=200),
+    "get_purchase": Call("GET", "/inventory/purchases/PURCHASE"),
+    "update_purchase": Call(
+        "PATCH", "/inventory/purchases/PURCHASE", {"total_cost": 9, "shares": [{"item_id": "ITEM", "share": 1}]},
+        bad={"body": {"total_cost": -1}},
+    ),
     "owned_lines": Call("GET", "/inventory/lines?card=CARD", None, 200, {"path": "/inventory/lines"}),
     "daily_values": Call("GET", "/inventory/INVENTORY/values"),
     "saved_sales": Call("GET", "/sales?card=CARD", None, 200, {"path": "/sales?card=x"}),
@@ -59,9 +71,11 @@ CALLS = {
 def ids(user, versions):
     version = versions["1", "Gold Foil"]
     main, empty = (Inventory.objects.create(user=user, name=name) for name in ("Main", "Secret name"))
+    purchase = Purchase.objects.create(user=user, source="Secret seller", total_cost=5)
     item = InventoryItem.objects.create(
-        user=user, inventory=main, variant_id=version, sku="SECRET-1", storage_location="Secret box"
-    )
+        user=user, inventory=main, variant_id=version, sku="SECRET-1", storage_location="Secret box",
+        purchase=purchase, purchase_price=5,
+    )  # fmt: skip
     InventoryValue.objects.create(
         inventory=main, as_of=timezone.now().date(), market_value=5, cost_basis=0, priced_items=1, unpriced_items=0
     )
@@ -69,7 +83,7 @@ def ids(user, versions):
         owner=user, variant_id=version, source=PriceSource.objects.get(code="manual"), price=5,
         as_of="2026-06-14", source_url="https://secret.example/1",
     )  # fmt: skip
-    return {"SALE": sale.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
+    return {"SALE": sale.pk, "PURCHASE": purchase.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
 
 
 @pytest.fixture
@@ -91,7 +105,7 @@ def signed_in(user, **options):
 
 
 def everything():
-    return [list(model.objects.order_by("pk").values()) for model in (Inventory, InventoryItem, PricePoint)]
+    return [list(model.objects.order_by("pk").values()) for model in (Inventory, InventoryItem, Purchase, PricePoint)]
 
 
 def test_every_call_is_listed():
@@ -114,7 +128,7 @@ def test_a_stranger_cannot_read_or_change_anything(name, send, other_user, user)
     assert owners == before
     user.refresh_from_db()
     assert user.preferences == {}
-    if name in ("owned_versions", "owned_lines", "saved_sales"):
+    if name in ("owned_versions", "owned_lines", "saved_sales", "get_purchases"):
         assert response.json() == []
 
 
@@ -123,7 +137,7 @@ def test_a_stranger_gets_the_same_answer_as_for_something_missing(name, send, ot
     browser = signed_in(other_user)
     theirs = send(browser, CALLS[name])
 
-    ids.update({"INVENTORY": 10**9, "EMPTY": 10**9, "ITEM": 10**9, "SALE": 10**9})
+    ids.update({"INVENTORY": 10**9, "EMPTY": 10**9, "ITEM": 10**9, "SALE": 10**9, "PURCHASE": 10**9})
 
     missing = send(browser, CALLS[name])
     assert (missing.status_code, missing.content) == (theirs.status_code, theirs.content)
@@ -177,6 +191,13 @@ def test_a_stranger_cannot_mix_their_own_with_someone_elses(ids, other_user, cli
     assert patch([card.pk, ids["ITEM"]], notes="x") == 404
     assert patch([card.pk], inventory_id=ids["INVENTORY"]) == 404
     assert patch([ids["ITEM"]], inventory_id=mine.pk) == 404
+    # Their own card into someone else's purchase, new or old, and someone else's card into a sale or a purchase.
+    assert patch([card.pk], purchase=ids["PURCHASE"]) == 404
+    assert patch([card.pk, ids["ITEM"]], purchase={"total_cost": 5}) == 404
+    added = {"version_id": ids["VERSION"], "copies": [{}], "purchase": ids["PURCHASE"]}
+    assert client.post(f"/api/inventory/{mine.pk}/items", added, content_type="application/json").status_code == 404
+    sales = {"sold_on": "2026-06-14", "sales": [{"items": [card.pk], "price": 1}, {"items": [ids["ITEM"]], "price": 1}]}
+    assert client.post("/api/inventory/items/sell", sales, content_type="application/json").status_code == 404
     remove = {"items": [card.pk, ids["ITEM"]]}
     assert client.post("/api/inventory/items/remove", remove, content_type="application/json").status_code == 404
     assert everything() == before
