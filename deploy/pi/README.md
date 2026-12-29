@@ -9,6 +9,7 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `compose.yaml` | The API and admin containers |
 | `update` | Run by the Pi. Downloads, migrates and restarts |
 | `soft-corners-update.*` | Runs `update` every five minutes |
+| `soft-corners-stats.*` | Saves the newest game stats from NatStat, at the times in `STATS_SCHEDULE` |
 | `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes photo files that no card has |
 | `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2, then copies new photos to the Pi |
 
@@ -29,7 +30,7 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    ```
 
    **Without the private key, no backup can ever be opened.**
-4. **R2.** Make one bucket for the second copy of each backup, as described under [Backups](#backups), and another for [photos](#photos).
+4. **R2.** Make one bucket for the second copy of each backup, as described under [Backups](#backups), another for [photos](#photos) and a third for [NatStat's answers](#game-stats).
 5. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
 6. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
 
@@ -64,7 +65,7 @@ To test one from R2, open the bucket in Cloudflare, download the file into `back
 
 ### The R2 bucket
 
-R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses a few lists and one upload, and a new photo uses four uploads. The backups and the photos share the 10 GB, so the app takes no new photos past 8 GB.
+R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses a few lists and one upload, and a new photo uses four uploads. The backups, the photos and the stats files share the 10 GB, so the app takes no new photos past 8 GB.
 
 1. Turn on two-factor sign-in for your Cloudflare account. Anyone inside it can remove the lock.
 2. Make a bucket with the **Standard** storage class. Infrequent Access has nothing free. Leave its public address off and add no domain.
@@ -121,6 +122,36 @@ COMPOSE_ENV_FILES=.env.prod scripts/restore-photos backups/photos
 
 Restore the database first if that was lost too. `tidy_photos` deletes files that no card in the database has.
 
+## Game stats
+
+At each time in `STATS_SCHEDULE`, the Pi asks NatStat for the finished games of today and yesterday, saves the original answers in R2, and turns them into stats. The times are in the Pi's own time zone. To change them, edit `.env.prod` and run `install` again.
+
+**NatStat allows one connection at a time.** Anything else that connects to Interstat with this account cuts the job off, and more than 6 changes in an hour pause the account. The job never takes the connection back. It stops, and the next run makes up for it.
+
+### The stats bucket
+
+Make a bucket with the **Standard** storage class, with no public address, no domain and no lock rule, and one R2 API token with **Object Read & Write** for this bucket only. To load stats on your computer, make another bucket and token the same way, and put them in `.env`.
+
+### Load a whole season
+
+Do this once for each season, between two scheduled runs, because it needs the connection for 10 to 15 minutes. The rosters come first, because they say who the teams and players are. In the folder on the Pi:
+
+```sh
+sudo docker compose exec admin python manage.py load_rosters mlb 2026
+sudo docker compose exec admin python manage.py load_rosters milb 2026
+sudo docker compose run --rm --no-deps -T stats python manage.py update_stats --since 2026-03-20 --until 2026-11-10
+```
+
+It prints a line for each day, and at the end how full the database and the bucket are. It is safe to stop and repeat. Before the database passes 800 MB, it stops by itself.
+
+### When some lines are missing
+
+A line that says `Not saved` gives the reason. The answer is in R2, so nothing has to be asked again. Fix the cause and run this, which takes every file with something left to save. Add a first and a last day to count those days again:
+
+```sh
+sudo docker compose run --rm --no-deps -T stats python manage.py rebuild_stats
+```
+
 ## Check it
 
 | Check | What should happen |
@@ -134,10 +165,13 @@ Restore the database first if that was lost too. `tidy_photos` deletes files tha
 | Merge something to `prod` and wait | The Pi runs the new commit |
 | Make a backup, then try to delete it in R2 | It is in the bucket, and Cloudflare refuses to delete it |
 | Add a photo from a phone, copy the address of the picture, and open it 20 minutes later | The photo shows on the card, and the address no longer works |
+| On the Pi: `systemctl list-timers soft-corners-stats.timer` | It shows the next time in `STATS_SCHEDULE` |
 | Start the backup, then look in `backups/photos` on the Pi | The photo is there, with a name that ends in `.age` |
 
 ## When something is wrong
 
 On the Pi, `journalctl -u soft-corners-update` shows each update, and `sudo docker compose logs` in the folder shows the app. An update that fails is not tried again until there is a new image. To try the same one again, run `sudo ./update --again`.
+
+`journalctl -u soft-corners-stats` shows what each stats run saved. If more than one day was missed, load those days with `--since` and `--until`, as for a [whole season](#load-a-whole-season).
 
 `journalctl -u soft-corners-values` shows the nightly totals and how many photo files were deleted. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.

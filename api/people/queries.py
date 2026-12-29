@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from django.db import connection
-from django.db.models import Expression, Func
+from django.db.models import Expression, Func, Q
 
 from people.models import Category, Person, PersonAlias, PersonExternalId, PersonTeamSeason, Team
 from people.rules import Candidate, KnownTeam, People, pick_team, roster_seasons, squash, team_candidates
@@ -120,6 +120,24 @@ def categories() -> list[tuple[int, str]]:
 def people_by_mlb_id(mlb_ids: Collection[str]) -> dict[str, int]:
     ids = PersonExternalId.objects.filter(source=MLB_ID, external_id__in=mlb_ids, person__merged_into=None)
     return dict(ids.values_list("external_id", "person_id"))
+
+
+def people_by_source_id(source: str, ids: Collection[str]) -> dict[str, int]:
+    """Who a source's own player IDs are."""
+    rows = PersonExternalId.objects.filter(source=source, external_id__in=ids)
+    return dict(rows.values_list("external_id", "person_id"))
+
+
+def teams_by_source_id(source: str, ids: Collection[str], year: int) -> dict[str, int]:
+    """Which team a source's own team IDs are, under the name each had in this year."""
+    teams = Team.objects.filter(
+        Q(last_year=None) | Q(last_year__gte=year),
+        first_year__lte=year,
+        franchise__franchiseexternalid__source=source,
+        franchise__franchiseexternalid__external_id__in=ids,
+    ).order_by("first_year")
+    # The newest name comes last, so it wins when two share a year.
+    return dict(teams.values_list("franchise__franchiseexternalid__external_id", "pk"))
 
 
 def existing_people(person_ids: Collection[int]) -> set[int]:

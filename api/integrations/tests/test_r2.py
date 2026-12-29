@@ -158,3 +158,15 @@ def test_the_files_of_one_folder(bucket, r2):
     r2.add_response("list_objects_v2", found, {"Bucket": "backups", "Prefix": "photos/"})
 
     assert bucket.files("photos") == {"photos/1/a.jpg": day}
+
+
+def test_a_file_is_saved_under_its_name(bucket, r2):
+    r2.add_response("put_object", {}, {"Bucket": "backups", "Key": "natstat/games/a.json.gz", "Body": b"games"})
+    bucket.save_file("natstat/games/a.json.gz", b"games")
+
+
+def test_the_size_of_every_file_together(bucket, r2):
+    pages = [{"IsTruncated": True, "NextContinuationToken": "2", "Contents": [{"Key": "a", "Size": 5}]}, {}]
+    r2.add_response("list_objects_v2", pages[0], {"Bucket": "backups"})
+    r2.add_response("list_objects_v2", pages[1], {"Bucket": "backups", "ContinuationToken": "2"})
+    assert bucket.size() == 5

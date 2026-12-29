@@ -20,6 +20,12 @@ API_SECRET = os.environ.get("API_SECRET", "")
 
 # For the commands that call NatStat. Empty everywhere else, including the public API.
 NATSTAT_KEY = os.environ.get("NATSTAT_KEY", "")
+# For the nightly stats alone. Anything else that connects with it cuts that job off.
+NATSTAT_INTERSTAT_SECRET = os.environ.get("NATSTAT_INTERSTAT_SECRET", "")
+# NatStat's original answers, in a bucket of their own, so stats can be counted again.
+R2_RAW_BUCKET = os.environ.get("R2_RAW_BUCKET", "")
+R2_RAW_KEY_ID = os.environ.get("R2_RAW_KEY_ID", "")
+R2_RAW_SECRET = os.environ.get("R2_RAW_SECRET", "")
 
 # Backups are encrypted with this. It can't open them: the private half stays in a password manager.
 BACKUP_PUBLIC_KEY = os.environ.get("BACKUP_PUBLIC_KEY", "")

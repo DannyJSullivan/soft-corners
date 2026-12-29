@@ -110,6 +110,13 @@ def load_rosters(category: str, source: str, rosters: Iterable[Roster]) -> Roste
     return report
 
 
+def link_players(source: str, players: Collection[RosterPlayer]) -> dict[str, int]:
+    """The person behind each of a source's player IDs, by the MLB ID alone. Leaves out players without one."""
+    with transaction.atomic():
+        people = _save_players(source, list(players), RosterReport())
+    return {player.source_id: people[player.mlb_id] for player in players if player.mlb_id}
+
+
 def add_spellings(spellings: Collection[tuple[int, str]]) -> None:
     """Saves other ways to write people's names, unless they only differ in punctuation."""
     people = {person for person, _ in spellings}

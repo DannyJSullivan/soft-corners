@@ -1,7 +1,8 @@
 [Unit]
 Description=Save encrypted copies of the Soft Corners database and photos
 Wants=network-online.target
-After=docker.service network-online.target
+# If these are still running, the backup waits for what they save.
+After=docker.service network-online.target soft-corners-stats.service soft-corners-values.service
 
 [Service]
 Type=oneshot

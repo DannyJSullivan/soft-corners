@@ -109,9 +109,9 @@ price\_point · A raw copy, one source, one day
 
 | Table | One row is |
 | --- | --- |
-| `raw_file` | One original NatStat or Retrosheet file. The file itself is in file storage. |
-| `stat_line` | One player, one game, batting or pitching, as counts |
-| `stat_season` | Those counts added up for a season, level and team |
+| `raw_file` | One original answer from NatStat, such as all MLB games of one day. The file itself is in file storage. |
+| `stat_line` | One player, one game, batting or pitching, as counts. A count that isn’t there is zero. |
+| `stat_season` | Those counts added up for a season, level and team, without the playoffs |
 | `player_signal` | A buy or sell signal, added later, for active players only |
 
 ## What can be rebuilt and what can’t
@@ -120,7 +120,7 @@ price\_point · A raw copy, one source, one day
 | --- | --- | --- |
 | Only users know it | Accounts, inventories, purchases, photos, saved prices, daily values | Gone for good, so it is backed up every night |
 | Your review decisions | Confirmed names and teams, spellings, and people and teams you created | Hours of work to redo, so it is backed up too |
-| Loaded from a source | Catalog, players, game stats | Load the set sheets and raw files again |
+| Loaded from a source | Catalog, players, game stats | Load the set sheets again, and count the stats from the raw files with `rebuild_stats` |
 | Worked out from other rows | Season totals from NatStat, search text, colors of parallels | Run the calculation again. `rebuild_search` does the last two. |
 
 A few facts are stored twice on purpose, for speed or safety. Each has one owner:
@@ -159,7 +159,7 @@ soft-corners/
     pricing/         price sources and saved prices
     inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
-    integrations/    natstat/  retrosheet/  chadwick/  file_storage/
+    integrations/    natstat/ (client.py for API v4, interstat.py for game stats)  retrosheet/  chadwick/  file_storage/
     jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py and numbers.py
   web/src/
@@ -197,6 +197,12 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Tables and allowed values | Django models. The API description and the web app’s types are generated from them. |
 | AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name and number format |
 | What counts as a swing, and the strike zone | `stats/rules.py` |
+| How full the database can get before game stats stop | `stats/rules.py` |
+| What each count of a game is called, whatever the source calls it | `stats/ports.py` |
+| When a day’s answer is saved again, and which lines change with it | `keep_file` and `save_games` in `stats/services.py` |
+| How season totals are added up | `add_up_seasons` in `stats/services.py` |
+| Which level a minor league game was played at | `LEAGUE_LEVELS` and `TEAM_LEVELS` in `integrations/natstat/games.py` |
+| Who may connect to Interstat, and how often | `integrations/natstat/interstat.py`. A run connects once and never takes the connection back. |
 | How a set sheet is read and checked | `importing/rules/sheet.py` |
 | How a pasted page is read, the prompt for the AI, and how its answer is checked | `importing/rules/page.py` |
 | What stops an import from being published | `publish_blockers` in `importing/queries.py` |
@@ -258,16 +264,29 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 
 **Will it fit?** A generous made-up first year came to 548 MB: 1 million card variants, 50,000 owned cards, 200,000 prices, 300,000 game rows and 120,000 older season totals. Game rows are the largest part, at 193 MB. Keep two seasons of them in the database and leave older games in the raw files.
 
+**What game stats really take,** worked out from the whole 2026 MLB season and 17 days of the minors:
+
+| For two seasons of MLB and minors | Expected | Free limit |
+| --- | --- | --- |
+| Database, with everything else in it | About 320 MB: 590,000 game rows of 384 bytes, and 81 MB for the rest | 800 MB, where stats stop |
+| Raw files in R2 | About 70 MB, plus a new file each time NatStat corrects a day | 10 GB, together with photos and backups |
+| 31 copies of the backup in R2 | About 0.4 GB | The same 10 GB |
+| What the nightly backup reads from Neon | About 83 MB a night, or 2.6 GB a month | 5 GB a month |
+
+Every stats run that finds games prints the first two. The last one grows by about 1 GB a month for each season added.
+
 **What it changes in the design:**
 
 - **No background job queue at first.** Neon counts the time the database is awake, not how much is written. It sleeps after 5 minutes without a query, and even “is there any work?” is a query. Asking every few seconds would keep it awake all month and use up the free hours in about 17 days. A queue can be added later, because it would call the same services.
-- **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. Start with 10 PM, 1 AM, 4 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database.
-- **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run.
+- **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. It starts with 10 PM, 1 AM, 4:20 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database. NatStat is asked first, so a run on a day without games doesn’t wake it either.
+- **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
-- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The backup runs five minutes later, so the database wakes once for both, and the backup has the new totals. Right after the totals, `tidy_photos` deletes photo files that no card has.
+- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
 - **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
+
+**Game stats stop at 780 MB.** At 1 GB, Neon refuses every write, also of someone’s own cards. So before each day of games, the job checks the size and stops in time. The raw file is kept, and `rebuild_stats` saves its lines once there is room.
 
 **When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.
 
