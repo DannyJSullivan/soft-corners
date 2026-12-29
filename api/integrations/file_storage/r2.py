@@ -56,6 +56,10 @@ class Bucket:
         """The name of every file in a folder, and when it was saved."""
         return {file["Key"]: file["LastModified"] for file in self._list(Prefix=f"{folder}/")}
 
+    def size(self) -> int:
+        """The bytes of every file together."""
+        return sum(file["Size"] for file in self._list())
+
     def _list(self, **which) -> Iterator[dict]:
         with _asking("list its files"):
             for page in self._client.get_paginator("list_objects_v2").paginate(Bucket=self._name, **which):
@@ -65,6 +69,10 @@ class Bucket:
         """Sends the whole file in one request, which R2 allows up to 5 GB."""
         with _asking(f"save {file.name}"), file.open("rb") as body:
             self._client.put_object(Bucket=self._name, Key=file.name, Body=body)
+
+    def save_file(self, name: str, body: bytes) -> None:
+        with _asking(f"save {name}"):
+            self._client.put_object(Bucket=self._name, Key=name, Body=body)
 
     def save_photo(self, name: str, body: bytes) -> None:
         with _asking(f"save {name}"):

@@ -1,0 +1,11 @@
+[Unit]
+Description=Save game stats in Soft Corners at the times in STATS_SCHEDULE
+
+[Timer]
+# install turns this into one line for each time.
+OnCalendar=TIMES
+# If the Pi was off at one of them, run when it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

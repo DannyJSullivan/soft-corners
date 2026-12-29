@@ -1,0 +1,11 @@
+[Unit]
+Description=Save the newest game stats in Soft Corners
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+# install fills in the folder.
+WorkingDirectory=FOLDER
+ExecStart=/usr/bin/docker compose run --rm --no-deps -T stats
+TimeoutStartSec=30min

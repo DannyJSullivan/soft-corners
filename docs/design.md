@@ -41,7 +41,7 @@ NatStat covers the three things the design needs. This comes from its documentat
 **Use Interstat v2 for game stats, and API v4 for rosters and pitch data.** Interstat’s docs do not list pitch data, and its player list ignores the team for the minors and leaves some players out. Interstat v2 [connects with a token](https://natstat.com/interstat-v2/docs/connecting), so it works from a cloud host. It has no paging and includes NatStat’s score for each performance. It is [in beta until March 2027](https://natstat.com/interstat-v2/docs), so the code that calls it should be easy to swap.
 
 - **Tokens expire** after 24 hours without a call, or after 30 days. The nightly job should request a new one when needed.
-- **One connection at a time.** A new token cuts off the last one, and more than 6 connection changes in an hour pauses the account. Connecting a laptop by another method cuts off the server. Interstat v1 can run beside it from a registered home address.
+- **One connection at a time.** A new token cuts off the last one, and more than 6 connection changes in an hour pauses the account. So each run of the stats job connects once, and stops when something else takes the connection. Connecting a laptop by another method cuts off the server. Interstat v1 can run beside it from a registered home address.
 - **One person per account.** Only the server should call NatStat. Visitors read the stored copy.
 
 The sample responses changed nine details of the design:
@@ -57,6 +57,17 @@ The sample responses changed nine details of the design:
 | Each game includes a written story and an AI recap. One recap gave a pitcher four runs allowed when the stats say eight | Uses the numbers only and shows neither text |
 | One player is “Ken Griffey Jr.” on a roster and “Ken Griffey” on his own record, which is also his father’s name | Links on IDs and saves both spellings as aliases |
 | A roster request failed when its commas were sent as %2C and worked with plain commas | Builds NatStat addresses without encoding the commas |
+
+Building the nightly job showed more:
+
+| What the real answers show | What the job does |
+| --- | --- |
+| Interstat v2 answers 503 when asked for a month of games | Asks for one level and one day at a time |
+| A day without games comes back as a failure called NO\_DATA | Treats it as an empty day |
+| Playoff games are mixed in with the others, unmarked | Takes their IDs from the `bracket` endpoint, saves them with `postseason` on, and leaves them out of season totals |
+| League names still have their levels from before 2021, such as “A-Adv” for the California League, which is Single-A now | Has its own list of each league’s level |
+| A game has its home team’s league, which is wrong for Hub City and Hickory and blank for Frederick | Has its own level for those teams, and names any other team that ends up on two levels |
+| A player who is called up gets a new NatStat ID, and the rosters can lack it | Asks API v4 for that one player, and links on the MLB ID |
 
 All 100 sample stat lines loaded into the schema, and loading them twice created no duplicates. One full game was fetched from both API v4 and Interstat v2, and all 29 of its stat lines match.
 
@@ -294,12 +305,12 @@ The app keeps its own copy of player stats in Postgres. Pages then load without 
 | Season totals from those games | Added up by the app every night | One row per season, level and team in `stat_season` |
 | Older MLB seasons | [Retrosheet’s free](https://www.retrosheet.org/downloads/csvdownloads.html) game files, 1897 to 2025, plus the Negro Leagues, 1903 to 1962 | Season totals in `stat_season` |
 
-- **Size.** A test with 300,000 made-up game rows took 156 MB, and adding up the season totals took about 0.2 seconds. One year of MLB and minor league games should be roughly that many rows, which is an estimate.
+- **Size.** One year is about 72,000 rows for MLB and 222,000 for the minors, or 113 MB. The second number is estimated from 21 days. Adding up a season takes under a second. Zeros aren’t stored, which saves a third of the space.
 - **Counts only.** The database stores hits, at-bats and other counts. Averages and percentages are worked out when shown, so they always agree with each other.
 - **Credit.** Retrosheet allows any use, including commercial, but its credit line must be shown prominently on the site.
-- **Raw files.** Keep each original response as a compressed file in R2, listed in `raw_file`, with the account details removed first. If a formula or the zone box changes, recount from the files. One day of MLB and minor league pitches is about 0.5 MB compressed.
+- **Raw files.** Keep each original response as a compressed file in R2, listed in `raw_file`, with the account details removed first. One season of games is about 34 MB. If a formula or the zone box changes, recount from the files. One day of MLB and minor league pitches is about 0.5 MB compressed.
 - **What stays in the database.** Keep two seasons of game rows. Load Retrosheet as season totals only.
-- **Gaps.** NatStat’s minor league data starts in 2012, and no free source was found for earlier years. Some very old games have missing or estimated stats, which Retrosheet marks.
+- **Gaps.** NatStat’s minor league data starts in 2012, and no free source was found for earlier years. The app starts with 2025 and 2026. NatStat leaves out players who only came in to run, which cost 180 runs and 1,410 games played in the 2026 MLB season, and 263 walks. Pitchers nearly match Retrosheet, whose totals will replace NatStat’s for the MLB seasons it covers. Some very old games have missing or estimated stats, which Retrosheet marks.
 - **Hitters show** games, plate appearances, AVG, OBP, SLG, OPS, home runs, RBI, steals, walk rate and strikeout rate in the main table. A separate advanced table has ISO, BABIP, wOBA, BB/K, home run rate, extra-base hit rate and NatStat’s season rating. All but the rating are worked out from the stored counts, and wOBA also needs a set of weights for each season.
 - **Pitchers show** innings, ERA, WHIP, strikeouts, walks, wins and saves.
 - **Swing stats** are O-Swing, Z-Swing, O-Contact, Z-Contact, Contact and SwStr, using [FanGraphs’ definitions](https://library.fangraphs.com/offense/plate-discipline). O-Swing, Z-Swing and their contact rates need the location of every pitch. NatStat’s API v4 supplies it through its pitchfx endpoint, for one request per day of games. A real MLB day had 4,101 pitches, all with a location and a result. The same day in the minors had 16,180 pitches from 54 games, and all but 54 had a location. Baseball Savant has pitch locations, but [MLB’s terms](https://mlb.com/tou) bar automated collection and limit use to personal and non-commercial. [Retrosheet’s pitch codes](https://www.retrosheet.org/eventfile.htm) mark swings and misses but not location, so they can only give overall Swing, Contact and SwStr, for games that have them.

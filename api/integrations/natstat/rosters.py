@@ -30,6 +30,12 @@ def rosters(client: Client, level: str, season: int) -> Iterator[Roster]:
         )
 
 
+def find_player(client: Client, level: str, source_id: str) -> RosterPlayer | None:
+    """One player by NatStat's ID. Someone called up during the season can be missing from the rosters."""
+    rows = client.rows("players", level, source_id)
+    return next((_player(row) for row in rows if row["id"] == source_id), None)
+
+
 def _name_in(season: int, today: str, former: list[dict]) -> str:
     for name in former:
         if int(name["start"]) <= season <= int(name["end"]):

@@ -74,6 +74,25 @@ services:
         - -c
         - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/login/', timeout=5)"
 
+  # soft-corners-stats.timer runs this at the times in STATS_SCHEDULE. The profile keeps `up` from
+  # starting it.
+  stats:
+    <<: *app
+    profiles: [stats]
+    restart: "no"
+    command: python manage.py update_stats
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      DJANGO_SECRET_KEY: unused
+      NATSTAT_KEY: ${NATSTAT_KEY:?}
+      # Only here. NatStat allows one connection at a time, so nothing else may use it.
+      NATSTAT_INTERSTAT_SECRET: ${NATSTAT_INTERSTAT_SECRET:?}
+      R2_ENDPOINT: *r2-endpoint
+      R2_RAW_BUCKET: ${R2_RAW_BUCKET:?}
+      R2_RAW_KEY_ID: ${R2_RAW_KEY_ID:?}
+      R2_RAW_SECRET: ${R2_RAW_SECRET:?}
+    networks: [admin]
+
   # soft-corners-values.timer runs this every night. The profile keeps `up` from starting it.
   values:
     <<: *app

@@ -36,6 +36,8 @@ Work on one step at a time, on its own branch, and stop when its
 
 ## NatStat
 - Only the scheduled job and admin commands call NatStat. Pages read our own copy.
+- Never connect to Interstat while the live stats job may be running. NatStat
+  allows one connection, and pauses the account after 6 changes in an hour.
 - Match players on the MLB ID, and teams on NatStat's team ID, never on names
   or abbreviations.
 - Send commas in NatStat addresses as plain commas, not %2C.
