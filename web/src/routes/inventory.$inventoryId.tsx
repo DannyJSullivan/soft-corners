@@ -269,7 +269,7 @@ function InventoryScreen() {
           }}
         />
       )}
-      <CopyDialogs open={open} desk={desk} onClose={close} onDone={done} />
+      <CopyDialogs open={open} desk={desk} onClose={close} onDone={done} onChanged={() => void refresh()} />
     </main>
   )
 }

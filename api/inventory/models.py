@@ -145,15 +145,23 @@ class PhotoSide(models.TextChoices):
 
 
 class ItemPhoto(models.Model):
+    """One photo of one physical card. rules/photos.py says which two files it has."""
+
     item = models.ForeignKey(InventoryItem, models.CASCADE)
-    side = models.CharField(choices=PhotoSide)
+    side = models.CharField(choices=PhotoSide)  # other = a close-up
     storage_key = models.CharField()
+    size = models.IntegerField()  # of both files, in bytes
+    created_at = models.DateTimeField(auto_now_add=True)
     sort_order = models.SmallIntegerField(default=0)
 
     class Meta:
         db_table = "item_photo"
         constraints = [
             models.CheckConstraint(condition=Q(side__in=PhotoSide.values), name="item_photo_side_check"),
+            models.UniqueConstraint(fields=["storage_key"], name="item_photo_storage_key_key"),
+            models.UniqueConstraint(
+                fields=["item", "side"], condition=~Q(side=PhotoSide.OTHER), name="one_front_and_back_per_item"
+            ),
         ]
 
 

@@ -35,7 +35,7 @@ def main(send):
 
 @pytest.fixture
 def add(send, main, versions):
-    def add(version=GOLD, *copies, status=204, inventory=None, **shared):
+    def add(version=GOLD, *copies, status=201, inventory=None, **shared):
         body = {"version_id": versions[version], "copies": copies or [{}], **shared}
         return send("POST", f"/{inventory or main}/items", body, status)
 
@@ -370,10 +370,10 @@ def test_the_number_of_queries_does_not_grow_with_the_cards(add, page, versions,
         add(version, *({"sku": f"S{number}-{n}"} for n in range(20)), storage_location=f"Box {number}")
 
     assert {name: count(ask) for name, ask in asks.items()} == before
-    assert before["list"] <= 14
+    assert before["list"] <= 15
     assert before["overview"] <= 4
     assert before["owned"] <= 3
-    assert before["lines"] <= 8
+    assert before["lines"] <= 9
 
 
 def test_which_versions_you_own(send, add, versions):

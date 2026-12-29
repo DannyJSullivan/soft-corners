@@ -12,9 +12,10 @@ from ninja.security import django_auth
 from pydantic import AfterValidator, Field
 
 from inventory import queries, services
-from inventory.models import Condition
+from inventory.models import Condition, PhotoSide
 from inventory.ports import CardSale
 from inventory.rules import CARD, COLUMNS, MOST_COPIES, Screen, many_lines, one_line
+from inventory.rules.photos import MOST_BYTES
 from shared.numbers import MAX_ID, MAX_INTEGER, Money
 
 router = Router(auth=django_auth)
@@ -115,6 +116,18 @@ class SoldItems(Schema):
     sales: list[SaleOfItems] = Field(min_length=1, max_length=MOST_COPIES)
 
 
+class PhotoSizes(Schema):
+    """In bytes. The links then take files of exactly these sizes."""
+
+    size: int = Field(ge=1, le=MOST_BYTES)
+    small_size: int = Field(ge=1, le=MOST_BYTES)
+
+
+class NewPhoto(Schema):
+    upload: str = Field(pattern="^[0-9a-f]{32}$")
+    side: PhotoSide
+
+
 class ChosenColumns(Schema):
     screen: Screen = Screen.DESKTOP
     columns: list[Literal[*COLUMNS]] = Field(max_length=len(COLUMNS))
@@ -171,6 +184,28 @@ def undo_sale(request, body: ItemList):
     return Status(204, None)
 
 
+@router.get("/items/{int:item_id}/photos", response=queries.CardPhotos, operation_id="get_photos")
+def get_photos(request, item_id: int):
+    return queries.get_photos(request.user, item_id)
+
+
+@router.post("/items/{int:item_id}/photos/upload", response={201: services.PhotoUpload}, operation_id="start_upload")
+def start_upload(request, item_id: int, body: PhotoSizes):
+    return Status(201, services.start_upload(request.user, item_id, body.size, body.small_size))
+
+
+@router.post("/items/{int:item_id}/photos", response={201: queries.CardPhotos}, operation_id="add_photo")
+def add_photo(request, item_id: int, body: NewPhoto):
+    services.add_photo(request.user, item_id, body.upload, body.side)
+    return Status(201, queries.get_photos(request.user, item_id))
+
+
+@router.delete("/photos/{int:photo_id}", response=queries.CardPhotos, operation_id="remove_photo")
+def remove_photo(request, photo_id: int):
+    """Answers with the photos that the card still has."""
+    return queries.get_photos(request.user, services.remove_photo(request.user, photo_id))
+
+
 @router.get("/purchases", response=list[queries.PurchaseSummary], operation_id="get_purchases")
 def get_purchases(request):
     return queries.get_purchases(request.user)
@@ -210,9 +245,9 @@ def get_inventory(request, inventory_id: int, params: Query[ItemParams]):
     return queries.get_inventory(request.user, inventory_id, queries.ItemFilters(**params.dict()))
 
 
-@router.post("/{int:inventory_id}/items", response={204: None}, operation_id="add_copies")
+@router.post("/{int:inventory_id}/items", response={201: ItemList}, operation_id="add_copies")
 def add_copies(request, inventory_id: int, body: NewCopies):
     shared = body.dict(exclude={"version_id", "copies"})
     copies = [copy.dict() for copy in body.copies]
-    services.add_copies(request.user, inventory_id, body.version_id, shared, copies)
-    return Status(204, None)
+    items = services.add_copies(request.user, inventory_id, body.version_id, shared, copies)
+    return Status(201, {"items": items})

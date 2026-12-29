@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import type { CardInfo, Version } from './cards'
 import { look } from './Swatch'
 
@@ -9,10 +11,16 @@ type Props = {
   version?: Version
   /** Left out where the stylesheet decides. */
   width?: number
+  /** The address of a photo of it. */
+  photo?: string | null
 }
 
-/** Stands in for a photo until step 13. */
-export function CardPicture({ card, version, width }: Props) {
+/** A photo of the card, or a drawing when there is none or it can’t be loaded. The name has to be beside it. */
+export function CardPicture({ card, version, width, photo }: Props) {
+  const [failed, setFailed] = useState<string>()
+  if (photo && photo !== failed) {
+    return <img className="card-picture" src={photo} alt="" width={width} onError={() => setFailed(photo)} />
+  }
   const [first] = card.players
   const shown = (first?.name ?? card.teams[0] ?? '').replace(SUFFIX, '').split(' ').at(-1) ?? ''
   const name = (card.players.length > 1 ? `${card.players.length} players` : shown).toUpperCase()

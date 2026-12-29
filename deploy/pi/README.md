@@ -9,8 +9,8 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `compose.yaml` | The API and admin containers |
 | `update` | Run by the Pi. Downloads, migrates and restarts |
 | `soft-corners-update.*` | Runs `update` every five minutes |
-| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart |
-| `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2 |
+| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes photo files that no card has |
+| `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2, then copies new photos to the Pi |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
 
@@ -29,7 +29,7 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    ```
 
    **Without the private key, no backup can ever be opened.**
-4. **R2.** Make the bucket for the second copy of each backup, as described under [Backups](#backups).
+4. **R2.** Make one bucket for the second copy of each backup, as described under [Backups](#backups), and another for [photos](#photos).
 5. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
 6. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
 
@@ -64,13 +64,62 @@ To test one from R2, open the bucket in Cloudflare, download the file into `back
 
 ### The R2 bucket
 
-R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses one list and one upload.
+R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses a few lists and one upload, and a new photo uses four uploads. The backups and the photos share the 10 GB, so the app takes no new photos past 8 GB.
 
 1. Turn on two-factor sign-in for your Cloudflare account. Anyone inside it can remove the lock.
 2. Make a bucket with the **Standard** storage class. Infrequent Access has nothing free. Leave its public address off and add no domain.
 3. In the bucket's settings, add a **lock rule** for all files, for 30 days.
 4. Add a **lifecycle rule** that deletes all files after 31 days. The lock wins if they overlap, so the extra day keeps them apart. Leave the rule about unfinished uploads as it is.
 5. Make an R2 API token with **Object Read & Write**, for this bucket only. It can't change the lock. Save its key ID, its secret and the endpoint in your password manager, and put them in `.env.prod`.
+
+## Photos
+
+Photos of cards are in an R2 bucket of their own. Browsers send and load them straight from there, with links that the API makes and that soon stop working.
+
+### The photo bucket
+
+1. Make a bucket with the **Standard** storage class, with no public address, no domain and no lock rule. A removed photo has to go at once.
+2. Add a **lifecycle rule** that deletes files starting with `incoming/` after 1 day. Those are uploads that were never finished.
+3. Add this **CORS policy**, with the address people open. Without it, browsers refuse to send photos:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://YOUR-PROJECT.vercel.app"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+4. Make two R2 API tokens, both for this bucket only: one with **Object Read & Write** for the app, and one with **Object Read only** for the nightly copy. Save them in your password manager, and put them in `.env.prod`.
+
+To work on photos on your computer, make another bucket the same way, with `http://localhost:5173` in its CORS policy and one token with **Object Read & Write**. Those settings go in `.env`. Never put the live bucket there.
+
+### Copies of the photos
+
+After the nightly backup, the Pi copies every new photo to `backups/photos`, encrypted with the same key. A photo that someone removed stays there for 30 more days, in the folder `removed`. If the database backup fails, the photos wait until the next night. To copy them now, run this in the folder on the Pi:
+
+```sh
+sudo docker compose run --rm --no-deps -T backup-photos
+```
+
+To test the copies, download them and put them in your development bucket. The script asks for the private key and doesn't save it. It only adds photos that the bucket doesn't have, and leaves out the removed ones:
+
+```sh
+mkdir -p backups/photos
+scp -r raspberrypi:homelab/soft-corners/backups/photos/photos backups/photos/
+scripts/restore-photos backups/photos
+```
+
+If the live bucket has lost photos, put them back with the live settings:
+
+```sh
+COMPOSE_ENV_FILES=.env.prod scripts/restore-photos backups/photos
+```
+
+Restore the database first if that was lost too. `tidy_photos` deletes files that no card in the database has.
 
 ## Check it
 
@@ -84,9 +133,11 @@ R2 needs a payment method, even when everything fits in [what is free each month
 | Leave the site alone for ten minutes, then look at Neon and open a page | Neon is idle, and the page loads |
 | Merge something to `prod` and wait | The Pi runs the new commit |
 | Make a backup, then try to delete it in R2 | It is in the bucket, and Cloudflare refuses to delete it |
+| Add a photo from a phone, copy the address of the picture, and open it 20 minutes later | The photo shows on the card, and the address no longer works |
+| Start the backup, then look in `backups/photos` on the Pi | The photo is there, with a name that ends in `.age` |
 
 ## When something is wrong
 
 On the Pi, `journalctl -u soft-corners-update` shows each update, and `sudo docker compose logs` in the folder shows the app. An update that fails is not tried again until there is a new image. To try the same one again, run `sudo ./update --again`.
 
-`journalctl -u soft-corners-values` shows the nightly totals. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.
+`journalctl -u soft-corners-values` shows the nightly totals and how many photo files were deleted. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.

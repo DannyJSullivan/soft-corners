@@ -29,6 +29,12 @@ R2_BACKUP_BUCKET = os.environ.get("R2_BACKUP_BUCKET", "")
 R2_BACKUP_KEY_ID = os.environ.get("R2_BACKUP_KEY_ID", "")
 R2_BACKUP_SECRET = os.environ.get("R2_BACKUP_SECRET", "")
 
+# Photos have a bucket and a key of their own. Without a bucket, nobody can add photos.
+PHOTO_STORE = "config.photos.photo_store"
+R2_PHOTO_BUCKET = os.environ.get("R2_PHOTO_BUCKET", "")
+R2_PHOTO_KEY_ID = os.environ.get("R2_PHOTO_KEY_ID", "")
+R2_PHOTO_SECRET = os.environ.get("R2_PHOTO_SECRET", "")
+
 INSTALLED_APPS = [
     # Only admin_settings.py gives the admin an address. The public API has none for it.
     "django.contrib.admin",

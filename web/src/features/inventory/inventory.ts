@@ -54,8 +54,13 @@ export function lineKey({ inventory_id, version, condition, grade, place, is_sol
 }
 
 /** What to call one copy among the others on its line. */
-export function itemName({ sku }: Item, index: number, several: boolean): string {
+export function itemName({ sku }: Pick<Item, 'sku'>, index: number, several: boolean): string {
   return sku ?? (several ? `Copy ${index + 1}` : 'No SKU')
+}
+
+/** A small picture of the first copy that has one. */
+export function linePicture({ items }: Line): string | null {
+  return items.find(({ picture }) => picture)?.picture ?? null
 }
 
 /** The grade, or the condition of a card without one. */
@@ -97,7 +102,7 @@ class SignedOut extends Problem {
 
 type Answer<T> = { data?: T; error?: unknown; response: Response }
 
-function read<T>({ data, error, response }: Answer<T>): T {
+export function read<T>({ data, error, response }: Answer<T>): T {
   if (response.ok) return data as T
   if (response.status === 401) throw new SignedOut()
   if (response.status === 404 || response.status === 409) throw new Problem((error as { detail: string }).detail)
@@ -181,9 +186,10 @@ export async function deleteInventory(inventory_id: number) {
   read(await apiClient.DELETE('/api/inventory/{inventory_id}', { params: { path: { inventory_id } } }))
 }
 
-export async function addCopies(inventory_id: number, body: NewCopies) {
+/** Answers with the IDs of the new cards, in the same order. */
+export async function addCopies(inventory_id: number, body: NewCopies): Promise<number[]> {
   const params = { path: { inventory_id } }
-  read(await apiClient.POST('/api/inventory/{inventory_id}/items', { params, body }))
+  return read(await apiClient.POST('/api/inventory/{inventory_id}/items', { params, body })).items
 }
 
 export async function editItems(items: number[], changes: Changes) {

@@ -4,7 +4,7 @@ import { count } from '../../ui/cards'
 import { Dialog } from '../../ui/Dialog'
 import { CardHeading } from './CardHeading'
 import { Copies, type CopyActions } from './Copies'
-import { conditionName, type Desk, type Line } from './inventory'
+import { conditionName, type Desk, type Line, linePicture } from './inventory'
 
 type Props = CopyActions & { line: Line; desk: Desk; onClose: () => void }
 
@@ -13,7 +13,7 @@ export function LineDialog({ line, desk, onClose, ...actions }: Props) {
   const { card, version, copies, place } = line
   return (
     <Dialog title={count(copies, 'copy', 'copies')} closeLabel="Close" onClose={onClose}>
-      <CardHeading card={card} version={version} />
+      <CardHeading card={card} version={version} photo={linePicture(line)} />
       <div className="line-details">
         <p>{[conditionName(line, desk), place && `Kept in ${place}`].filter(Boolean).join(', ')}</p>
         <Link to="/cards/$cardId" params={{ cardId: String(card.id) }}>

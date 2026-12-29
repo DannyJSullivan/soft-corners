@@ -1,12 +1,16 @@
 """The one NinjaAPI. Each feature's router is added here."""
 
+import logging
+
 from ninja import NinjaAPI, Schema
 
 from accounts.api import router as accounts_router
 from catalog.api import router as catalog_router
 from inventory.api import router as inventory_router
 from pricing.api import router as pricing_router
-from shared.errors import NotFound, Refused
+from shared.errors import NotFound, Refused, Unavailable
+
+logger = logging.getLogger(__name__)
 
 # Ninja's docs page loads its scripts from another site, so it stays off.
 api = NinjaAPI(title="Soft Corners", version="1", docs_url=None)
@@ -24,6 +28,12 @@ def not_found(request, error):
 @api.exception_handler(Refused)
 def refused(request, error):
     return api.create_response(request, {"detail": str(error)}, status=409)
+
+
+@api.exception_handler(Unavailable)
+def unavailable(request, error):
+    logger.error("%s %s: %s", request.method, request.path, error)
+    return api.create_response(request, {"detail": "Something this needs is not answering."}, status=503)
 
 
 class Hello(Schema):

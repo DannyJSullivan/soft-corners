@@ -7,3 +7,7 @@ class NotFound(Exception):
 
 class Refused(Exception):
     """Nothing was changed. The message tells the user why."""
+
+
+class Unavailable(Exception):
+    """An outside service did not do what it was asked. The message is for the log."""

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Worth } from '../../ui/Worth'
+import { count } from '../../ui/cards'
 import { dayName } from '../../ui/days'
 import { money } from '../../ui/money'
 import { type Desk, type Item, itemName, type Line, priceSource, type Purchase } from './inventory'
@@ -11,6 +12,8 @@ export type CopyActions = {
   onSell: (line: Line, items: Item[]) => void
   onRemove: (line: Line, items: Item[]) => void
   onPurchase: (id: number) => void
+  /** The photos of one copy, which has this name in the list. */
+  onPhotos: (line: Line, item: Item, name: string) => void
 }
 
 type Props = CopyActions & {
@@ -26,7 +29,7 @@ export function Copies(props: Props) {
   return <CopyList key={props.line.items.map(({ id }) => id).join()} {...props} />
 }
 
-function CopyList({ line, desk, withValues, onEdit, onSell, onRemove, onPurchase }: Props) {
+function CopyList({ line, desk, withValues, onEdit, onSell, onRemove, onPurchase, onPhotos }: Props) {
   const [ticked, setTicked] = useState<number[]>([])
   const { items, version, is_sold } = line
   const chosen = items.filter(({ id }) => ticked.includes(id))
@@ -77,6 +80,16 @@ function CopyList({ line, desk, withValues, onEdit, onSell, onRemove, onPurchase
               )}
               {item.sold_on && <span>{soldText(item, item.sold_on, withValues)}</span>}
               {item.notes && <span className="notes">{item.notes}</span>}
+              {desk.overview.takes_photos && (
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`${photosText(item)}, ${name}`}
+                  onClick={() => onPhotos(line, item, name)}
+                >
+                  {photosText(item)}
+                </button>
+              )}
               {several && (
                 <button type="button" className="edit-copy" aria-label={`Edit ${name}`} onClick={() => onEdit(line, [item])}>
                   Edit
@@ -102,6 +115,8 @@ function CopyList({ line, desk, withValues, onEdit, onSell, onRemove, onPurchase
     </>
   )
 }
+
+const photosText = ({ photos }: Item) => (photos ? count(photos, 'photo') : 'Add photos')
 
 /** "Paid $33.34, part of a lot of 3", or without the amount where a phone shows no money. */
 function boughtText({ paid }: Item, { purchased_on, cards }: Purchase, withValues?: boolean): string {

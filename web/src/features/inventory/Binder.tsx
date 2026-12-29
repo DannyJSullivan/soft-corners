@@ -1,6 +1,6 @@
 import { CardPicture } from '../../ui/CardPicture'
 import { count, versionName } from '../../ui/cards'
-import { type Line, lineKey } from './inventory'
+import { type Line, lineKey, linePicture } from './inventory'
 
 type Props = { lines: Line[]; onOpen: (line: Line) => void }
 
@@ -14,7 +14,7 @@ export function Binder({ lines, onOpen }: Props) {
         return (
           <li key={lineKey(line)}>
             <button type="button" aria-label={named.filter(Boolean).join(', ')} onClick={() => onOpen(line)}>
-              <CardPicture card={card} version={version} />
+              <CardPicture card={card} version={version} photo={linePicture(line)} />
               <span>
                 {card.number}
                 {copies > 1 && <strong> ×{copies}</strong>}

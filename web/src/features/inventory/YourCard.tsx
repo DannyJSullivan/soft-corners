@@ -111,7 +111,7 @@ export function YourCard({ card, changes, onChanged }: Props) {
         />
       </section>
 
-      <CopyDialogs open={open} desk={desk} onClose={close} onDone={done} />
+      <CopyDialogs open={open} desk={desk} onClose={close} onDone={done} onChanged={onChanged} />
       {open?.dialog === 'save' && (
         <SaleDialog
           card={card}
