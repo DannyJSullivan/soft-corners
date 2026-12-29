@@ -5,7 +5,8 @@ import pytest
 from django.core.management import CommandError, call_command
 from django.db import connection
 
-from jobs.backup import BackupFailed, _connection, save_backup
+from integrations.file_storage.r2 import StorageError
+from jobs.backup import BackupFailed, _connection, save_backup, send_missing
 
 NOW = datetime(2026, 3, 1, 9, 30, tzinfo=UTC)
 
@@ -28,6 +29,20 @@ def folder(tmp_path):
 
 def files(folder):
     return sorted(file.name for file in folder.iterdir())
+
+
+class FakeBucket:
+    def __init__(self, *names):
+        self.saved = dict.fromkeys(names, b"old")
+        self.broken = False
+
+    def file_names(self):
+        if self.broken:
+            raise StorageError("R2 is not answering")
+        return set(self.saved)
+
+    def save(self, file):
+        self.saved[file.name] = file.read_bytes()
 
 
 @pytest.mark.django_db
@@ -110,5 +125,50 @@ def test_the_command_saves_a_backup_or_says_what_is_missing(folder, key, setting
         call_command("backup", folder / "missing")
 
     call_command("backup", folder)
-    assert "Saved " in capsys.readouterr().out
+    shown = capsys.readouterr().out
+    assert "Saved " in shown
+    assert "Not sent to R2" in shown
+    assert len(files(folder)) == 1
+
+
+def test_only_backups_that_r2_lacks_are_sent_and_the_newest_goes_first(folder):
+    monday, tuesday, wednesday = (f"soft-corners-2026-03-0{day}-093000.dump.age" for day in (2, 3, 4))
+    for name in (monday, tuesday, wednesday, "soft-corners-2026-03-05-093000.dump.part", "notes.txt"):
+        (folder / name).write_bytes(b"new")
+    bucket = FakeBucket(monday)
+
+    assert send_missing(folder, bucket) == [wednesday, tuesday]
+
+    assert bucket.saved == {monday: b"old", tuesday: b"new", wednesday: b"new"}
+
+
+@pytest.mark.django_db
+def test_when_r2_fails_the_command_fails_and_the_next_one_catches_up(folder, key, settings, monkeypatch, capsys):
+    bucket = FakeBucket()
+    settings.BACKUP_PUBLIC_KEY = key[1]
+    settings.R2_BACKUP_BUCKET = "backups"
+    monkeypatch.setattr("jobs.management.commands.backup.Bucket", lambda *settings: bucket)
+    monkeypatch.setattr("jobs.backup.NAME", "soft-corners-%Y-%m-%d-%H%M%S%f.dump.age")  # two in one second
+
+    bucket.broken = True
+    with pytest.raises(CommandError, match="R2 is not answering"):
+        call_command("backup", folder)
+    assert len(files(folder)) == 1
+
+    bucket.broken = False
+    call_command("backup", folder)
+    assert len(files(folder)) == 2
+    assert sorted(bucket.saved) == files(folder)
+    assert "Sent to R2: " in capsys.readouterr().out
+
+
+@pytest.mark.django_db
+def test_an_incomplete_r2_setting_fails_after_the_copy_is_saved(folder, key, settings):
+    settings.BACKUP_PUBLIC_KEY = key[1]
+    settings.R2_BACKUP_BUCKET = "backups"
+    settings.R2_BACKUP_SECRET = ""
+
+    with pytest.raises(CommandError, match="R2 needs"):
+        call_command("backup", folder)
+
     assert len(files(folder)) == 1

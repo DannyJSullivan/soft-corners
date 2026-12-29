@@ -23,6 +23,11 @@ NATSTAT_KEY = os.environ.get("NATSTAT_KEY", "")
 
 # Backups are encrypted with this. It can't open them: the private half stays in a password manager.
 BACKUP_PUBLIC_KEY = os.environ.get("BACKUP_PUBLIC_KEY", "")
+# Where the second copy of each backup goes. The key opens that one bucket and nothing else.
+R2_ENDPOINT = os.environ.get("R2_ENDPOINT", "")
+R2_BACKUP_BUCKET = os.environ.get("R2_BACKUP_BUCKET", "")
+R2_BACKUP_KEY_ID = os.environ.get("R2_BACKUP_KEY_ID", "")
+R2_BACKUP_SECRET = os.environ.get("R2_BACKUP_SECRET", "")
 
 INSTALLED_APPS = [
     # Only admin_settings.py gives the admin an address. The public API has none for it.

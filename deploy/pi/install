@@ -13,7 +13,7 @@ stop() { printf '%s\n' "$1" >&2; exit 1; }
 [[ -f $settings ]] || stop 'Copy deploy/pi/env.example to .env.prod and fill it in first.'
 while IFS= read -r name; do
   grep -qE "^$name=.+" "$settings" || stop "Fill in $name in .env.prod."
-done < <(grep -oE '^[A-Z_]+' "$here/env.example")
+done < <(grep -oE '^[A-Z0-9_]+' "$here/env.example")
 ! grep -q 'AGE-SECRET-KEY' "$settings" || stop 'Take the private backup key out of .env.prod. Only the public one goes there.'
 ! grep -q 'YOUR-' "$settings" || stop 'Some settings in .env.prod still say YOUR-.'
 

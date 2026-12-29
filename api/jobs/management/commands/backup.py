@@ -5,11 +5,12 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.utils import timezone
 
+from integrations.file_storage.r2 import Bucket, StorageError
 from jobs import backup
 
 
 class Command(BaseCommand):
-    help = "Saves an encrypted copy of the database in a folder, and deletes copies older than 30 days."
+    help = "Saves an encrypted copy of the database in a folder and in R2, and deletes the folder's old copies."
 
     def add_arguments(self, parser):
         parser.add_argument("folder", type=Path)
@@ -22,3 +23,19 @@ class Command(BaseCommand):
         except backup.BackupFailed as error:
             raise CommandError(str(error)) from None
         self.stdout.write(f"Saved {saved} ({saved.stat().st_size / 1_000_000:.1f} MB)")
+
+        # The Pi's compose.yaml won't start without the R2 settings, so only local runs stop here.
+        if not settings.R2_BACKUP_BUCKET:
+            self.stdout.write("Not sent to R2, because R2_BACKUP_BUCKET is not set.")
+            return
+        try:
+            bucket = Bucket(
+                settings.R2_ENDPOINT,
+                settings.R2_BACKUP_BUCKET,
+                settings.R2_BACKUP_KEY_ID,
+                settings.R2_BACKUP_SECRET,
+            )
+            sent = backup.send_missing(folder, bucket)
+        except StorageError as error:
+            raise CommandError(f"{error}\nThe copy in {folder} is safe. The next backup sends it again.") from None
+        self.stdout.write(f"Sent to R2: {', '.join(sent)}")

@@ -109,7 +109,7 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 10. Add inventories
 
-- **First:** send each nightly backup to a private Cloudflare R2 bucket too, before anyone enters a card. Lock files there for 30 days, so a stolen key can’t delete them, and have R2 delete them after that. Restore one from R2.
+- **First:** send each nightly backup to a private Cloudflare R2 bucket too, before anyone enters a card. Lock files there for 30 days, so a stolen key can’t delete them, and have R2 delete them the day after that. Restore one from R2. This part has its own pull request, so it is live and proven before the inventory screen is.
 - **Build:** the inventory screen with several inventories, one row per physical card, filters, sorting, user-chosen columns with SKU on by default, and dark and light modes. Add grades picked from each company’s list, with a link to look up the slab.
 - **Done when:** you can add, edit, move and remove cards, and twelve copies of a card show as ×12. Tests show that one user cannot read or change another’s cards through any API call, and that every signed-in response is marked “private, no-store”.
 

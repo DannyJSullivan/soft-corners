@@ -1,12 +1,15 @@
-"""An encrypted copy of the whole database, as one file."""
+"""An encrypted copy of the whole database, as one file, and a second copy of it in R2."""
 
 import os
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from integrations.file_storage.r2 import Bucket
+
 KEEP = timedelta(days=30)
 NAME = "soft-corners-%Y-%m-%d-%H%M%S.dump.age"
+ANY_NAME = "soft-corners-*.dump.age"
 
 
 class BackupFailed(Exception):
@@ -32,10 +35,22 @@ def save_backup(folder: Path, public_key: str, database: dict, now: datetime) ->
         unfinished.unlink(missing_ok=True)
 
     # Only after a new one is safe, so failing for a month never leaves you with none.
-    for old in folder.glob("soft-corners-*.dump.age"):
+    for old in folder.glob(ANY_NAME):
         if _saved_at(old) < now.replace(tzinfo=None) - KEEP:
             old.unlink()
     return backup
+
+
+def send_missing(folder: Path, bucket: Bucket) -> list[str]:
+    """Sends every backup that the bucket doesn't have, so a night that failed is made up the next.
+
+    The newest goes first. The bucket's own rules lock each file and delete it later.
+    """
+    there = bucket.file_names()
+    missing = sorted((file for file in folder.glob(ANY_NAME) if file.name not in there), reverse=True)
+    for file in missing:
+        bucket.save(file)
+    return [file.name for file in missing]
 
 
 def _dump(database: dict, public_key: str, file: Path) -> None:
