@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/catalog/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Card */
+        get: operations["get_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filter Options */
+        get: operations["filter_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Cards */
+        get: operations["search_cards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hello": {
         parameters: {
             query?: never;
@@ -25,10 +76,175 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CardPlayer */
+        CardPlayer: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** CardSummary */
+        CardSummary: {
+            /** Id */
+            id: number;
+            /** Is Rookie */
+            is_rookie: boolean;
+            /** Kind */
+            kind: string;
+            /** Marks */
+            marks: string[];
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Players */
+            players: components["schemas"]["CardPlayer"][];
+            /** Release Id */
+            release_id: number;
+            /** Release Name */
+            release_name: string;
+            /** Set Name */
+            set_name: string;
+            /** Teams */
+            teams: string[];
+            /** Title */
+            title: string | null;
+            /** Version Count */
+            version_count: number;
+            /** Versions */
+            versions: components["schemas"]["Version"][];
+        };
+        /**
+         * Choice
+         * @description One checkbox, and how many results it would give.
+         */
+        Choice: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** FilterOptions */
+        FilterOptions: {
+            /** Colors */
+            colors: string[];
+            /** Marks */
+            marks: string[];
+            /** Releases */
+            releases: components["schemas"]["ReleaseOption"][];
+            /** Teams */
+            teams: components["schemas"]["Option"][];
+        };
         /** Hello */
         Hello: {
             /** Message */
             message: string;
+        };
+        /** Option */
+        Option: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PrintRun
+         * @description The groups a search can be narrowed to.
+         * @enum {string}
+         */
+        PrintRun: "1" | "2-25" | "26-99" | "100-up" | "none";
+        /** ReleaseOption */
+        ReleaseOption: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Sets */
+            sets: components["schemas"]["Option"][];
+        };
+        /** SearchParams */
+        SearchParams: {
+            /** Color */
+            color?: string | null;
+            /**
+             * Kind
+             * @default []
+             */
+            kind: ("base" | "insert" | "variation" | "autograph" | "relic" | "auto_relic")[];
+            /**
+             * Mark
+             * @default []
+             */
+            mark: ("Rookie" | "1st" | "Pro Debut")[];
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /** Player */
+            player?: number | null;
+            /**
+             * Print Run
+             * @default []
+             */
+            print_run: ("1" | "2-25" | "26-99" | "100-up" | "none")[];
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Release */
+            release?: number | null;
+            /** Set */
+            set?: number | null;
+            /** Team */
+            team?: number | null;
+        };
+        /** SearchResults */
+        SearchResults: {
+            /** Card Count */
+            card_count: number;
+            /** Cards */
+            cards: components["schemas"]["CardSummary"][];
+            /** Corrected */
+            corrected?: {
+                [key: string]: string;
+            };
+            /** Kinds */
+            kinds: components["schemas"]["Choice"][];
+            /** Page Count */
+            page_count: number;
+            /** Player */
+            player: string | null;
+            /** Print Runs */
+            print_runs: components["schemas"]["Choice"][];
+            /** Version Count */
+            version_count: number;
+        };
+        /**
+         * SetKind
+         * @enum {string}
+         */
+        SetKind: "base" | "insert" | "variation" | "autograph" | "relic" | "auto_relic";
+        /**
+         * Version
+         * @description A card in one parallel.
+         */
+        Version: {
+            /** Color */
+            color: string | null;
+            /** Finish */
+            finish: string | null;
+            /** Id */
+            id: number;
+            /** Is Base */
+            is_base: boolean;
+            /** Name */
+            name: string;
+            /** Print Run */
+            print_run: number | null;
         };
     };
     responses: never;
@@ -39,6 +255,79 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardSummary"];
+                };
+            };
+        };
+    };
+    filter_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterOptions"];
+                };
+            };
+        };
+    };
+    search_cards: {
+        parameters: {
+            query?: {
+                q?: string;
+                player?: number | null;
+                team?: number | null;
+                release?: number | null;
+                set?: number | null;
+                kind?: ("base" | "insert" | "variation" | "autograph" | "relic" | "auto_relic")[];
+                mark?: ("Rookie" | "1st" | "Pro Debut")[];
+                color?: string | null;
+                print_run?: ("1" | "2-25" | "26-99" | "100-up" | "none")[];
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+        };
+    };
     hello: {
         parameters: {
             query?: never;

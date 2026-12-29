@@ -1,6 +1,185 @@
 {
   "components": {
     "schemas": {
+      "CardPlayer": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CardPlayer",
+        "type": "object"
+      },
+      "CardSummary": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_rookie": {
+            "title": "Is Rookie",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/CardPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "release_id": {
+            "title": "Release Id",
+            "type": "integer"
+          },
+          "release_name": {
+            "title": "Release Name",
+            "type": "string"
+          },
+          "set_name": {
+            "title": "Set Name",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "version_count": {
+            "title": "Version Count",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "number",
+          "title",
+          "set_name",
+          "kind",
+          "release_id",
+          "release_name",
+          "is_rookie",
+          "marks",
+          "players",
+          "teams",
+          "version_count",
+          "versions"
+        ],
+        "title": "CardSummary",
+        "type": "object"
+      },
+      "Choice": {
+        "description": "One checkbox, and how many results it would give.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "count"
+        ],
+        "title": "Choice",
+        "type": "object"
+      },
+      "FilterOptions": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseOption"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "releases",
+          "teams",
+          "colors",
+          "marks"
+        ],
+        "title": "FilterOptions",
+        "type": "object"
+      },
       "Hello": {
         "properties": {
           "message": {
@@ -13,6 +192,330 @@
         ],
         "title": "Hello",
         "type": "object"
+      },
+      "Option": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Option",
+        "type": "object"
+      },
+      "PrintRun": {
+        "description": "The groups a search can be narrowed to.",
+        "enum": [
+          "1",
+          "2-25",
+          "26-99",
+          "100-up",
+          "none"
+        ],
+        "title": "PrintRun",
+        "type": "string"
+      },
+      "ReleaseOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sets"
+        ],
+        "title": "ReleaseOption",
+        "type": "object"
+      },
+      "SearchParams": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "kind": {
+            "default": [],
+            "items": {
+              "enum": [
+                "base",
+                "insert",
+                "variation",
+                "autograph",
+                "relic",
+                "auto_relic"
+              ],
+              "title": "SetKind",
+              "type": "string"
+            },
+            "title": "Kind",
+            "type": "array"
+          },
+          "mark": {
+            "default": [],
+            "items": {
+              "enum": [
+                "Rookie",
+                "1st",
+                "Pro Debut"
+              ],
+              "type": "string"
+            },
+            "title": "Mark",
+            "type": "array"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "print_run": {
+            "default": [],
+            "items": {
+              "description": "The groups a search can be narrowed to.",
+              "enum": [
+                "1",
+                "2-25",
+                "26-99",
+                "100-up",
+                "none"
+              ],
+              "title": "PrintRun",
+              "type": "string"
+            },
+            "title": "Print Run",
+            "type": "array"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Q",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "set": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "title": "SearchParams",
+        "type": "object"
+      },
+      "SearchResults": {
+        "properties": {
+          "card_count": {
+            "title": "Card Count",
+            "type": "integer"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardSummary"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "corrected": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Corrected",
+            "type": "object"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "print_runs": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Print Runs",
+            "type": "array"
+          },
+          "version_count": {
+            "title": "Version Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cards",
+          "card_count",
+          "version_count",
+          "page_count",
+          "player",
+          "kinds",
+          "print_runs"
+        ],
+        "title": "SearchResults",
+        "type": "object"
+      },
+      "SetKind": {
+        "enum": [
+          "base",
+          "insert",
+          "variation",
+          "autograph",
+          "relic",
+          "auto_relic"
+        ],
+        "title": "SetKind",
+        "type": "string"
+      },
+      "Version": {
+        "description": "A card in one parallel.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "finish": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_base": {
+            "title": "Is Base",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "print_run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Run"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_base",
+          "color",
+          "finish",
+          "print_run"
+        ],
+        "title": "Version",
+        "type": "object"
       }
     }
   },
@@ -23,6 +526,248 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/catalog/cards/{card_id}": {
+      "get": {
+        "operationId": "get_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "title": "Card Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Card"
+      }
+    },
+    "/api/catalog/filters": {
+      "get": {
+        "operationId": "filter_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterOptions"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Filter Options"
+      }
+    },
+    "/api/catalog/search": {
+      "get": {
+        "operationId": "search_cards",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Player"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Release"
+            }
+          },
+          {
+            "in": "query",
+            "name": "set",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Set"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "base",
+                  "insert",
+                  "variation",
+                  "autograph",
+                  "relic",
+                  "auto_relic"
+                ],
+                "title": "SetKind",
+                "type": "string"
+              },
+              "title": "Kind",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mark",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "Rookie",
+                  "1st",
+                  "Pro Debut"
+                ],
+                "type": "string"
+              },
+              "title": "Mark",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "color",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Color"
+            }
+          },
+          {
+            "in": "query",
+            "name": "print_run",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "description": "The groups a search can be narrowed to.",
+                "enum": [
+                  "1",
+                  "2-25",
+                  "26-99",
+                  "100-up",
+                  "none"
+                ],
+                "title": "PrintRun",
+                "type": "string"
+              },
+              "title": "Print Run",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Search Cards"
+      }
+    },
     "/api/hello": {
       "get": {
         "operationId": "hello",

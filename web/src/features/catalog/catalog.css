@@ -1,0 +1,151 @@
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 22px;
+  border: 1px solid var(--text-secondary);
+  border-radius: 2px;
+  background: var(--parallel);
+}
+/* A finish such as Rainbow Foil, so it differs from the plain color. */
+.swatch.patterned {
+  background: repeating-linear-gradient(45deg, var(--parallel) 0 3px, #ffffff99 3px 5px), var(--parallel);
+}
+.swatch[data-color='One of one'] {
+  background: linear-gradient(135deg, var(--parallel) 38%, var(--stripe) 38% 62%, var(--parallel) 62%);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 270px;
+}
+
+.card-picture {
+  display: block;
+  flex: none;
+  border-radius: 6%;
+}
+.card-name {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.card-name a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.card-name a:hover {
+  text-decoration: underline;
+}
+.mark {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--selected);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+.filters {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+}
+.filters label.field {
+  display: grid;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.filters select {
+  width: 100%;
+  font-size: 16px;
+}
+.filters fieldset {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filters legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+.filters .choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.filters .choice .secondary {
+  margin-left: auto;
+}
+
+.results[aria-busy='true'] {
+  opacity: 0.6;
+}
+.results .versions-of-card td {
+  border-top: 0;
+  background: var(--page);
+}
+.results .empty {
+  padding: 40px 20px;
+  text-align: center;
+}
+.version-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+.version {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.card-page {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 32px;
+  margin: 20px 0 36px;
+}
+.card-page + h2 {
+  margin-bottom: 12px;
+}
+.card-page .set {
+  margin: 6px 0;
+  font-size: 18px;
+}
+.card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+@media (max-width: 800px) {
+  .catalog,
+  .card-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
