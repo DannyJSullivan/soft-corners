@@ -1,15 +1,30 @@
-import type { CardInfo } from './cards'
+import type { CardInfo, Version } from './cards'
+import { look } from './Swatch'
 
 const SUFFIX = /[\s,]+(?:jr|sr|ii|iii|iv|v)\.?$/i
 
+type Props = {
+  card: CardInfo
+  /** Gives the border its color. */
+  version?: Version
+  /** Left out where the stylesheet decides. */
+  width?: number
+}
+
 /** Stands in for a photo until step 13. */
-export function CardPicture({ card, width }: { card: CardInfo; width: number }) {
+export function CardPicture({ card, version, width }: Props) {
   const [first] = card.players
   const shown = (first?.name ?? card.teams[0] ?? '').replace(SUFFIX, '').split(' ').at(-1) ?? ''
   const name = (card.players.length > 1 ? `${card.players.length} players` : shown).toUpperCase()
   return (
-    <svg className="card-picture" viewBox="0 0 100 140" width={width} aria-hidden="true">
-      <rect width="100" height="140" rx="5" fill="#ffffff" />
+    <svg
+      className="card-picture"
+      viewBox="0 0 100 140"
+      width={width}
+      data-color={version ? look(version) : 'Base'}
+      aria-hidden="true"
+    >
+      <rect width="100" height="140" fill="var(--parallel)" />
       <rect x="6" y="6" width="88" height="128" fill="#ced4da" />
       {first && (
         <>

@@ -1,0 +1,65 @@
+.account .initial {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--field-border);
+  border-radius: 50%;
+}
+.account .with-initial {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.account .with-initial:hover .initial {
+  background: var(--selected);
+}
+/* Still there for a screen reader. */
+.account .with-initial .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.account-menu {
+  /* The browser draws it over the page and centers it, so its place is counted from the page's corner. */
+  position: absolute;
+  inset: 64px 40px auto auto;
+  width: 240px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 24px #0005;
+}
+.account-menu:popover-open {
+  display: grid;
+  gap: 14px;
+}
+.account-menu .username {
+  overflow-wrap: anywhere;
+}
+.account-menu .segments > * {
+  flex: 1;
+}
+
+@media (max-width: 800px) {
+  .account button.with-initial .initial {
+    display: none;
+  }
+  .account button.with-initial .label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .account-menu {
+    position: fixed;
+    inset: auto 12px calc(var(--tab-bar) + 10px) auto;
+  }
+}

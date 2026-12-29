@@ -25,7 +25,8 @@
 .card-picture {
   display: block;
   flex: none;
-  border-radius: 6%;
+  border-radius: 5%;
+  outline: 1px solid var(--divider);
 }
 .card-name {
   display: flex;

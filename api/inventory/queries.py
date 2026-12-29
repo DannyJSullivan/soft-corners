@@ -12,12 +12,12 @@ from catalog.models import CardPerson, CardTeam, GraderGrade
 from catalog.queries import CardInfo, Option, Version, get_versions
 from catalog.rules import grade_name, plain_words, slab_url
 from inventory.models import Condition, Inventory, InventoryItem
-from inventory.rules import CARD, DESKTOP_COLUMNS, Column, arrange, serial_text, sku_order, sku_text
+from inventory.rules import CARD, Column, Screen, arrange, columns_preference, serial_text, sku_order, sku_text
 from people.models import Team
 from people.queries import norm
 from shared.errors import NotFound
 
-PAGE_SIZE = 50  # lines, not copies
+PAGE_SIZES = {"table": 50, "binder": 9}  # lines, not copies. A binder page has nine pockets.
 GRADED, RAW = "graded", "raw"
 UNSOLD = Q(sold_on__isnull=True)
 
@@ -47,6 +47,7 @@ class Overview:
     inventories: list[InventorySummary]
     places: list[str]  # everywhere this user keeps cards, to pick from
     columns: list[Column]
+    phone_columns: list[Column]
     conditions: list[ConditionOption]
 
 
@@ -57,9 +58,14 @@ def get_overview(user: User) -> Overview:
     return Overview(
         inventories=[InventorySummary(*row) for row in inventories.values_list("pk", "name", "copies")],
         places=list(places.distinct().order_by("storage_location")),
-        columns=arrange(user.preferences.get(DESKTOP_COLUMNS)),
+        columns=_columns(user, Screen.DESKTOP),
+        phone_columns=_columns(user, Screen.PHONE),
         conditions=[ConditionOption(value, value.label.capitalize()) for value in Condition],
     )
+
+
+def _columns(user: User, screen: Screen) -> list[Column]:
+    return arrange(user.preferences.get(columns_preference(screen)), screen)
 
 
 @dataclass(frozen=True)
@@ -86,6 +92,7 @@ class ItemFilters:
     parallel: str | None = None
     grade: int | str | None = None  # GRADED, RAW or the ID of one grade
     sort: str = CARD  # a column, with "-" in front for the other way round
+    view: str = "table"  # one of PAGE_SIZES
     page: int = 1
 
 
@@ -178,15 +185,16 @@ def get_inventory(user: User, inventory_id: int, filters: ItemFilters) -> Invent
         )
     )
     totals = lines.aggregate(lines=Count("*"), copies_found=Sum("copies"))
-    start = (filters.page - 1) * PAGE_SIZE
-    page = lines.order_by(*_order(filters.sort))[start : start + PAGE_SIZE] if start < totals["lines"] else []
+    size = PAGE_SIZES[filters.view]
+    start = (filters.page - 1) * size
+    page = lines.order_by(*_order(filters.sort))[start : start + size] if start < totals["lines"] else []
     return InventoryPage(
         id=inventory.pk,
         name=inventory.name,
         copies=inventory.copies,
         players=inventory.players,
         found=totals["copies_found"] or 0,
-        page_count=-(-totals["lines"] // PAGE_SIZE),
+        page_count=-(-totals["lines"] // size),
         lines=_describe(user, list(page)),
         options=_options(everything),
     )
