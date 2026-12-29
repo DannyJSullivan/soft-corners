@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 
 from django.contrib.postgres.search import SearchQuery
@@ -12,6 +13,7 @@ from catalog.models import (
     CardSet,
     CardTeam,
     CardVariant,
+    GraderGrade,
     Manufacturer,
     Parallel,
     Release,
@@ -30,6 +32,7 @@ from catalog.rules import (
     Term,
     card_name,
     closest_word,
+    grade_name,
     read_search,
     slug,
 )
@@ -81,7 +84,7 @@ class Version:
 
 
 @dataclass(frozen=True)
-class CardSummary:
+class CardInfo:
     id: int
     name: str
     number: str
@@ -94,8 +97,15 @@ class CardSummary:
     marks: list[str]
     players: list[CardPlayer]
     teams: list[str]
+
+
+@dataclass(frozen=True)
+class CardSummary(CardInfo):
     version_count: int
     versions: list[Version]  # only the ones that fit, when a search asks for a color or print run
+
+
+VERSION_FIELDS = ("pk", "parallel__name", "parallel__is_base", "parallel__color", "parallel__finish", "run")
 
 
 def get_card(card_id: int) -> CardSummary | None:
@@ -112,27 +122,18 @@ def _versions() -> QuerySet[CardVariant]:
     return CardVariant.objects.annotate(run=Coalesce("print_run", "parallel__print_run"))
 
 
-def _summaries(cards: QuerySet[Card], fits: Q) -> list[CardSummary]:
-    """These cards with everything a page shows, in four queries however many there are."""
+def _infos(cards: QuerySet[Card]) -> dict[int, CardInfo]:
+    """These cards by ID, in the same order, in three queries however many there are."""
     cards = list(cards.select_related("set__release"))
-    people, teams, versions = defaultdict(list), defaultdict(dict), defaultdict(list)
+    people, teams = defaultdict(list), defaultdict(dict)
     for card, *player in (
         CardPerson.objects.filter(card__in=cards).order_by("position").values_list("card_id", "person_id", "printed_name")
     ):
         people[card].append(CardPlayer(*player))
     for card, team in CardTeam.objects.filter(card__in=cards).order_by("pk").values_list("card_id", "team__name"):
         teams[card][team] = None
-    counts = defaultdict(int)
-    fields = ("pk", "parallel__name", "parallel__is_base", "parallel__color", "parallel__finish", "run")
-    rows = _versions().filter(card__in=cards).order_by("parallel__sort_order", "pk")
-    for card, fits_search, *version in rows.annotate(
-        fits=Case(When(fits, then=True), default=False) if fits else Value(True)
-    ).values_list("card_id", "fits", *fields):
-        counts[card] += 1
-        if fits_search:
-            versions[card].append(Version(*version))
-    return [
-        CardSummary(
+    return {
+        card.pk: CardInfo(
             id=card.pk,
             name=card_name([p.name for p in people[card.pk]], list(teams[card.pk]), card.title),
             number=card.number,
@@ -145,11 +146,34 @@ def _summaries(cards: QuerySet[Card], fits: Q) -> list[CardSummary]:
             marks=card.marks,
             players=people[card.pk],
             teams=list(teams[card.pk]),
-            version_count=counts[card.pk],
-            versions=versions[card.pk],
         )
         for card in cards
+    }
+
+
+def _summaries(cards: QuerySet[Card], fits: Q) -> list[CardSummary]:
+    """These cards with their versions, in four queries however many there are."""
+    infos = _infos(cards)
+    versions, counts = defaultdict(list), defaultdict(int)
+    rows = _versions().filter(card__in=infos).order_by("parallel__sort_order", "pk")
+    for card, fits_search, *version in rows.annotate(
+        fits=Case(When(fits, then=True), default=False) if fits else Value(True)
+    ).values_list("card_id", "fits", *VERSION_FIELDS):
+        counts[card] += 1
+        if fits_search:
+            versions[card].append(Version(*version))
+    return [
+        CardSummary(**vars(info), version_count=counts[pk], versions=versions[pk]) for pk, info in infos.items()
     ]
+
+
+def get_versions(version_ids: Collection[int]) -> dict[int, tuple[CardInfo, Version]]:
+    """Each of these versions with its card, in four queries however many there are. An ID that isn't in a
+    published release is left out."""
+    rows = _versions().filter(pk__in=version_ids, card__cardsearch__isnull=False)
+    versions = {row[1]: (row[0], Version(*row[1:])) for row in rows.values_list("card_id", *VERSION_FIELDS)}
+    infos = _infos(_published().filter(pk__in={card for card, _ in versions.values()})) if versions else {}
+    return {pk: (infos[card], version) for pk, (card, version) in versions.items()}
 
 
 # --- search ----------------------------------------------------------------------------
@@ -407,3 +431,21 @@ def filter_options() -> FilterOptions:
         colors=sorted(color for color in COLORS if color in colors),
         marks=[mark for n, mark in enumerate(marks) if used[f"mark_{n}"]],
     )
+
+
+@dataclass(frozen=True)
+class GraderOption:
+    id: int
+    code: str
+    name: str
+    grades: list[Option]  # best first. Each is named with its company, such as "PSA 9".
+
+
+def list_graders() -> list[GraderOption]:
+    graders = {}
+    grades = GraderGrade.objects.select_related("grader").order_by("grader__sort_order", "grader", "sort_order")
+    for grade in grades:
+        grader = grade.grader
+        option = graders.setdefault(grader.pk, GraderOption(grader.pk, grader.code, grader.name, []))
+        option.grades.append(Option(grade.pk, grade_name(grader.code, grade.label)))
+    return list(graders.values())

@@ -11,9 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CatalogRouteImport } from './routes/catalog'
+import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as CardsCardIdRouteImport } from './routes/cards.$cardId'
+import { Route as InventoryIndexRouteImport } from './routes/inventory.index'
+import { Route as InventoryInventoryIdRouteImport } from './routes/inventory.$inventoryId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const CatalogRoute = CatalogRouteImport.update({
   id: '/catalog',
   path: '/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InventoryRoute = InventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -40,13 +48,26 @@ const CardsCardIdRoute = CardsCardIdRouteImport.update({
   path: '/cards/$cardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InventoryIndexRoute = InventoryIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => InventoryRoute,
+} as any)
+const InventoryInventoryIdRoute = InventoryInventoryIdRouteImport.update({
+  id: '/$inventoryId',
+  path: '/$inventoryId',
+  getParentRoute: () => InventoryRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
+  '/inventory': typeof InventoryRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/cards/$cardId': typeof CardsCardIdRoute
+  '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
+  '/inventory/': typeof InventoryIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,26 +75,56 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/cards/$cardId': typeof CardsCardIdRoute
+  '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
+  '/inventory': typeof InventoryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
+  '/inventory': typeof InventoryRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/cards/$cardId': typeof CardsCardIdRoute
+  '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
+  '/inventory/': typeof InventoryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/catalog' | '/sign-in' | '/sign-up' | '/cards/$cardId'
+  fullPaths:
+    | '/'
+    | '/catalog'
+    | '/inventory'
+    | '/sign-in'
+    | '/sign-up'
+    | '/cards/$cardId'
+    | '/inventory/$inventoryId'
+    | '/inventory/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/catalog' | '/sign-in' | '/sign-up' | '/cards/$cardId'
-  id: '__root__' | '/' | '/catalog' | '/sign-in' | '/sign-up' | '/cards/$cardId'
+  to:
+    | '/'
+    | '/catalog'
+    | '/sign-in'
+    | '/sign-up'
+    | '/cards/$cardId'
+    | '/inventory/$inventoryId'
+    | '/inventory'
+  id:
+    | '__root__'
+    | '/'
+    | '/catalog'
+    | '/inventory'
+    | '/sign-in'
+    | '/sign-up'
+    | '/cards/$cardId'
+    | '/inventory/$inventoryId'
+    | '/inventory/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CatalogRoute: typeof CatalogRoute
+  InventoryRoute: typeof InventoryRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   CardsCardIdRoute: typeof CardsCardIdRoute
@@ -93,6 +144,13 @@ declare module '@tanstack/react-router' {
       path: '/catalog'
       fullPath: '/catalog'
       preLoaderRoute: typeof CatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inventory': {
+      id: '/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -116,12 +174,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CardsCardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inventory/': {
+      id: '/inventory/'
+      path: '/'
+      fullPath: '/inventory/'
+      preLoaderRoute: typeof InventoryIndexRouteImport
+      parentRoute: typeof InventoryRoute
+    }
+    '/inventory/$inventoryId': {
+      id: '/inventory/$inventoryId'
+      path: '/$inventoryId'
+      fullPath: '/inventory/$inventoryId'
+      preLoaderRoute: typeof InventoryInventoryIdRouteImport
+      parentRoute: typeof InventoryRoute
+    }
   }
 }
+
+interface InventoryRouteChildren {
+  InventoryInventoryIdRoute: typeof InventoryInventoryIdRoute
+  InventoryIndexRoute: typeof InventoryIndexRoute
+}
+
+const InventoryRouteChildren: InventoryRouteChildren = {
+  InventoryInventoryIdRoute: InventoryInventoryIdRoute,
+  InventoryIndexRoute: InventoryIndexRoute,
+}
+
+const InventoryRouteWithChildren = InventoryRoute._addFileChildren(
+  InventoryRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CatalogRoute: CatalogRoute,
+  InventoryRoute: InventoryRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   CardsCardIdRoute: CardsCardIdRoute,

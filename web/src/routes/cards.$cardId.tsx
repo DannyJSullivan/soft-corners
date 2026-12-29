@@ -1,11 +1,12 @@
 import '../features/catalog/catalog.css'
 
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { createFileRoute, getRouteApi, Link, notFound } from '@tanstack/react-router'
 
-import { CardPicture } from '../features/catalog/CardPicture'
 import { getCard } from '../features/catalog/catalog'
 import { Marks } from '../features/catalog/Marks'
 import { VersionTable } from '../features/catalog/VersionTable'
+import { useAdding } from '../features/inventory/useAdding'
+import { CardPicture } from '../ui/CardPicture'
 
 export const Route = createFileRoute('/cards/$cardId')({
   loader: async ({ params }) => {
@@ -13,14 +14,19 @@ export const Route = createFileRoute('/cards/$cardId')({
     if (!card) throw notFound()
     return card
   },
+  staleTime: 5 * 60_000, // so that adding a card doesn't load the page again
   head: ({ loaderData: card }) => ({
     meta: [{ title: card ? `${card.name}, ${card.number}, ${card.release_name} | Soft Corners` : 'Soft Corners' }],
   }),
   component: CardPage,
 })
 
+const root = getRouteApi('__root__')
+
 function CardPage() {
   const card = Route.useLoaderData()
+  const { user } = root.useLoaderData()
+  const { keeping, dialog } = useAdding(!!user, [card])
   const { versions } = card
   return (
     <main>
@@ -47,7 +53,8 @@ function CardPage() {
         </div>
       </div>
       <h2>{versions.length === 1 ? 'One version' : `All ${versions.length} versions`}</h2>
-      <VersionTable versions={versions} />
+      <VersionTable versions={versions} keeping={keeping} />
+      {dialog}
     </main>
   )
 }

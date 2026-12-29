@@ -17,6 +17,7 @@
               "email": "email@domain.org",
               "has_usable_password": true,
               "id": 123,
+              "theme": "dark",
               "username": "wizard"
             }
           },
@@ -44,6 +45,7 @@
               "email": "email@domain.org",
               "has_usable_password": true,
               "id": 123,
+              "theme": "dark",
               "username": "wizard"
             }
           },
@@ -77,6 +79,7 @@
               "email": "email@domain.org",
               "has_usable_password": true,
               "id": 123,
+              "theme": "dark",
               "username": "wizard"
             }
           },
@@ -251,6 +254,7 @@
               "email": "email@domain.org",
               "has_usable_password": true,
               "id": 123,
+              "theme": "dark",
               "username": "wizard"
             }
           },
@@ -459,6 +463,7 @@
           "email": "email@domain.org",
           "has_usable_password": true,
           "id": 123,
+          "theme": "dark",
           "username": "wizard"
         }
       }
@@ -1322,6 +1327,7 @@
                       "email": "email@domain.org",
                       "has_usable_password": true,
                       "id": 123,
+                      "theme": "dark",
                       "username": "wizard"
                     }
                   },
@@ -3038,6 +3044,11 @@
             "description": "The user ID.",
             "example": 123,
             "type": "integer"
+          },
+          "theme": {
+            "description": "The saved theme. Left out until they choose one.",
+            "example": "dark",
+            "type": "string"
           },
           "username": {
             "description": "The username.",

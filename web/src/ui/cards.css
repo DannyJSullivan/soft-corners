@@ -1,0 +1,62 @@
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 22px;
+  border: 1px solid var(--text-secondary);
+  border-radius: 2px;
+  background: var(--parallel);
+}
+/* A finish such as Rainbow Foil, so it differs from the plain color. */
+.swatch.patterned {
+  background: repeating-linear-gradient(45deg, var(--parallel) 0 3px, #ffffff99 3px 5px), var(--parallel);
+}
+.swatch[data-color='One of one'] {
+  background: linear-gradient(135deg, var(--parallel) 38%, var(--stripe) 38% 62%, var(--parallel) 62%);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 270px;
+}
+
+.card-picture {
+  display: block;
+  flex: none;
+  border-radius: 6%;
+}
+.card-name {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.card-name a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.card-name a:hover {
+  text-decoration: underline;
+}
+.mark {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--selected);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A version that the user owns. */
+.swatch[data-owned] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

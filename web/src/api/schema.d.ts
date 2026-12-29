@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/account/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Theme */
+        put: operations["save_theme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/cards/{card_id}": {
         parameters: {
             query?: never;
@@ -30,6 +47,23 @@ export interface paths {
         };
         /** Filter Options */
         get: operations["filter_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/graders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Graders */
+        get: operations["list_graders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -72,10 +106,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview"];
+        put?: never;
+        /** Create Inventory */
+        post: operations["create_inventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Columns */
+        put: operations["save_columns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Items */
+        patch: operations["edit_items"];
+        trace?: never;
+    };
+    "/api/inventory/items/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Items */
+        post: operations["remove_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/owned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owned Versions */
+        get: operations["owned_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{inventory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Inventory */
+        delete: operations["delete_inventory"];
+        options?: never;
+        head?: never;
+        /** Rename Inventory */
+        patch: operations["rename_inventory"];
+        trace?: never;
+    };
+    "/api/inventory/{inventory_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inventory */
+        get: operations["get_inventory"];
+        put?: never;
+        /** Add Copies */
+        post: operations["add_copies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CardInfo */
+        CardInfo: {
+            /** Id */
+            id: number;
+            /** Is Rookie */
+            is_rookie: boolean;
+            /** Kind */
+            kind: string;
+            /** Marks */
+            marks: string[];
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Players */
+            players: components["schemas"]["CardPlayer"][];
+            /** Release Id */
+            release_id: number;
+            /** Release Name */
+            release_name: string;
+            /** Set Name */
+            set_name: string;
+            /** Teams */
+            teams: string[];
+            /** Title */
+            title: string | null;
+        };
         /** CardPlayer */
         CardPlayer: {
             /** Id */
@@ -115,6 +298,27 @@ export interface components {
             versions: components["schemas"]["Version"][];
         };
         /**
+         * Changes
+         * @description Only what is sent is changed. Null empties it.
+         */
+        Changes: {
+            /** Cert Number */
+            cert_number?: string | null;
+            condition?: components["schemas"]["Condition"] | null;
+            /** Grade Id */
+            grade_id?: number | null;
+            /** Inventory Id */
+            inventory_id?: number;
+            /** Notes */
+            notes?: string | null;
+            /** Serial Number */
+            serial_number?: number | null;
+            /** Sku */
+            sku?: string | null;
+            /** Storage Location */
+            storage_location?: string | null;
+        };
+        /**
          * Choice
          * @description One checkbox, and how many results it would give.
          */
@@ -125,6 +329,47 @@ export interface components {
             label: string;
             /** Value */
             value: string;
+        };
+        /** ChosenColumns */
+        ChosenColumns: {
+            /** Columns */
+            columns: ("number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team")[];
+        };
+        /** Column */
+        Column: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Shown
+             * @default true
+             */
+            shown: boolean;
+        };
+        /**
+         * Condition
+         * @description eBay's four sports card conditions.
+         * @enum {string}
+         */
+        Condition: "near_mint" | "excellent" | "very_good" | "poor";
+        /** ConditionOption */
+        ConditionOption: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["Condition"];
+        };
+        /**
+         * Copy
+         * @description What differs from one copy to the next.
+         */
+        Copy: {
+            /** Cert Number */
+            cert_number?: string | null;
+            /** Serial Number */
+            serial_number?: number | null;
+            /** Sku */
+            sku?: string | null;
         };
         /** FilterOptions */
         FilterOptions: {
@@ -137,15 +382,191 @@ export interface components {
             /** Teams */
             teams: components["schemas"]["Option"][];
         };
+        /** GraderOption */
+        GraderOption: {
+            /** Code */
+            code: string;
+            /** Grades */
+            grades: components["schemas"]["Option"][];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** Hello */
         Hello: {
             /** Message */
             message: string;
         };
+        /** InventoryName */
+        InventoryName: {
+            /** Name */
+            name: string;
+        };
+        /** InventoryPage */
+        InventoryPage: {
+            /** Copies */
+            copies: number;
+            /** Found */
+            found: number;
+            /** Id */
+            id: number;
+            /** Lines */
+            lines: components["schemas"]["Line"][];
+            /** Name */
+            name: string;
+            options: components["schemas"]["ItemOptions"];
+            /** Page Count */
+            page_count: number;
+            /** Players */
+            players: number;
+        };
+        /** InventorySummary */
+        InventorySummary: {
+            /** Copies */
+            copies: number;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * Item
+         * @description One physical card.
+         */
+        Item: {
+            /** Cert Number */
+            cert_number: string | null;
+            /** Id */
+            id: number;
+            /** Notes */
+            notes: string | null;
+            /** Serial Number */
+            serial_number: number | null;
+            /** Sku */
+            sku: string | null;
+            /** Slab Url */
+            slab_url: string | null;
+        };
+        /** ItemChanges */
+        ItemChanges: {
+            changes: components["schemas"]["Changes"];
+            /** Items */
+            items: number[];
+        };
+        /** ItemList */
+        ItemList: {
+            /** Items */
+            items: number[];
+        };
+        /**
+         * ItemOptions
+         * @description The choices in each filter: only what this inventory has.
+         */
+        ItemOptions: {
+            /** Grades */
+            grades: components["schemas"]["Option"][];
+            /** Parallels */
+            parallels: components["schemas"]["ParallelOption"][];
+            /** Sets */
+            sets: components["schemas"]["SetOption"][];
+            /** Teams */
+            teams: components["schemas"]["Option"][];
+        };
+        /** ItemParams */
+        ItemParams: {
+            /**
+             * Find
+             * @default
+             */
+            find: string;
+            /** Grade */
+            grade?: ("graded" | "raw") | number | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /** Parallel */
+            parallel?: string | null;
+            /** Set */
+            set?: number | null;
+            /**
+             * Sort
+             * @default card
+             * @enum {string}
+             */
+            sort: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-place" | "-serial" | "-team";
+            /** Team */
+            team?: number | null;
+        };
+        /**
+         * Line
+         * @description The copies that share a version, a condition or grade, and a place.
+         */
+        Line: {
+            card: components["schemas"]["CardInfo"];
+            condition: components["schemas"]["Condition"] | null;
+            /** Copies */
+            copies: number;
+            grade: components["schemas"]["Option"] | null;
+            /** Has Slab Pages */
+            has_slab_pages: boolean;
+            /** Items */
+            items: components["schemas"]["Item"][];
+            /** Place */
+            place: string | null;
+            /** Serials */
+            serials: string;
+            /** Skus */
+            skus: string;
+            version: components["schemas"]["Version"];
+        };
+        /** NewCopies */
+        NewCopies: {
+            condition?: components["schemas"]["Condition"] | null;
+            /** Copies */
+            copies: components["schemas"]["Copy"][];
+            /** Grade Id */
+            grade_id?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Storage Location */
+            storage_location?: string | null;
+            /** Version Id */
+            version_id: number;
+        };
         /** Option */
         Option: {
             /** Id */
             id: number;
+            /** Name */
+            name: string;
+        };
+        /** Overview */
+        Overview: {
+            /** Columns */
+            columns: components["schemas"]["Column"][];
+            /** Conditions */
+            conditions: components["schemas"]["ConditionOption"][];
+            /** Inventories */
+            inventories: components["schemas"]["InventorySummary"][];
+            /** Places */
+            places: string[];
+        };
+        /** OwnedVersion */
+        OwnedVersion: {
+            /** Card Id */
+            card_id: number;
+            /** Copies */
+            copies: number;
+            /** Version Id */
+            version_id: number;
+        };
+        /** ParallelOption */
+        ParallelOption: {
+            /** Is Base */
+            is_base: boolean;
             /** Name */
             name: string;
         };
@@ -228,6 +649,24 @@ export interface components {
          * @enum {string}
          */
         SetKind: "base" | "insert" | "variation" | "autograph" | "relic" | "auto_relic";
+        /** SetOption */
+        SetOption: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Release Name */
+            release_name: string;
+        };
+        /**
+         * Theme
+         * @enum {string}
+         */
+        Theme: "dark" | "light";
+        /** ThemeChoice */
+        ThemeChoice: {
+            theme: components["schemas"]["Theme"];
+        };
         /**
          * Version
          * @description A card in one parallel.
@@ -255,6 +694,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    save_theme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeChoice"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_card: {
         parameters: {
             query?: never;
@@ -293,6 +754,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FilterOptions"];
+                };
+            };
+        };
+    };
+    list_graders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderOption"][];
                 };
             };
         };
@@ -345,6 +826,236 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Hello"];
                 };
+            };
+        };
+    };
+    get_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    create_inventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryName"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySummary"];
+                };
+            };
+        };
+    };
+    save_columns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenColumns"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    edit_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemChanges"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemList"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    owned_versions: {
+        parameters: {
+            query: {
+                card: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedVersion"][];
+                };
+            };
+        };
+    };
+    delete_inventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rename_inventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryName"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_inventory: {
+        parameters: {
+            query?: {
+                find?: string;
+                team?: number | null;
+                set?: number | null;
+                parallel?: string | null;
+                grade?: ("graded" | "raw") | number | null;
+                sort?: "card" | "number" | "parallel" | "sku" | "condition" | "copies" | "place" | "serial" | "team" | "-card" | "-number" | "-parallel" | "-sku" | "-condition" | "-copies" | "-place" | "-serial" | "-team";
+                page?: number;
+            };
+            header?: never;
+            path: {
+                inventory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryPage"];
+                };
+            };
+        };
+    };
+    add_copies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inventory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCopies"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

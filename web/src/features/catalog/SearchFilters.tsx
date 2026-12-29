@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { Pick } from '../../ui/Pick'
 import type { Options, Results, Search } from './catalog'
 
 type Props = {
@@ -74,30 +75,6 @@ export function SearchFilters({ search, options, results, onChange }: Props) {
         onTick={(mark) => onChange({ mark })}
       />
     </form>
-  )
-}
-
-type PickProps = {
-  label: string
-  any: string
-  value: string | number | undefined
-  options: { id: string | number; name: string }[]
-  onPick: (value: string) => void
-}
-
-function Pick({ label, any, value = '', options, onPick }: PickProps) {
-  return (
-    <label className="field">
-      {label}
-      <select value={value} onChange={(event) => onPick(event.target.value)}>
-        <option value="">{any}</option>
-        {options.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
   )
 }
 

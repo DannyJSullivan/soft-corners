@@ -432,6 +432,7 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 | Chart fill and selected items | `#40536a` | `#cfdceb` |
 | Divider lines | `#454c55` | `#c8ced5` |
 | Field and button borders | `#7f8893` | `#838d98` |
+| Problems | `#ef8a80` | `#b3261e` |
 
 ## Later features
 

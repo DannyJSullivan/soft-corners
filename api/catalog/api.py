@@ -10,11 +10,11 @@ from pydantic import Field
 from catalog import queries
 from catalog.models import SetKind
 from catalog.rules import MARKS, ROOKIE, PrintRun
+from shared.numbers import MAX_ID
 
 router = Router()
 
 PUBLIC = "public, max-age=0, s-maxage=3600"  # an hour at Vercel, and never in the browser
-MAX_ID = 2**63 - 1
 
 
 class SearchParams(Schema):
@@ -42,6 +42,12 @@ def search_cards(request, response: HttpResponse, params: Query[SearchParams]):
 def filter_options(request, response: HttpResponse):
     response["Cache-Control"] = PUBLIC
     return queries.filter_options()
+
+
+@router.get("/graders", response=list[queries.GraderOption], operation_id="list_graders")
+def list_graders(request, response: HttpResponse):
+    response["Cache-Control"] = PUBLIC
+    return queries.list_graders()
 
 
 @router.get("/cards/{int:card_id}", response=queries.CardSummary, operation_id="get_card")

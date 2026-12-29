@@ -1,0 +1,138 @@
+"""What people own. Every call needs a signed-in user, and answers only about that user's rows.
+
+Someone else's inventory or card gets the same 404 as one that doesn't exist. config/tests/test_private.py
+tries every call here as a stranger, and fails when a new one isn't on its list.
+"""
+
+from typing import Annotated, Literal
+
+from ninja import Query, Router, Schema, Status
+from ninja.security import django_auth
+from pydantic import AfterValidator, Field
+
+from inventory import queries, services
+from inventory.models import Condition
+from inventory.rules import CARD, COLUMNS, MOST_COPIES, many_lines, one_line
+from shared.numbers import MAX_ID, MAX_INTEGER
+
+router = Router(auth=django_auth)
+
+Id = Annotated[int, Field(ge=1, le=MAX_ID)]
+Items = Annotated[list[Id], Field(min_length=1, max_length=5000)]
+# An empty box means there is nothing to save.
+Text = Annotated[str, Field(max_length=100), AfterValidator(lambda text: one_line(text) or None)]
+Notes = Annotated[str, Field(max_length=2000), AfterValidator(lambda text: many_lines(text) or None)]
+Name = Annotated[str, AfterValidator(one_line), Field(min_length=1, max_length=60)]
+
+
+class InventoryName(Schema):
+    name: Name
+
+
+class ItemParams(Schema):
+    find: Annotated[str, Field(max_length=100), AfterValidator(one_line)] = ""
+    team: Id | None = None
+    set: Id | None = None
+    parallel: Text | None = None
+    grade: Literal[queries.GRADED, queries.RAW] | Id | None = None
+    sort: Literal[*queries.SORTS, *(f"-{key}" for key in queries.SORTS)] = CARD
+    page: int = Field(1, ge=1, le=100_000)
+
+
+class Copy(Schema):
+    """What differs from one copy to the next."""
+
+    sku: Text | None = None
+    serial_number: int | None = Field(None, ge=1, le=MAX_INTEGER)
+    cert_number: Text | None = None
+
+
+class NewCopies(Schema):
+    version_id: Id
+    condition: Condition | None = None
+    grade_id: Id | None = None
+    storage_location: Text | None = None
+    notes: Notes | None = None
+    copies: list[Copy] = Field(min_length=1, max_length=MOST_COPIES)
+
+
+class Changes(Copy):
+    """Only what is sent is changed. Null empties it."""
+
+    condition: Condition | None = None
+    grade_id: Id | None = None
+    storage_location: Text | None = None
+    notes: Notes | None = None
+    inventory_id: Id = None  # moves the cards
+
+
+class ItemChanges(Schema):
+    items: Items
+    changes: Changes
+
+
+class ItemList(Schema):
+    items: Items
+
+
+class ChosenColumns(Schema):
+    columns: list[Literal[*(column.key for column in COLUMNS)]] = Field(max_length=len(COLUMNS))
+
+
+@router.get("", response=queries.Overview, operation_id="get_overview")
+def get_overview(request):
+    return queries.get_overview(request.user)
+
+
+@router.post("", response={201: queries.InventorySummary}, operation_id="create_inventory")
+def create_inventory(request, body: InventoryName):
+    inventory = services.create_inventory(request.user, body.name)
+    return Status(201, queries.InventorySummary(inventory.pk, inventory.name, 0))
+
+
+@router.put("/columns", response={204: None}, operation_id="save_columns")
+def save_columns(request, body: ChosenColumns):
+    services.save_columns(request.user, body.columns)
+    return Status(204, None)
+
+
+@router.get("/owned", response=list[queries.OwnedVersion], operation_id="owned_versions")
+def owned_versions(request, card: Annotated[list[Id], Query(min_length=1, max_length=100)]):
+    return queries.owned_versions(request.user, card)
+
+
+@router.patch("/items", response={204: None}, operation_id="edit_items")
+def edit_items(request, body: ItemChanges):
+    services.edit_items(request.user, body.items, body.changes.dict(exclude_unset=True))
+    return Status(204, None)
+
+
+@router.post("/items/remove", response={204: None}, operation_id="remove_items")
+def remove_items(request, body: ItemList):
+    services.remove_items(request.user, body.items)
+    return Status(204, None)
+
+
+@router.patch("/{int:inventory_id}", response={204: None}, operation_id="rename_inventory")
+def rename_inventory(request, inventory_id: int, body: InventoryName):
+    services.rename_inventory(request.user, inventory_id, body.name)
+    return Status(204, None)
+
+
+@router.delete("/{int:inventory_id}", response={204: None}, operation_id="delete_inventory")
+def delete_inventory(request, inventory_id: int):
+    services.delete_inventory(request.user, inventory_id)
+    return Status(204, None)
+
+
+@router.get("/{int:inventory_id}/items", response=queries.InventoryPage, operation_id="get_inventory")
+def get_inventory(request, inventory_id: int, params: Query[ItemParams]):
+    return queries.get_inventory(request.user, inventory_id, queries.ItemFilters(**params.dict()))
+
+
+@router.post("/{int:inventory_id}/items", response={204: None}, operation_id="add_copies")
+def add_copies(request, inventory_id: int, body: NewCopies):
+    shared = body.dict(exclude={"version_id", "copies"})
+    copies = [copy.dict() for copy in body.copies]
+    services.add_copies(request.user, inventory_id, body.version_id, shared, copies)
+    return Status(204, None)
