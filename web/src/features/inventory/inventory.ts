@@ -6,6 +6,7 @@ import { apiClient } from '../../apiClient'
 import { reader, withoutEmpty } from '../../searchParams'
 import type { Owned } from '../../ui/cards'
 import { dayName } from '../../ui/days'
+import { money } from '../../ui/money'
 import type { DayValue } from '../../ui/ValueChart'
 import { Problem } from '../../ui/useAction'
 
@@ -22,6 +23,10 @@ export type Item = Schemas['Item']
 export type Changes = Schemas['Changes']
 export type NewCopies = Schemas['NewCopies']
 export type Sale = Schemas['SavedSale']
+export type Purchase = Schemas['PurchaseSummary']
+export type PurchasePage = Schemas['PurchasePage']
+export type PurchasedCard = Schemas['PurchasedCard']
+export type PurchaseDetails = Schemas['PurchaseDetails']
 
 type Query = NonNullable<operations['get_inventory']['parameters']['query']>
 /** What the address of an inventory holds. A filter that isn't used is left out. */
@@ -35,6 +40,7 @@ export function readSearch(raw: Record<string, unknown>): Search {
     team: number('team'),
     set: number('set'),
     parallel: text('parallel'),
+    show: text('show') as Search['show'],
     grade: number('grade') ?? (text('grade') as Search['grade']),
     sort: text('sort') as Search['sort'],
     view: text('view') as Search['view'],
@@ -43,8 +49,13 @@ export function readSearch(raw: Record<string, unknown>): Search {
 }
 
 /** What makes a line one line. */
-export function lineKey({ inventory_id, version, condition, grade, place }: Line): string {
-  return [inventory_id, version.id, condition, grade?.id, place].join('|')
+export function lineKey({ inventory_id, version, condition, grade, place, is_sold }: Line): string {
+  return [inventory_id, version.id, condition, grade?.id, place, is_sold].join('|')
+}
+
+/** What to call one copy among the others on its line. */
+export function itemName({ sku }: Item, index: number, several: boolean): string {
+  return sku ?? (several ? `Copy ${index + 1}` : 'No SKU')
 }
 
 /** The grade, or the condition of a card without one. */
@@ -60,6 +71,20 @@ export function priceSource(items: Item[]): string {
   const [day, other] = new Set(priced.map(({ valued_on }) => valued_on))
   const who = !mine ? 'Sale' : mine < priced.length ? 'You and a sale' : 'You'
   return day && !other ? `${who}, ${dayName(day)}` : who
+}
+
+/** "Jun 14", or "Jun 14 to Jul 2" when copies differ. */
+export function daysName(days: (string | null | undefined)[]): string {
+  const known = [...new Set(days.filter((day) => !!day))].sort() as string[]
+  const [first, last] = [known[0], known.at(-1)]
+  if (!first || !last) return ''
+  return first === last ? dayName(first) : `${dayName(first)} to ${dayName(last)}`
+}
+
+/** "Jun 14, eBay, $100", as far as it is known. */
+export function purchaseName({ purchased_on, source, total_cost }: Purchase): string {
+  const known = [purchased_on && dayName(purchased_on), source, total_cost && money(total_cost)]
+  return known.filter(Boolean).join(', ') || 'No details'
 }
 
 // --- calls -----------------------------------------------------------------------------
@@ -167,6 +192,28 @@ export async function editItems(items: number[], changes: Changes) {
 
 export async function removeItems(items: number[]) {
   read(await apiClient.POST('/api/inventory/items/remove', { body: { items } }))
+}
+
+/** Marks cards as sold, or corrects their sale. */
+export async function sellItems(body: Schemas['SoldItems']) {
+  read(await apiClient.POST('/api/inventory/items/sell', { body }))
+}
+
+export async function undoSale(items: number[]) {
+  read(await apiClient.POST('/api/inventory/items/undo-sale', { body: { items } }))
+}
+
+/** The purchases that a card can join, the last one entered first. */
+export async function getPurchases(): Promise<Purchase[]> {
+  return read(await apiClient.GET('/api/inventory/purchases'))
+}
+
+export async function getPurchase(purchase_id: number): Promise<PurchasePage> {
+  return read(await apiClient.GET('/api/inventory/purchases/{purchase_id}', { params: { path: { purchase_id } } }))
+}
+
+export async function updatePurchase(purchase_id: number, body: Schemas['PurchaseChanges']) {
+  read(await apiClient.PATCH('/api/inventory/purchases/{purchase_id}', { params: { path: { purchase_id } }, body }))
 }
 
 export async function saveColumns(screen: Screen, columns: string[]) {

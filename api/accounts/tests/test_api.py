@@ -22,6 +22,15 @@ def test_the_theme_is_saved_and_comes_with_the_session(signed_in, user):
         assert signed_in.get(SESSION).json()["data"]["user"]["theme"] == theme
 
 
+def test_grading_fees_count_until_the_user_says_no(signed_in, user):
+    assert signed_in.get(SESSION).json()["data"]["user"]["count_grading_fees"] is True
+
+    for count in (False, True):
+        response = signed_in.put("/api/account/grading-fees", {"count": count}, content_type="application/json")
+        assert response.status_code == 204
+        assert signed_in.get(SESSION).json()["data"]["user"]["count_grading_fees"] is count
+
+
 def test_saving_one_preference_keeps_the_others(user):
     save_preference(user, "theme", "light")
     save_preference(user, "desktop_columns", ["sku"])

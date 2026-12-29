@@ -10,6 +10,12 @@ export async function saveTheme(theme: Theme) {
   if (!response.ok) throw new Error(`The API answered ${response.status}`)
 }
 
+/** Whether what someone paid to have a card graded is part of what the card cost. */
+export async function saveGradingFees(count: boolean) {
+  const { response } = await apiClient.PUT('/api/account/grading-fees', { body: { count } })
+  if (!response.ok) throw new Error(`The API answered ${response.status}`)
+}
+
 /** What went wrong, by field name. The '' entry belongs to no field. */
 export type Problems = Record<string, string[]>
 

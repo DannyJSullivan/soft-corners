@@ -36,8 +36,8 @@ type PhoneProps = FilterProps & {
 export function PhoneFilters({ found, onColumns, onTotals, ...filters }: PhoneProps) {
   const [open, setOpen] = useState(false)
   const { search, onChange } = filters
-  const { team, set, parallel, grade } = search
-  const used = [team, set, parallel, grade].filter(Boolean).length
+  const { team, set, parallel, grade, show } = search
+  const used = [team, set, parallel, grade, show].filter(Boolean).length
   const binder = search.view === 'binder'
   return (
     <div className="phone-filters">
@@ -73,7 +73,9 @@ export function PhoneFilters({ found, onColumns, onTotals, ...filters }: PhonePr
             {used > 0 && (
               <button
                 type="button"
-                onClick={() => onChange({ team: undefined, set: undefined, parallel: undefined, grade: undefined })}
+                onClick={() =>
+                  onChange({ team: undefined, set: undefined, parallel: undefined, grade: undefined, show: undefined })
+                }
               >
                 Clear filters
               </button>
@@ -154,6 +156,16 @@ function Picks({ search, options, onChange }: FilterProps) {
         value={search.grade}
         options={[{ id: 'graded', name: 'Graded' }, { id: 'raw', name: 'Raw' }, ...options.grades]}
         onPick={(grade) => onChange({ grade: Number(grade) || (grade as 'graded' | 'raw') || undefined })}
+      />
+      <Pick
+        label="Show"
+        any="Cards I own"
+        value={search.show}
+        options={[
+          { id: 'sold', name: 'Sold cards' },
+          { id: 'all', name: 'All cards' },
+        ]}
+        onPick={(show) => onChange({ show: (show as Search['show']) || undefined })}
       />
     </>
   )

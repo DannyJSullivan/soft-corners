@@ -76,6 +76,9 @@ class InventoryItem(models.Model):
     # The date and seller are on the purchase. The price is this card's share of it.
     purchase = models.ForeignKey(Purchase, models.SET_NULL, null=True, blank=True, db_constraint=False)
     purchase_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # True = the user typed that share, so it stays when the rest is split again. The database has the default
+    # too, because the version before this one still adds cards while the migration runs.
+    purchase_price_typed = models.BooleanField(default=False, db_default=False)
     sold_on = models.DateField(null=True, blank=True)
     sold_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     # Fees and shipping.
@@ -111,6 +114,14 @@ class InventoryItem(models.Model):
             models.CheckConstraint(condition=Q(serial_number__gt=0), name="inventory_item_serial_number_check"),
             models.CheckConstraint(condition=Q(grading_cost__gte=0), name="inventory_item_grading_cost_check"),
             models.CheckConstraint(condition=Q(purchase_price__gte=0), name="inventory_item_purchase_price_check"),
+            models.CheckConstraint(
+                condition=Q(purchase_price_typed=False) | Q(purchase_price__isnull=False),
+                name="inventory_item_typed_share_has_price",
+            ),
+            models.CheckConstraint(
+                condition=Q(sold_on__isnull=False) | Q(sold_price__isnull=True, selling_costs__isnull=True),
+                name="inventory_item_sale_has_day",
+            ),
             models.CheckConstraint(condition=Q(sold_price__gte=0), name="inventory_item_sold_price_check"),
             models.CheckConstraint(condition=Q(selling_costs__gte=0), name="inventory_item_selling_costs_check"),
             models.CheckConstraint(condition=Q(value_override__gte=0), name="inventory_item_value_override_check"),

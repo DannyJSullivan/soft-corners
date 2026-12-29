@@ -6,8 +6,20 @@ import { useAction } from '../../ui/useAction'
 import { CardHeading } from './CardHeading'
 import { CopyFields } from './CopyFields'
 import { DetailFields } from './DetailFields'
-import { type CopyText, copyValues, dated, type Details, readGrading, sharedValues, whatChanged } from './fields'
-import { type Desk, editItems, type Item, type Line } from './inventory'
+import {
+  type CopyText,
+  copyValues,
+  dated,
+  type Details,
+  MIXED,
+  NOT_BOUGHT,
+  readGrading,
+  shared,
+  sharedValues,
+  typedMoney,
+  whatChanged,
+} from './fields'
+import { type Changes, type Desk, editItems, type Item, type Line } from './inventory'
 
 type Props = {
   line: Line
@@ -18,19 +30,23 @@ type Props = {
   onSaved: () => void
 }
 
+const replaces = (what: string) => `These copies have different ${what}. What you type here replaces them.`
+
 /** Changes or moves one copy, or several that share a line. Only what was changed is sent. */
 export function EditDialog({ line, items, desk, onClose, onSaved }: Props) {
   const only = items.length === 1 ? items[0] : undefined
-  const sameNotes = items.every(({ notes }) => notes === items[0]?.notes)
-  // Without the cents of $25.00, so that typing 25 again changes nothing.
-  const estimates = items.map(({ value, is_estimate }) => (is_estimate && value ? value.replace(/\.00$/, '') : ''))
-  const sameValue = estimates.every((value) => value === estimates[0])
+  const notes = shared(items, (item) => item.notes ?? '')
+  const estimate = shared(items, ({ value, is_estimate }) => (is_estimate ? typedMoney(value) : ''))
+  const gradingCost = shared(items, ({ grading_cost }) => typedMoney(grading_cost))
+  const purchase = shared(items, (item) => String(item.purchase?.id ?? ''))
   const [before] = useState<Details & CopyText>({
     inventory: line.inventory_id,
     grading: readGrading(line.condition, line.grade?.id, desk.graders),
     place: line.place ?? '',
-    value: (sameValue && estimates[0]) || '',
-    notes: (sameNotes && items[0]?.notes) || '',
+    gradingCost: gradingCost.value,
+    value: estimate.value,
+    bought: { ...NOT_BOUGHT, pick: purchase.same ? purchase.value : MIXED },
+    notes: notes.value,
     sku: only?.sku ?? '',
     serial: String(only?.serial_number ?? ''),
     cert: only?.cert_number ?? '',
@@ -38,7 +54,7 @@ export function EditDialog({ line, items, desk, onClose, onSaved }: Props) {
   const [now, setNow] = useState(before)
   const { busy, problem, run } = useAction()
 
-  const values = (from: Details & CopyText) => ({
+  const values = (from: Details & CopyText): Changes => ({
     inventory_id: from.inventory,
     ...sharedValues(from),
     ...(only && copyValues(from, now.grading)),
@@ -70,8 +86,12 @@ export function EditDialog({ line, items, desk, onClose, onSaved }: Props) {
           details={now}
           onChange={(details) => setNow({ ...now, ...details })}
           copies={items.length}
-          valueHint={sameValue ? undefined : 'These copies have different values. What you type here replaces them.'}
-          notesHint={sameNotes ? undefined : 'These copies have different notes. What you type here replaces them.'}
+          sold={line.is_sold}
+          purchase={(purchase.same && items[0]?.purchase) || undefined}
+          mixedPurchases={!purchase.same}
+          valueHint={estimate.same ? undefined : replaces('values')}
+          gradingHint={gradingCost.same ? undefined : replaces('grading costs')}
+          notesHint={notes.same ? undefined : replaces('notes')}
         />
         {only && (
           <CopyFields

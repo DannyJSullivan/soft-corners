@@ -74,6 +74,7 @@ button:hover,
   background: var(--selected);
 }
 input[type='checkbox'] {
+  flex: none; /* a long label beside it doesn't squeeze it */
   width: 20px;
   height: 20px;
   margin: 0;
@@ -298,6 +299,9 @@ dialog form {
   display: grid;
   gap: 18px;
   margin-top: 14px;
+}
+dialog form > p {
+  margin: 0; /* the gap is enough */
 }
 .problem {
   padding: 10px 14px;
