@@ -17,11 +17,17 @@ done < <(grep -oE '^[A-Z0-9_]+' "$here/env.example")
 ! grep -q 'AGE-SECRET-KEY' "$settings" || stop 'Take the private backup key out of .env.prod. Only the public one goes there.'
 ! grep -q 'YOUR-' "$settings" || stop 'Some settings in .env.prod still say YOUR-.'
 
+timers=
+for time in $(sed -n 's/^STATS_SCHEDULE=//p' "$settings" | tr -d "\"'"); do
+  [[ $time =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || stop "STATS_SCHEDULE needs times such as 04:20, not $time."
+  timers+="${timers:+\\n}OnCalendar=*-*-* $time"
+done
+
 ssh "$pi" "mkdir -p $folder"
 # Only you can read the settings, from the moment the file exists.
 ssh "$pi" "umask 077 && cat >$folder/.env.new && mv $folder/.env.new $folder/.env" <"$settings"
 scp -q "$here/compose.yaml" "$here/update" "$pi:$folder/"
-scp -q "$here"/soft-corners-{update,values,backup}.{service,timer} "$pi:$folder/"
+scp -q "$here"/soft-corners-{update,stats,values,backup}.{service,timer} "$pi:$folder/"
 
 ssh "$pi" "set -e
   cd $folder
@@ -29,8 +35,11 @@ ssh "$pi" "set -e
   # The container writes here as \"nobody\". You can read the files, which are encrypted.
   sudo install -d -o 65534 -g 65534 -m 755 backups backups/photos
   sudo ./update --again
-  sed -i \"s|FOLDER|\$PWD|\" soft-corners-{update,values,backup}.service
+  sed -i \"s|FOLDER|\$PWD|\" soft-corners-{update,stats,values,backup}.service
+  sed -i \"s|^OnCalendar=TIMES$|$timers|\" soft-corners-stats.timer
   sudo chown root:root soft-corners-*.service soft-corners-*.timer
   sudo mv soft-corners-*.service soft-corners-*.timer /etc/systemd/system/
   sudo systemctl daemon-reload
-  sudo systemctl enable --now soft-corners-{update,values,backup}.timer"
+  sudo systemctl enable --now soft-corners-{update,stats,values,backup}.timer
+  # A timer that already runs only takes new times when it starts again.
+  sudo systemctl restart soft-corners-stats.timer"

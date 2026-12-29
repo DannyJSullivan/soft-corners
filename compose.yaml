@@ -63,6 +63,25 @@ services:
       # The API updates the tables first.
       api: { condition: service_healthy }
 
+  # Only runs when asked: docker compose run --rm stats. It cuts off any other Interstat connection,
+  # so never run it while the live job may be running.
+  stats:
+    build: *api-build
+    profiles: [stats]
+    command: python manage.py update_stats
+    environment:
+      DATABASE_URL: postgresql://soft_corners:local-only@db:5432/soft_corners
+      DJANGO_SECRET_KEY: unused
+      NATSTAT_KEY: ${NATSTAT_KEY:-}
+      NATSTAT_INTERSTAT_SECRET: ${NATSTAT_INTERSTAT_SECRET:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_RAW_BUCKET: ${R2_RAW_BUCKET:-}
+      R2_RAW_KEY_ID: ${R2_RAW_KEY_ID:-}
+      R2_RAW_SECRET: ${R2_RAW_SECRET:-}
+    volumes: ["./api:/app"]
+    depends_on:
+      db: { condition: service_healthy }
+
   web:
     build: web
     environment:

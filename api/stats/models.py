@@ -13,12 +13,12 @@ class RawFile(models.Model):
     """
 
     source = models.CharField()  # 'natstat'
-    kind = models.CharField()  # 'game', 'pitches', 'roster'
-    source_key = models.CharField()  # what was asked for: a game ID, or a league and a day
+    kind = models.CharField()  # 'games', and later 'pitches'
+    source_key = models.CharField()  # what was asked for, such as 'mlb/2026-06-14'
     storage_key = models.CharField()  # where the file is in file storage
     sha256 = models.CharField()  # the same response fetched twice is stored once
     fetched_at = models.DateTimeField(auto_now_add=True)
-    processed_at = models.DateTimeField(null=True, blank=True)  # null = still to be turned into stat rows
+    processed_at = models.DateTimeField(null=True, blank=True)  # null = not all of it is in stat_line
 
     class Meta:
         db_table = "raw_file"
@@ -44,7 +44,9 @@ class StatLine(models.Model):
     role = models.CharField(choices=StatRole)
     # NatStat's own game score, when the endpoint includes it.
     perf_score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
-    # Counts as numbers; innings "0.2" stored as outs (2). From NatStat's pitch data, also: pitches,
+    postseason = models.BooleanField(default=False)
+    # Counts as numbers, by the names in ports.py. One that isn't there is zero, which saves a third of
+    # the space, and null means nobody recorded it. From NatStat's pitch data, also: pitches,
     # zone_pitches, zone_swings, chase_swings, zone_contact, chase_contact. Swings come from the result
     # code and the zone from the pitch location, not from swung_at or strike_zone.zone.
     stats = models.JSONField()
@@ -59,7 +61,7 @@ class StatLine(models.Model):
 
 
 class StatSeason(models.Model):
-    """One player, season, level, team and role: what the player page shows."""
+    """One player, season, level, team and role, without the playoffs: what the player page shows."""
 
     person = models.ForeignKey(Person, models.PROTECT, db_index=False)
     # 'natstat' = added up from stat_line every night, 'retrosheet' = older MLB seasons.
