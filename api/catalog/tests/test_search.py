@@ -240,7 +240,16 @@ def test_the_choices_in_the_filters(client, series, django_assert_max_num_querie
     assert (options["colors"], options["marks"]) == (["Gold", "Red", "Rose Gold"], ["Rookie", "1st"])
 
 
-@pytest.mark.parametrize("path", ["search?q=example", "filters", "cards/{}"])
+def test_the_grades_to_pick_from(client, db, django_assert_max_num_queries):
+    with django_assert_max_num_queries(1):
+        graders = client.get("/api/catalog/graders").json()
+
+    assert [grader["code"] for grader in graders] == ["PSA", "BGS", "BVG", "SGC", "CGC", "TAG"]
+    assert [grade["name"] for grade in graders[1]["grades"]][:3] == ["BGS 10 Black Label", "BGS 10 Pristine", "BGS 9.5"]
+    assert sum(len(grader["grades"]) for grader in graders) == 124
+
+
+@pytest.mark.parametrize("path", ["search?q=example", "filters", "graders", "cards/{}"])
 def test_vercel_may_keep_an_answer_even_for_someone_signed_in(client, user, search, path):
     client.force_login(user)
     card = search("sampler")["cards"][0]["id"]

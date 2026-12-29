@@ -1,0 +1,188 @@
+.inventory-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.inventory-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.inventory-tabs [aria-current='page'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--page);
+}
+.first-inventory {
+  display: grid;
+  gap: 18px;
+  max-width: 420px;
+  margin-top: 20px;
+}
+.first-inventory form {
+  display: grid;
+  gap: 18px;
+}
+
+.item-filters {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(4, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 24px 0 12px;
+}
+.item-filters button[aria-expanded='true'] {
+  background: var(--selected);
+}
+
+.inventory {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  margin-top: 12px;
+}
+.inventory.with-columns {
+  grid-template-columns: minmax(0, 1fr) 230px;
+}
+.inventory [aria-busy='true'] {
+  opacity: 0.6;
+}
+.inventory .empty {
+  padding: 40px 20px;
+  text-align: center;
+}
+.inventory th button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  white-space: pre;
+}
+.inventory th button:hover {
+  text-decoration: underline;
+}
+.inventory .copies-of-line td {
+  border-top: 0;
+  background: var(--page);
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.copy-list,
+.column-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.copy-list {
+  margin-bottom: 10px;
+}
+.copy-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 44px;
+}
+.copy-list li + li {
+  border-top: 1px solid var(--divider);
+}
+.copy-list .notes {
+  flex: 1 1 200px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.copy-list button {
+  min-height: 36px;
+  margin-left: auto;
+}
+
+.column-panel {
+  padding: 16px 18px;
+}
+.column-panel ul {
+  margin-top: 10px;
+}
+.column-panel li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--divider);
+}
+.column-panel li label {
+  flex: 1;
+  min-height: 44px;
+}
+.column-panel li button {
+  min-height: 36px;
+  border: 0;
+  background: none;
+}
+
+/* --- dialogs --- */
+
+.card-heading {
+  margin-top: 14px;
+}
+.field-pair,
+.copy-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.field-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.field-pair .tick {
+  min-height: 44px;
+}
+.copies {
+  display: grid;
+  gap: 14px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.copies fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 4px 4px; /* room for the outline of a field in use */
+  border: 0;
+}
+.copies legend {
+  padding: 0;
+  font-weight: 600;
+}
+.delete-inventory {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--divider);
+}
+
+@media (max-width: 1000px) {
+  .item-filters {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .inventory.with-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .column-panel {
+    order: -1;
+  }
+}
+@media (max-width: 480px) {
+  .field-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

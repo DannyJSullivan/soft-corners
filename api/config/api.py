@@ -2,11 +2,26 @@
 
 from ninja import NinjaAPI, Schema
 
+from accounts.api import router as accounts_router
 from catalog.api import router as catalog_router
+from inventory.api import router as inventory_router
+from shared.errors import NotFound, Refused
 
 # Ninja's docs page loads its scripts from another site, so it stays off.
 api = NinjaAPI(title="Soft Corners", version="1", docs_url=None)
+api.add_router("/account", accounts_router)
 api.add_router("/catalog", catalog_router)
+api.add_router("/inventory", inventory_router)
+
+
+@api.exception_handler(NotFound)
+def not_found(request, error):
+    return api.create_response(request, {"detail": str(error)}, status=404)
+
+
+@api.exception_handler(Refused)
+def refused(request, error):
+    return api.create_response(request, {"detail": str(error)}, status=409)
 
 
 class Hello(Schema):

@@ -1664,6 +1664,11 @@ export interface components {
              */
             id?: number;
             /**
+             * @description The saved theme. Left out until they choose one.
+             * @example dark
+             */
+            theme?: string;
+            /**
              * @description The username.
              * @example wizard
              */

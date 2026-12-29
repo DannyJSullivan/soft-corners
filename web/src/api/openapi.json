@@ -1,6 +1,90 @@
 {
   "components": {
     "schemas": {
+      "CardInfo": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_rookie": {
+            "title": "Is Rookie",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/CardPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "release_id": {
+            "title": "Release Id",
+            "type": "integer"
+          },
+          "release_name": {
+            "title": "Release Name",
+            "type": "string"
+          },
+          "set_name": {
+            "title": "Set Name",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "number",
+          "title",
+          "set_name",
+          "kind",
+          "release_id",
+          "release_name",
+          "is_rookie",
+          "marks",
+          "players",
+          "teams"
+        ],
+        "title": "CardInfo",
+        "type": "object"
+      },
       "CardPlayer": {
         "properties": {
           "id": {
@@ -116,6 +200,103 @@
         "title": "CardSummary",
         "type": "object"
       },
+      "Changes": {
+        "description": "Only what is sent is changed. Null empties it.",
+        "properties": {
+          "cert_number": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cert Number"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grade_id": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Id"
+          },
+          "inventory_id": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Inventory Id",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "storage_location": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Location"
+          }
+        },
+        "title": "Changes",
+        "type": "object"
+      },
       "Choice": {
         "description": "One checkbox, and how many results it would give.",
         "properties": {
@@ -138,6 +319,128 @@
           "count"
         ],
         "title": "Choice",
+        "type": "object"
+      },
+      "ChosenColumns": {
+        "properties": {
+          "columns": {
+            "items": {
+              "enum": [
+                "number",
+                "parallel",
+                "sku",
+                "condition",
+                "copies",
+                "place",
+                "serial",
+                "team"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "ChosenColumns",
+        "type": "object"
+      },
+      "Column": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "shown": {
+            "default": true,
+            "title": "Shown",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "Column",
+        "type": "object"
+      },
+      "Condition": {
+        "description": "eBay's four sports card conditions.",
+        "enum": [
+          "near_mint",
+          "excellent",
+          "very_good",
+          "poor"
+        ],
+        "title": "Condition",
+        "type": "string"
+      },
+      "ConditionOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/Condition"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ConditionOption",
+        "type": "object"
+      },
+      "Copy": {
+        "description": "What differs from one copy to the next.",
+        "properties": {
+          "cert_number": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cert Number"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          }
+        },
+        "title": "Copy",
         "type": "object"
       },
       "FilterOptions": {
@@ -180,6 +483,37 @@
         "title": "FilterOptions",
         "type": "object"
       },
+      "GraderOption": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "grades": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Grades",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "grades"
+        ],
+        "title": "GraderOption",
+        "type": "object"
+      },
       "Hello": {
         "properties": {
           "message": {
@@ -191,6 +525,506 @@
           "message"
         ],
         "title": "Hello",
+        "type": "object"
+      },
+      "InventoryName": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "InventoryName",
+        "type": "object"
+      },
+      "InventoryPage": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ItemOptions"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "players": {
+            "title": "Players",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "copies",
+          "players",
+          "found",
+          "page_count",
+          "lines",
+          "options"
+        ],
+        "title": "InventoryPage",
+        "type": "object"
+      },
+      "InventorySummary": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "copies"
+        ],
+        "title": "InventorySummary",
+        "type": "object"
+      },
+      "Item": {
+        "description": "One physical card.",
+        "properties": {
+          "cert_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cert Number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "slab_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slab Url"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "serial_number",
+          "cert_number",
+          "slab_url",
+          "notes"
+        ],
+        "title": "Item",
+        "type": "object"
+      },
+      "ItemChanges": {
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/Changes"
+          },
+          "items": {
+            "items": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "changes"
+        ],
+        "title": "ItemChanges",
+        "type": "object"
+      },
+      "ItemList": {
+        "properties": {
+          "items": {
+            "items": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ItemList",
+        "type": "object"
+      },
+      "ItemOptions": {
+        "description": "The choices in each filter: only what this inventory has.",
+        "properties": {
+          "grades": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Grades",
+            "type": "array"
+          },
+          "parallels": {
+            "items": {
+              "$ref": "#/components/schemas/ParallelOption"
+            },
+            "title": "Parallels",
+            "type": "array"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetOption"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "sets",
+          "parallels",
+          "grades"
+        ],
+        "title": "ItemOptions",
+        "type": "object"
+      },
+      "ItemParams": {
+        "properties": {
+          "find": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Find",
+            "type": "string"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "graded",
+                  "raw"
+                ],
+                "type": "string"
+              },
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "parallel": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parallel"
+          },
+          "set": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set"
+          },
+          "sort": {
+            "default": "card",
+            "enum": [
+              "card",
+              "number",
+              "parallel",
+              "sku",
+              "condition",
+              "copies",
+              "place",
+              "serial",
+              "team",
+              "-card",
+              "-number",
+              "-parallel",
+              "-sku",
+              "-condition",
+              "-copies",
+              "-place",
+              "-serial",
+              "-team"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "title": "ItemParams",
+        "type": "object"
+      },
+      "Line": {
+        "description": "The copies that share a version, a condition or grade, and a place.",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CardInfo"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Option"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_slab_pages": {
+            "title": "Has Slab Pages",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "serials": {
+            "title": "Serials",
+            "type": "string"
+          },
+          "skus": {
+            "title": "Skus",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "card",
+          "version",
+          "condition",
+          "grade",
+          "has_slab_pages",
+          "place",
+          "copies",
+          "skus",
+          "serials",
+          "items"
+        ],
+        "title": "Line",
+        "type": "object"
+      },
+      "NewCopies": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/Copy"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Copies",
+            "type": "array"
+          },
+          "grade_id": {
+            "anyOf": [
+              {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "storage_location": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Location"
+          },
+          "version_id": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Version Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_id",
+          "copies"
+        ],
+        "title": "NewCopies",
         "type": "object"
       },
       "Option": {
@@ -209,6 +1043,87 @@
           "name"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "Overview": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionOption"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "inventories": {
+            "items": {
+              "$ref": "#/components/schemas/InventorySummary"
+            },
+            "title": "Inventories",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "inventories",
+          "places",
+          "columns",
+          "conditions"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "OwnedVersion": {
+        "properties": {
+          "card_id": {
+            "title": "Card Id",
+            "type": "integer"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "card_id",
+          "version_id",
+          "copies"
+        ],
+        "title": "OwnedVersion",
+        "type": "object"
+      },
+      "ParallelOption": {
+        "properties": {
+          "is_base": {
+            "title": "Is Base",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "is_base"
+        ],
+        "title": "ParallelOption",
         "type": "object"
       },
       "PrintRun": {
@@ -457,6 +1372,49 @@
         "title": "SetKind",
         "type": "string"
       },
+      "SetOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "release_name": {
+            "title": "Release Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "release_name"
+        ],
+        "title": "SetOption",
+        "type": "object"
+      },
+      "Theme": {
+        "enum": [
+          "dark",
+          "light"
+        ],
+        "title": "Theme",
+        "type": "string"
+      },
+      "ThemeChoice": {
+        "properties": {
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "required": [
+          "theme"
+        ],
+        "title": "ThemeChoice",
+        "type": "object"
+      },
       "Version": {
         "description": "A card in one parallel.",
         "properties": {
@@ -517,6 +1475,13 @@
         "title": "Version",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "SessionAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
@@ -526,6 +1491,33 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/theme": {
+      "put": {
+        "operationId": "save_theme",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Save Theme"
+      }
+    },
     "/api/catalog/cards/{card_id}": {
       "get": {
         "operationId": "get_card",
@@ -572,6 +1564,29 @@
           }
         },
         "summary": "Filter Options"
+      }
+    },
+    "/api/catalog/graders": {
+      "get": {
+        "operationId": "list_graders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GraderOption"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Graders"
       }
     },
     "/api/catalog/search": {
@@ -785,6 +1800,450 @@
           }
         },
         "summary": "Hello"
+      }
+    },
+    "/api/inventory": {
+      "get": {
+        "operationId": "get_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Overview"
+      },
+      "post": {
+        "operationId": "create_inventory",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventorySummary"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Inventory"
+      }
+    },
+    "/api/inventory/columns": {
+      "put": {
+        "operationId": "save_columns",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChosenColumns"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Save Columns"
+      }
+    },
+    "/api/inventory/items": {
+      "patch": {
+        "operationId": "edit_items",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Edit Items"
+      }
+    },
+    "/api/inventory/items/remove": {
+      "post": {
+        "operationId": "remove_items",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Remove Items"
+      }
+    },
+    "/api/inventory/owned": {
+      "get": {
+        "operationId": "owned_versions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "card",
+            "required": true,
+            "schema": {
+              "items": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "title": "Card",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnedVersion"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Owned Versions"
+      }
+    },
+    "/api/inventory/{inventory_id}": {
+      "delete": {
+        "operationId": "delete_inventory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Inventory"
+      },
+      "patch": {
+        "operationId": "rename_inventory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Rename Inventory"
+      }
+    },
+    "/api/inventory/{inventory_id}/items": {
+      "get": {
+        "operationId": "get_inventory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "find",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Find",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team"
+            }
+          },
+          {
+            "in": "query",
+            "name": "set",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Set"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parallel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parallel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grade",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "graded",
+                    "raw"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grade"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "card",
+              "enum": [
+                "card",
+                "number",
+                "parallel",
+                "sku",
+                "condition",
+                "copies",
+                "place",
+                "serial",
+                "team",
+                "-card",
+                "-number",
+                "-parallel",
+                "-sku",
+                "-condition",
+                "-copies",
+                "-place",
+                "-serial",
+                "-team"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Inventory"
+      },
+      "post": {
+        "operationId": "add_copies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCopies"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Copies"
       }
     }
   },

@@ -1,8 +1,9 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// The catalog is the only page everyone can use, so it is the front page for now.
+// The front page is the user's own cards, or the catalog for everyone else.
 export const Route = createFileRoute('/')({
-  beforeLoad: () => {
-    throw redirect({ to: '/catalog', replace: true })
+  loader: async ({ parentMatchPromise }) => {
+    const { loaderData } = await parentMatchPromise
+    throw redirect({ to: loaderData?.user ? '/inventory' : '/catalog', replace: true })
   },
 })

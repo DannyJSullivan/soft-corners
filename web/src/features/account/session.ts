@@ -1,7 +1,14 @@
 import type { components } from '../../api/auth-schema'
 import { apiClient } from '../../apiClient'
+import type { Theme } from '../../ui/theme'
 
 export type User = components['schemas']['User']
+
+/** Keeps the theme with the account, so that it is the same on every device. */
+export async function saveTheme(theme: Theme) {
+  const { response } = await apiClient.PUT('/api/account/theme', { body: { theme } })
+  if (!response.ok) throw new Error(`The API answered ${response.status}`)
+}
 
 /** What went wrong, by field name. The '' entry belongs to no field. */
 export type Problems = Record<string, string[]>

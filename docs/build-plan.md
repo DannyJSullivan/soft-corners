@@ -111,6 +111,10 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 - **First:** send each nightly backup to a private Cloudflare R2 bucket too, before anyone enters a card. Lock files there for 30 days, so a stolen key can’t delete them, and have R2 delete them the day after that. Restore one from R2. This part has its own pull request, so it is live and proven before the inventory screen is.
 - **Build:** the inventory screen with several inventories, one row per physical card, filters, sorting, user-chosen columns with SKU on by default, and dark and light modes. Add grades picked from each company’s list, with a link to look up the slab.
+- **Decided: when copies share a line.** The version, the condition or grade, and the place they are kept must all be the same. Opening the line lists each copy.
+- **Decided: SKUs are optional and can have any format.** When several copies are added, the app suggests counting up from the first one. Every suggestion can be changed or left blank.
+- **Decided: only an empty inventory can be deleted,** so deleting one never deletes cards.
+- **Decided: what waits.** Value, paid, purchases, dates and sold cards come in step 12. Cards that the catalog lacks have [their own issue](https://github.com/DannyJSullivan/soft-corners/issues/40), and a filter for cards you own in the catalog needs its own design.
 - **Done when:** you can add, edit, move and remove cards, and twelve copies of a card show as ×12. Tests show that one user cannot read or change another’s cards through any API call, and that every signed-in response is marked “private, no-store”.
 
 ### Step 11. Add the phone views

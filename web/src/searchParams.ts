@@ -18,3 +18,26 @@ export function stringifySearch(search: Record<string, unknown>): string {
   const address = params.toString()
   return address && `?${address}`
 }
+
+/** Reads values from an address that anyone may have typed. Each is undefined when it isn't there. */
+export function reader(raw: Record<string, unknown>) {
+  const text = (key: string) => {
+    const value = [raw[key]].flat()[0]
+    return value == null || value === '' ? undefined : String(value)
+  }
+  return {
+    text,
+    number: (key: string) => {
+      const value = Number(text(key))
+      return Number.isSafeInteger(value) && value > 0 ? value : undefined
+    },
+    list: <T>(key: string) => {
+      const values = [raw[key]].flat().filter((value) => value != null && value !== '')
+      return values.length ? (values.map(String) as T) : undefined
+    },
+  }
+}
+
+export function withoutEmpty<T extends object>(search: T): T {
+  return Object.fromEntries(Object.entries(search).filter(([, value]) => value !== undefined)) as T
+}

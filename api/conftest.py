@@ -9,6 +9,8 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 
 from catalog.models import Card, CardSet, CardVariant, Manufacturer, Parallel, Release, SetKind
+from catalog.ports import NewCard, NewParallel, NewPerson, NewRelease, NewSet
+from catalog.services import add_release
 from config import settings as api_settings
 from people.models import Category, Franchise, Person, Team
 
@@ -76,6 +78,25 @@ def make_set(release):
 @pytest.fixture
 def base(make_set):
     return make_set("base")
+
+
+@pytest.fixture
+def versions(team):
+    """The ID of every version in a small published release, by card number and parallel."""
+    ada, ben = (Person.objects.create(display_name=name) for name in ("Ada Exámple", "Ben Sampler"))
+    owls = Team.objects.create(franchise=team.franchise, name="Old Owls", first_year=1990, last_year=1999)
+    cards = (
+        NewCard("1", True, (), (NewPerson(ada.pk, "Ada Exámple", team.pk),)),
+        NewCard("2", False, (), (NewPerson(ben.pk, "Ben Sampler", owls.pk),)),
+        NewCard("10", False, (), (NewPerson(ben.pk, "Ben Sampler", owls.pk), NewPerson(ada.pk, "Ada Exámple", team.pk))),
+    )
+    numbers = frozenset(card.number for card in cards)
+    parallels = (NewParallel("Gold Foil", 50, numbers), NewParallel("Refractor", None, numbers))
+    card_set = NewSet("Base Set", "base", None, parallels, cards)
+    category = team.franchise.category_id
+    add_release(NewRelease(category, "Maker", "Brand", "2026 Brand Series 1", 2026, "2026", None, (card_set,)))
+    rows = CardVariant.objects.values_list("card__number", "parallel__name", "pk")
+    return {(number, parallel): pk for number, parallel, pk in rows}
 
 
 @pytest.fixture
