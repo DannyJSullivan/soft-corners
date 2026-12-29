@@ -29,6 +29,8 @@ R2_RAW_SECRET = os.environ.get("R2_RAW_SECRET", "")
 
 # Backups are encrypted with this. It can't open them: the private half stays in a password manager.
 BACKUP_PUBLIC_KEY = os.environ.get("BACKUP_PUBLIC_KEY", "")
+# Game rows are most of the database, and rebuild_stats can count them again from the raw files.
+BACKUP_GAME_ROWS = os.environ.get("BACKUP_GAME_ROWS") == "1"
 # Where the second copy of each backup goes. The key opens that one bucket and nothing else.
 R2_ENDPOINT = os.environ.get("R2_ENDPOINT", "")
 R2_BACKUP_BUCKET = os.environ.get("R2_BACKUP_BUCKET", "")

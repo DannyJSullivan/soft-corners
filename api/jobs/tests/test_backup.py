@@ -31,6 +31,13 @@ def files(folder):
     return sorted(file.name for file in folder.iterdir())
 
 
+def opened(backup, private_key):
+    """The backup as SQL."""
+    dump = subprocess.run(["age", "--decrypt", "--identity", private_key, backup], capture_output=True, check=True)
+    assert dump.stdout.startswith(b"PGDMP")
+    return subprocess.run(["pg_restore", "--file=-"], input=dump.stdout, capture_output=True, check=True).stdout
+
+
 class FakeBucket:
     def __init__(self, *names):
         self.saved = dict.fromkeys(names, b"old")
@@ -49,16 +56,26 @@ class FakeBucket:
 def test_a_backup_can_be_opened_only_with_the_private_key(folder, key):
     private, public = key
 
-    backup = save_backup(folder, public, connection.settings_dict, NOW)
+    backup = save_backup(folder, public, connection.settings_dict, NOW, game_rows=True)
 
     assert files(folder) == ["soft-corners-2026-03-01-093000.dump.age"]
     assert backup.read_bytes().startswith(b"age-encryption.org/v1")
-    opened = subprocess.run(["age", "--decrypt", "--identity", private, backup], capture_output=True, check=True)
-    assert opened.stdout.startswith(b"PGDMP")
-    sql = subprocess.run(["pg_restore", "--file=-"], input=opened.stdout, capture_output=True, check=True).stdout
+    sql = opened(backup, private)
     assert b"COPY public.person " in sql
     # Django's migrations saved this row, so the data is there and not only the tables.
     assert b"baseball\tBaseball\tsport" in sql
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("game_rows", [True, False])
+def test_game_rows_can_be_left_out(folder, key, game_rows):
+    backup = save_backup(folder, key[1], connection.settings_dict, NOW, game_rows)
+
+    sql = opened(backup, key[0])
+    assert (b"COPY public.stat_line " in sql) is game_rows
+    # The table itself is always there, and so are the season totals and the list of raw files.
+    for part in (b"CREATE TABLE public.stat_line ", b"COPY public.stat_season ", b"COPY public.raw_file "):
+        assert part in sql
 
 
 @pytest.mark.django_db
@@ -67,7 +84,7 @@ def test_only_backups_older_than_30_days_are_deleted(folder, key):
         (folder / f"soft-corners-{NOW - timedelta(days=days):%Y-%m-%d-%H%M%S}.dump.age").touch()
     (folder / "soft-corners-before-moving.dump.age").touch()
 
-    save_backup(folder, key[1], connection.settings_dict, NOW)
+    save_backup(folder, key[1], connection.settings_dict, NOW, game_rows=True)
 
     assert files(folder) == [
         "soft-corners-2026-01-31-093000.dump.age",
@@ -88,7 +105,7 @@ def test_a_failed_backup_leaves_nothing_new_and_deletes_nothing(folder, key, bro
         public = "age1notakey"
 
     with pytest.raises(BackupFailed, match="not saved"):
-        save_backup(folder, public, database, NOW)
+        save_backup(folder, public, database, NOW, game_rows=True)
 
     assert files(folder) == [old]
 
@@ -127,6 +144,7 @@ def test_the_command_saves_a_backup_or_says_what_is_missing(folder, key, setting
     call_command("backup", folder)
     shown = capsys.readouterr().out
     assert "Saved " in shown
+    assert ", without game rows" in shown
     assert "Not sent to R2" in shown
     assert len(files(folder)) == 1
 
