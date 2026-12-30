@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from integrations.file_storage.r2 import Bucket
+from stats.models import StatLine
 
 KEEP = timedelta(days=30)
 NAME = "soft-corners-%Y-%m-%d-%H%M%S.dump.age"
@@ -16,10 +17,11 @@ class BackupFailed(Exception):
     pass
 
 
-def save_backup(folder: Path, public_key: str, database: dict, now: datetime) -> Path:
+def save_backup(folder: Path, public_key: str, database: dict, now: datetime, game_rows: bool) -> Path:
     """Saves a new backup, then deletes the ones that are too old.
 
     The copy is encrypted before it reaches the disk. `database` is one of Django's DATABASES.
+    Without `game_rows`, the table of game stats is in the backup but empty.
     """
     if not public_key:
         raise BackupFailed("BACKUP_PUBLIC_KEY is not set.")
@@ -29,7 +31,7 @@ def save_backup(folder: Path, public_key: str, database: dict, now: datetime) ->
     backup = folder / now.strftime(NAME)
     unfinished = backup.with_suffix(".part")
     try:
-        _dump(database, public_key, unfinished)
+        _dump(database, public_key, unfinished, game_rows)
         unfinished.rename(backup)
     finally:
         unfinished.unlink(missing_ok=True)
@@ -53,9 +55,10 @@ def send_missing(folder: Path, bucket: Bucket) -> list[str]:
     return [file.name for file in missing]
 
 
-def _dump(database: dict, public_key: str, file: Path) -> None:
+def _dump(database: dict, public_key: str, file: Path, game_rows: bool) -> None:
+    left_out = [] if game_rows else [f"--exclude-table-data={StatLine._meta.db_table}"]
     dump = subprocess.Popen(
-        ["pg_dump", "--format=custom", "--no-owner", "--no-privileges"],
+        ["pg_dump", "--format=custom", "--no-owner", "--no-privileges", *left_out],
         stdout=subprocess.PIPE,
         env=os.environ | _connection(database),
     )

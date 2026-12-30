@@ -63,6 +63,18 @@ scripts/restore-backup backups/NAME.dump.age
 
 To test one from R2, open the bucket in Cloudflare, download the file into `backups`, and run the last line.
 
+### Game rows
+
+The rows of single games are most of the database, so a backup leaves them out. It does have the season totals and the list of raw files. After you restore a backup for real, count the rows again, with the first and last day of the seasons you had. Do it before the next stats run, because that run adds up the season from the rows it finds:
+
+```sh
+sudo systemctl stop soft-corners-stats.timer
+sudo docker compose run --rm --no-deps -T stats python manage.py rebuild_stats 2025-01-01 2026-12-31
+sudo systemctl start soft-corners-stats.timer
+```
+
+To back up the rows too, add `BACKUP_GAME_ROWS=1` to `.env.prod` and run `install`. With two seasons, the backups then read about 2.6 GB a month from Neon instead of 0.5. Its free plan has 5, and the database stops until the next month when they are used up.
+
 ### The R2 bucket
 
 R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses a few lists and one upload, and a new photo uses four uploads. The backups, the photos and the stats files share the 10 GB, so the app takes no new photos past 8 GB.

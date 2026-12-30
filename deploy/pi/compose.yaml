@@ -129,6 +129,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?}
       DJANGO_SECRET_KEY: unused
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:?}
+      BACKUP_GAME_ROWS: ${BACKUP_GAME_ROWS:-}
       R2_ENDPOINT: *r2-endpoint
       # Only here, so the parts that visitors reach can't open this bucket.
       R2_BACKUP_BUCKET: ${R2_BACKUP_BUCKET:?}

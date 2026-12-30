@@ -18,11 +18,16 @@ class Command(BaseCommand):
     def handle(self, folder, **options):
         try:
             saved = backup.save_backup(
-                folder, settings.BACKUP_PUBLIC_KEY, connection.settings_dict, timezone.now()
+                folder,
+                settings.BACKUP_PUBLIC_KEY,
+                connection.settings_dict,
+                timezone.now(),
+                settings.BACKUP_GAME_ROWS,
             )
         except backup.BackupFailed as error:
             raise CommandError(str(error)) from None
-        self.stdout.write(f"Saved {saved} ({saved.stat().st_size / 1_000_000:.1f} MB)")
+        what = "with" if settings.BACKUP_GAME_ROWS else "without"
+        self.stdout.write(f"Saved {saved} ({saved.stat().st_size / 1_000_000:.1f} MB), {what} game rows")
 
         # The Pi's compose.yaml won't start without the R2 settings, so only local runs stop here.
         if not settings.R2_BACKUP_BUCKET:
