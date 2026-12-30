@@ -5,6 +5,9 @@ from django.db.models import F, Q
 
 from people.models import Person, Team
 
+# The kinds of raw files.
+GAMES, PITCHES = "games", "pitches"
+
 
 class RawFile(models.Model):
     """An original response from a data source, kept compressed in file storage.
@@ -13,7 +16,7 @@ class RawFile(models.Model):
     """
 
     source = models.CharField()  # 'natstat'
-    kind = models.CharField()  # 'games', and later 'pitches'
+    kind = models.CharField()  # GAMES or PITCHES
     source_key = models.CharField()  # what was asked for, such as 'mlb/2026-06-14'
     storage_key = models.CharField()  # where the file is in file storage
     sha256 = models.CharField()  # the same response fetched twice is stored once
@@ -46,10 +49,11 @@ class StatLine(models.Model):
     perf_score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     postseason = models.BooleanField(default=False)
     # Counts as numbers, by the names in ports.py. One that isn't there is zero, which saves a third of
-    # the space, and null means nobody recorded it. From NatStat's pitch data, also: pitches,
-    # zone_pitches, zone_swings, chase_swings, zone_contact, chase_contact. Swings come from the result
-    # code and the zone from the pitch location, not from swung_at or strike_zone.zone.
+    # the space, and null means nobody recorded it.
     stats = models.JSONField()
+    # Counts from the pitch data, named by count_pitch in rules.py, also without zeros. null = not counted.
+    # In a column of its own, because the box scores come from another answer and are saved again and again.
+    swings = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = "stat_line"
@@ -72,7 +76,8 @@ class StatSeason(models.Model):
     team = models.ForeignKey(Team, models.PROTECT, null=True, blank=True, db_index=False)
     role = models.CharField(choices=StatRole)
     games = models.IntegerField()
-    # As in stat_line. "partial" lists the counts that some of the games lack, so those are too low.
+    # As in stat_line, with its swings among them. "partial" lists the counts that some of the games
+    # lack, so those are too low.
     stats = models.JSONField()
 
     class Meta:

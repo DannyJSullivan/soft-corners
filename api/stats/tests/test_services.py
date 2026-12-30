@@ -8,9 +8,9 @@ from people.models import Franchise, FranchiseExternalId, Person, PersonExternal
 from people.ports import RosterPlayer
 from shared.errors import Refused
 from stats.models import RawFile, StatLine, StatRole, StatSeason
-from stats.ports import Game, GameLine, SeasonLine
+from stats.ports import Game, GameLine, Pitch, SeasonLine
 from stats.queries import database_size, get_seasons, newest_files, teams_on_two_levels
-from stats.services import add_up_seasons, keep_file, save_games, save_seasons
+from stats.services import add_up_seasons, keep_file, save_games, save_seasons, save_swings
 
 pytestmark = pytest.mark.django_db
 SOURCE = "natstat:milb"
@@ -154,9 +154,146 @@ def test_a_team_is_the_one_with_the_name_it_had_that_year(files, club, player):
 
 
 def test_the_number_of_queries_does_not_grow_with_the_games(files, club, player, django_assert_max_num_queries):
-    with django_assert_max_num_queries(15):
+    with django_assert_max_num_queries(16):
         save(files, *(game(str(n), line()) for n in range(200)))
     assert StatLine.objects.count() == 200
+
+
+# --- swings ----------------------------------------------------------------------------
+
+INSIDE, OUTSIDE = (100.0, 170.0), (60.0, 170.0)
+
+
+@pytest.fixture
+def pitcher(club):
+    someone = Person.objects.create(display_name="Test Pitcher")
+    PersonExternalId.objects.create(person=someone, source="mlbam", external_id="777")
+    PersonExternalId.objects.create(person=someone, source=SOURCE, external_id="17")
+    return someone
+
+
+@pytest.fixture
+def played(files, player, pitcher):
+    save(files, game("1", line(), line("17", role=StatRole.PITCHING, OUTS=3)))
+
+
+def pitch(result="X", location=INSIDE, game_id="1", batter="555", thrown_by="777"):
+    return Pitch(game_id, batter, thrown_by, result, location)
+
+
+def count(files, *pitches, body=b"pitches"):
+    return save_swings(keep_file(files, "natstat", "pitches", f"milb/{DAY}", body), SOURCE, pitches)
+
+
+def swings():
+    return dict(StatLine.objects.order_by("role").values_list("role", "swings"))
+
+
+def test_a_pitch_counts_for_the_batter_and_the_pitcher(files, played):
+    report = count(files, pitch("S"), pitch("X", OUTSIDE), pitch("B", OUTSIDE), pitch("F", None))
+
+    expected = {"ZP": 1, "ZS": 1, "OP": 2, "OS": 1, "OC": 1}
+    assert swings() == {"batting": expected, "pitching": expected}
+    assert (report.games, report.pitches, report.skipped, report.changed, report.without_line) == (1, 4, 1, 2, 0)
+    assert keep_file(files, "natstat", "pitches", f"milb/{DAY}", b"pitches") is None
+
+
+def test_counting_pitches_again_changes_only_what_differs(files, played):
+    count(files, pitch("S"), pitch("S"))
+    assert count(files, pitch("S"), pitch("S"), body=b"same").changed == 0
+
+    # The batter's own pitches are gone from the corrected file.
+    report = count(files, pitch("S", batter="999"), pitch("S", batter="999"), body=b"corrected")
+
+    assert (report.changed, report.without_line) == (1, 1)
+    assert swings() == {"batting": None, "pitching": {"ZP": 2, "ZS": 2}}
+
+
+def test_players_without_a_line_are_counted_and_get_none(files, played, club):
+    known = Person.objects.create(display_name="Walked Once")
+    PersonExternalId.objects.create(person=known, source="mlbam", external_id="556")
+
+    report = count(files, pitch("B", batter="556"), pitch("B", batter="unknown"), pitch("B", game_id="2"))
+
+    assert (report.changed, report.without_line) == (1, 4)
+    assert StatLine.objects.count() == 2
+
+
+def test_games_of_another_level_or_file_keep_their_swings(files, played, player, club):
+    save(files, game("2", line()), body=b"next")
+    count(files, pitch(), pitch(game_id="2"))
+    other = {"played_on": DAY, "level": "MLB", "role": "batting", "stats": {}, "swings": {"ZP": 9}}
+    StatLine.objects.create(person=player, source="natstat:mlb", game_id="1", **other)
+
+    count(files, pitch("S"), body=b"only game 1")
+
+    lines = StatLine.objects.filter(role="batting").values_list("source", "game_id", "swings")
+    assert set((source, game_id, tuple(found)) for source, game_id, found in lines) == {
+        (SOURCE, "1", ("ZP", "ZS")),
+        (SOURCE, "2", ("ZC", "ZP", "ZS")),
+        ("natstat:mlb", "1", ("ZP",)),
+    }
+
+
+def test_a_corrected_box_score_keeps_the_swings(files, played):
+    count(files, pitch())
+    before = swings()
+
+    corrected = game("1", line(AB=5), line("17", role=StatRole.PITCHING, OUTS=4))
+    assert counts(save(files, corrected, body=b"corrected")) == (0, 2, 0)
+
+    assert swings() == before
+    # No line is new, so there is nothing to count again.
+    assert newest_files("pitches")[0].processed_at
+
+
+def test_a_new_line_makes_the_pitches_wait_to_be_counted_again(files, played):
+    count(files, pitch("S", batter="555"))
+    StatLine.objects.filter(role="batting").delete()
+
+    save(files, game("1", line(), line("17", role=StatRole.PITCHING, OUTS=3)), body=b"corrected")
+
+    assert swings()["batting"] is None
+    file = keep_file(files, "natstat", "pitches", f"milb/{DAY}", b"pitches")
+    assert save_swings(file, SOURCE, [pitch("S")]).changed == 1
+    assert swings()["batting"] == {"ZP": 1, "ZS": 1}
+
+
+def test_swings_stop_before_the_database_is_full(files, played, monkeypatch):
+    monkeypatch.setattr("stats.services.STOP_AT", 1)
+    with pytest.raises(Refused, match=f"The file of milb/{DAY} is kept"):
+        count(files, pitch())
+    assert newest_files("pitches")[0].processed_at is None
+
+
+def test_a_day_of_pitches_takes_the_same_queries_however_many(files, player, pitcher, django_assert_num_queries):
+    save(files, *(game(str(n), line(), line("17", role=StatRole.PITCHING, OUTS=3)) for n in range(100)))
+    file = keep_file(files, "natstat", "pitches", f"milb/{DAY}", b"pitches")
+
+    # The size, the players, the lines and the file, and the start and end of the transaction.
+    with django_assert_num_queries(6):
+        report = save_swings(file, SOURCE, [pitch(game_id=str(n)) for n in range(100)])
+    assert report.changed == 200
+
+
+def test_swings_are_added_up_and_survive_beside_retrosheet(files, played, player, pitcher):
+    regular = game("2", line(), line("17", role=StatRole.PITCHING, OUTS=3), level="MLB")
+    save(files, regular, game("3", line(), level="MLB", postseason=True), body=b"next")
+    count(files, pitch("S"), pitch("X", OUTSIDE), *(pitch("S", game_id=str(n)) for n in (2, 2, 3)))
+    for person, role in ((player, "batting"), (pitcher, "pitching")):
+        club = StatLine.objects.first().team
+        about = {"season": 2026, "level": "MLB", "team": club, "role": role, "games": 1}
+        StatSeason.objects.create(person=person, source="retrosheet", stats={"SO": 2}, **about)
+
+    add_up_seasons({2026})
+
+    minors, majors = get_seasons(player.pk)
+    assert minors.counts == {"AB": 4, "H": 1, "ZP": 1, "ZS": 1, "OP": 1, "OS": 1, "OC": 1}
+    assert majors.counts == {"SO": 2, "ZP": 2, "ZS": 2}  # without the playoff game
+    assert [season.counts for season in get_seasons(pitcher.pk)] == [
+        {"OUTS": 3, "ZP": 1, "ZS": 1, "OP": 1, "OS": 1, "OC": 1},
+        {"SO": 2, "ZP": 2, "ZS": 2},
+    ]
 
 
 # --- seasons ---------------------------------------------------------------------------

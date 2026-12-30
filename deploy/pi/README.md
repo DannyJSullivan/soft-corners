@@ -136,7 +136,7 @@ Restore the database first if that was lost too. `tidy_photos` deletes files tha
 
 ## Game stats
 
-At each time in `STATS_SCHEDULE`, the Pi asks NatStat for the finished games of today and yesterday, saves the original answers in R2, and turns them into stats. The times are in the Pi's own time zone. To change them, edit `.env.prod` and run `install` again.
+At each time in `STATS_SCHEDULE`, the Pi asks NatStat for the finished games of today and yesterday, saves the original answers in R2, and turns them into stats. It then does the same with the pitches of those games. The times are in the Pi's own time zone. To change them, edit `.env.prod` and run `install` again.
 
 **NatStat allows one connection at a time.** Anything else that connects to Interstat with this account cuts the job off, and more than 6 changes in an hour pause the account. The job never takes the connection back. It stops, and the next run makes up for it.
 
@@ -156,6 +156,16 @@ sudo docker compose run --rm --no-deps -T stats python manage.py update_stats --
 
 It prints a line for each day, and at the end how full the database and the bucket are. It is safe to stop and repeat. Before the database passes 800 MB, it stops by itself.
 
+### Load the pitches of a season
+
+The nightly job saves the pitches of the days it takes. For earlier days, load the games first and then run this. It asks NatStat once for each level and day, about 370 times for a season of MLB and the minors, and the account allows 2,500 an hour. It doesn't use Interstat, but run it between two scheduled stats runs, because both need memory:
+
+```sh
+sudo docker compose run --rm --no-deps -T stats python manage.py load_pitches 2026-03-20 2026-11-10
+```
+
+It prints a line for each level and day. NatStat has pitches since 2025 for MLB and since 2026 for the minors. It is safe to stop and repeat.
+
 ### Load the seasons before NatStat
 
 MLB seasons since 1895 come from Retrosheet. This downloads about 95 MB and takes a few minutes. It doesn't use NatStat, but run it between two scheduled stats runs, because both need memory. Run `load_people` first, because it adds players who only have a Retrosheet ID:
@@ -169,7 +179,7 @@ It prints each season that it changed, and at the end the people it doesn't know
 
 ### When some lines are missing
 
-A line that says `Not saved` gives the reason. The answer is in R2, so nothing has to be asked again. Fix the cause and run this, which takes every file with something left to save. Add a first and a last day to count those days again:
+A line that says `Not saved` gives the reason. The answer is in R2, so nothing has to be asked again. Fix the cause and run this, which takes every file with something left to save. Add a first and a last day to count those days again, both the games and their pitches:
 
 ```sh
 sudo docker compose run --rm --no-deps -T stats python manage.py rebuild_stats

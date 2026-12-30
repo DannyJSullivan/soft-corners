@@ -154,18 +154,18 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 15. Add swing stats
 
-- **Build:** a second nightly job that reads NatStat’s pitch data from API v4 and saves counts per player per game. Work out swings from the result code and the zone from the pitch location, as the design doc explains. Try a weekday in the minors too, because the only sample was a Sunday with no rookie league games.
-- **Done when:** June 14, 2026 gives these numbers with the zone box in the design doc:
+- **Build:** a second part of the nightly job, which reads NatStat’s pitch data from API v4 and saves counts per player per game. Work out swings from the result code and the zone from the pitch location, as the design doc explains. Try a weekday in the minors too, because the only sample was a Sunday with no rookie league games.
+- **Done when:** June 14, 2026 gives these numbers with the zone box in the design doc, without the pitches that have no location:
 
 |  | MLB | Minors |
 | --- | --- | --- |
-| Pitches | 4,101 | 16,180 |
-| Swings | 1,977 | 7,651 |
-| O-Swing | 29.2% | 28.2% |
-| Z-Swing | 67.6% | 68.6% |
+| Pitches | 4,101 | 16,136 |
+| Swings | 1,977 | 7,635 |
+| O-Swing | 29.6% | 28.7% |
+| Z-Swing | 67.6% | 68.9% |
 | Contact | 77.1% | 72.3% |
 
-Then fit the box again on more games and update these numbers.
+The box was fitted again on 12 days of 2026, and these are its numbers. The first box gave an O-Swing of 29.2% and 28.2%.
 
 ### Step 16. Build player pages
 

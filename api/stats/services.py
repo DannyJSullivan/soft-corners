@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 
@@ -10,13 +11,13 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from people.ports import RosterPlayer
-from people.queries import people_by_source_id, teams_by_source_id
+from people.queries import people_by_mlb_id, people_by_source_id, teams_by_source_id
 from people.services import link_players
 from shared.errors import Refused
-from stats.models import RawFile, StatLine
-from stats.ports import Game, GameLine, RawStore, SeasonLine
+from stats.models import PITCHES, RawFile, StatLine, StatRole
+from stats.ports import Game, GameLine, Pitch, RawStore, SeasonLine
 from stats.queries import database_size
-from stats.rules import STOP_AT
+from stats.rules import STOP_AT, count_pitch
 
 BATCH = 2000
 COMPARED = ("played_on", "level", "team_id", "postseason", "perf_score", "stats")
@@ -31,6 +32,15 @@ class GamesReport:
     removed: int = 0
     # Lines that aren't saved, and why. The file keeps them, so they can be saved later.
     problems: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SwingsReport:
+    games: int
+    pitches: int
+    skipped: int = 0  # pitches without a location
+    changed: int = 0  # lines
+    without_line: int = 0  # players, because a box score can leave out a batter without an at-bat
 
 
 @dataclass
@@ -69,15 +79,13 @@ def save_games(
     `source` is the one that numbers the players and teams. `find_player` asks it about a player we
     don't know, which is one call each.
     """
-    _stop_when_full(
-        f"The file of {file.source_key} is kept, so rebuild_stats can save its lines once there is room."
-    )
+    _stop_when_full(_kept(file))
     report = GamesReport(games=len(games), lines=sum(len(game.lines) for game in games))
     wanted = _lines(source, games, find_player, report)
     with transaction.atomic():
         saved = {
             (line.game_id, line.person_id, line.role): line
-            for line in StatLine.objects.filter(source=source, game_id__in=[game.id for game in games])
+            for line in StatLine.objects.filter(source=source, game_id__in=[game.id for game in games]).defer("swings")
         }
         new = [line for key, line in wanted.items() if key not in saved]
         changed = [line for key, line in wanted.items() if key in saved and _differ(line, saved[key])]
@@ -93,8 +101,56 @@ def save_games(
             StatLine.objects.filter(pk__in=gone).delete()
         file.processed_at = None if report.problems else timezone.now()
         file.save(update_fields=["processed_at"])
+        if new:
+            # The new lines have no swings yet, so that day's pitches have to be counted again.
+            RawFile.objects.filter(source=file.source, kind=PITCHES, source_key=file.source_key).update(
+                processed_at=None
+            )
     report.added, report.changed, report.removed = len(new), len(changed), len(gone)
     return report
+
+
+def save_swings(file: RawFile, source: str, pitches: Collection[Pitch]) -> SwingsReport:
+    """Makes the swings in the lines of these games match the file. The lines have to be there already."""
+    _stop_when_full(_kept(file))
+    games = {pitch.game_id for pitch in pitches}
+    located = [pitch for pitch in pitches if pitch.location]
+    counts = defaultdict(Counter)
+    for pitch in located:
+        names = count_pitch(pitch.result, *pitch.location)
+        counts[pitch.game_id, pitch.batter_id, StatRole.BATTING].update(names)
+        counts[pitch.game_id, pitch.pitcher_id, StatRole.PITCHING].update(names)
+    people = people_by_mlb_id({player for _, player, _ in counts})
+    rows = [
+        {"game_id": game, "person_id": people.get(player), "role": role, "swings": count}
+        for (game, player, role), count in counts.items()
+    ]
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(SAVE_SWINGS, {"source": source, "games": list(games), "rows": json.dumps(rows)})
+            changed, without_line = cursor.fetchone()
+        file.processed_at = timezone.now()
+        file.save(update_fields=["processed_at"])
+    return SwingsReport(len(games), len(pitches), len(pitches) - len(located), changed, without_line)
+
+
+# One statement, so the counts go to the database once and no line comes back.
+SAVE_SWINGS = """
+WITH wanted AS (
+    SELECT * FROM jsonb_to_recordset(%(rows)s::jsonb)
+        AS line (game_id text, person_id bigint, role text, swings jsonb)
+), found AS (
+    SELECT line.id, wanted.swings, line.swings IS DISTINCT FROM wanted.swings AS differs
+    FROM stat_line AS line LEFT JOIN wanted USING (game_id, person_id, role)
+    WHERE line.source = %(source)s AND line.game_id = ANY(%(games)s)
+), changed AS (
+    UPDATE stat_line SET swings = found.swings FROM found WHERE stat_line.id = found.id AND found.differs
+    RETURNING 1
+)
+SELECT
+    (SELECT count(*) FROM changed),
+    (SELECT count(*) FROM wanted) - (SELECT count(*) FROM found WHERE swings IS NOT NULL)
+"""
 
 
 def add_up_seasons(seasons: Collection[int]) -> None:
@@ -110,7 +166,7 @@ def add_up_seasons(seasons: Collection[int]) -> None:
 ADD_UP = """
 WITH counts AS (
     SELECT person_id, level, team_id, role, count.key AS name, sum(count.value::int) AS total
-    FROM stat_line, jsonb_each_text(stats || '{"G": 1}') AS count
+    FROM stat_line, jsonb_each_text(stats || coalesce(swings, '{}') || '{"G": 1}') AS count
     WHERE source LIKE 'natstat:%%' AND NOT postseason
         AND played_on >= make_date(%(season)s, 1, 1) AND played_on < make_date(%(season)s + 1, 1, 1)
     GROUP BY 1, 2, 3, 4, 5
@@ -187,6 +243,10 @@ def _stop_when_full(advice: str) -> None:
         raise Refused(
             f"The database has {size / 1e6:.0f} MB, and game stats stop at {STOP_AT / 1e6:.0f}. {advice}"
         )
+
+
+def _kept(file: RawFile) -> str:
+    return f"The file of {file.source_key} is kept, so rebuild_stats can count it once there is room."
 
 
 def _without_zeros(counts: Mapping[str, int]) -> dict[str, int]:

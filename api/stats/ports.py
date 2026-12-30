@@ -8,7 +8,7 @@ from typing import Protocol
 
 from stats.models import StatRole
 
-# What each count is called, whatever a source calls it.
+# What each count is called, whatever a source calls it. count_pitch in rules.py names those of swings.
 BATTING = ("AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "SO", "SB", "CS", "HBP", "SF", "SH", "DP")
 # GS = games started, OUTS = innings as outs, BF = batters faced, PIT = pitches, AB = at-bats against,
 # GO and FO = outs on the ground and in the air, INHR and INHRS = inherited runners, and how many scored.
@@ -42,6 +42,15 @@ class Game:
     level: str  # "" = unknown, so the game has to wait
     postseason: bool
     lines: tuple[GameLine, ...]
+
+
+@dataclass(frozen=True)
+class Pitch:
+    game_id: str  # the same as in Game
+    batter_id: str  # MLB's ID, and not the source's own
+    pitcher_id: str  # the same
+    result: str  # MLB's code
+    location: tuple[float, float] | None  # None = nobody recorded it
 
 
 @dataclass(frozen=True)
