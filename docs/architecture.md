@@ -120,7 +120,7 @@ price\_point · A raw copy, one source, one day
 | --- | --- | --- |
 | Only users know it | Accounts, inventories, purchases, photos, saved prices, daily values | Gone for good, so it is backed up every night |
 | Your review decisions | Confirmed names and teams, spellings, and people and teams you created | Hours of work to redo, so it is backed up too |
-| Loaded from a source | Catalog, players, game stats | Load the set sheets again, and count the stats from the raw files with `rebuild_stats` |
+| Loaded from a source | Catalog, players, game stats | Load the set sheets again, and count the stats from the raw files with `rebuild_stats`. Backups have all of it except the rows of single games. |
 | Worked out from other rows | Season totals from NatStat, search text, colors of parallels | Run the calculation again. `rebuild_search` does the last two. |
 
 A few facts are stored twice on purpose, for speed or safety. Each has one owner:
@@ -270,10 +270,10 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 | --- | --- | --- |
 | Database, with everything else in it | About 320 MB: 590,000 game rows of 384 bytes, and 81 MB for the rest | 800 MB, where stats stop |
 | Raw files in R2 | About 70 MB, plus a new file each time NatStat corrects a day | 10 GB, together with photos and backups |
-| 31 copies of the backup in R2 | About 0.4 GB | The same 10 GB |
-| What the nightly backup reads from Neon | About 83 MB a night, or 2.6 GB a month | 5 GB a month |
+| 31 copies of the backup in R2 | About 0.1 GB, or 0.4 with game rows | The same 10 GB |
+| What the nightly backup reads from Neon | About 0.5 GB a month, or 2.6 with game rows | 5 GB a month |
 
-Every stats run that finds games prints the first two. The last one grows by about 1 GB a month for each season added.
+Every stats run that finds games prints the first two. Neon counts everything it sends out toward the last one, and [suspends the database](https://neon.com/docs/introduction/plans#public-network-transfer) until the next month when it is used up. That is why backups leave out game rows. With them, each season adds about 1 GB a month, and the swing stats and Retrosheet’s seasons would add more.
 
 **What it changes in the design:**
 
@@ -283,12 +283,12 @@ Every stats run that finds games prints the first two. The last one grows by abo
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
-- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days.
+- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 
 **Game stats stop at 780 MB.** At 1 GB, Neon refuses every write, also of someone’s own cards. So before each day of games, the job checks the size and stops in time. The raw file is kept, and `rebuild_stats` saves its lines once there is room.
 
-**When to pay:** when storage passes 800 MB, when a month uses more than 300 hours, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.
+**When to pay:** when storage passes 800 MB, when a month uses more than 300 hours or 4 GB of transfer, or before opening sign-up to everyone. Neon, Aiven and the others all run Postgres, so moving means copying the data and changing one setting.
 
 ## How purchases, grading and sales work
 
