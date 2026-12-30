@@ -52,6 +52,13 @@ def test_only_people_who_can_be_matched_are_kept():
         row(key_mlbam="3", pro_played_last="2004"),
         row(key_mlbam="4", pro_played_last=""),
         row(key_mlbam=""),
+        row(key_mlbam="", key_retro="minor101"),
+        row(key_mlbam="", mlb_played_first="1884"),
+        row(key_mlbam="", key_retro="gibsj101", mlb_played_first="1930"),
     )
 
-    assert [person.mlb_id for person in kept] == ["1", "2"]
+    assert [(person.mlb_id, person.retrosheet_id) for person in kept] == [
+        ("1", None),
+        ("2", None),
+        (None, "gibsj101"),
+    ]
