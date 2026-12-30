@@ -9,9 +9,12 @@ from importing.models import ImportBatch, ImportName
 from importing.services import save_sheet
 from integrations.chadwick import register
 from integrations.natstat import rosters
+from integrations.retrosheet import seasons
 from people.models import Person, PersonTeamSeason
 from people.ports import RegisterPerson, Roster, RosterPlayer
-from people.services import load_rosters
+from people.services import load_register, load_rosters
+from stats.models import StatSeason
+from stats.ports import SeasonLine, StatRole
 
 pytestmark = pytest.mark.django_db
 
@@ -149,3 +152,46 @@ def test_check_names_links_to_the_players_own_page(import_id, capsys):
 def test_the_name_commands_say_what_is_wrong(command):
     with pytest.raises(CommandError, match="There is no"):
         call_command(*command)
+
+
+@pytest.fixture
+def retrosheet(monkeypatch):
+    lines = [
+        SeasonLine("ryann001", "California Angels", StatRole.PITCHING, 41, {"SO": 383}),
+        SeasonLine("nobod101", "California Angels", StatRole.PITCHING, 1, {"OUTS": 3}),
+        SeasonLine("nobod101", "California Angels", StatRole.BATTING, 1, {"AB": 1}),
+    ]
+    monkeypatch.setattr(seasons, "seasons", lambda folder: [(1973, lines)])
+    monkeypatch.setattr(seasons, "names", lambda folder: {"nobod101": "No Body"})
+    load_register([RegisterPerson("121597", "Nolan Ryan", retrosheet_id="ryann001")])
+
+
+def test_load_retrosheet_saves_seasons_and_names_who_is_missing(retrosheet, tmp_path, capsys):
+    call_command("load_retrosheet", str(tmp_path))
+
+    assert capsys.readouterr().out.splitlines() == [
+        "1973: 1 added, 0 changed, 0 removed",
+        "1 season totals are up to date",
+        "Not saved: 1 seasons of 1 people that load_people doesn't have",
+        "  No Body (nobod101): 1973 California Angels",
+    ]
+    season = StatSeason.objects.get()
+    assert (season.source, season.team.name, season.stats) == ("retrosheet", "California Angels", {"SO": 383})
+
+    call_command("load_retrosheet", str(tmp_path))
+    assert capsys.readouterr().out.splitlines()[0] == "1 season totals are up to date"
+
+
+def test_load_retrosheet_downloads_the_files_and_deletes_them(retrosheet, monkeypatch):
+    folders = []
+    monkeypatch.setattr(seasons, "download", folders.append)
+
+    call_command("load_retrosheet")
+
+    assert StatSeason.objects.count() == 1
+    assert not folders[0].exists()
+
+
+def test_load_retrosheet_needs_the_files(tmp_path):
+    with pytest.raises(CommandError, match="batting.zip"):
+        call_command("load_retrosheet", str(tmp_path))

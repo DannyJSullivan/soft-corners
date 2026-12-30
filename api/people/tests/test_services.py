@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -5,15 +6,18 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from people.models import (
+    Category,
     Franchise,
+    FranchiseExternalId,
     Person,
     PersonAlias,
     PersonExternalId,
     PersonTeamSeason,
     Team,
 )
-from people.ports import ClubName, RegisterPerson, Roster, RosterPlayer
-from people.services import add_club_names, load_register, load_rosters
+from people.ports import Club, ClubName, NamedYears, RegisterPerson, Roster, RosterPlayer
+from people.services import add_club_names, load_clubs, load_register, load_rosters
+from shared.errors import Refused
 
 pytestmark = pytest.mark.django_db
 
@@ -104,6 +108,45 @@ def test_a_gap_in_the_register_does_not_erase_a_birth_date():
     load_register([RegisterPerson("571970", "Max Muncy")])
 
     assert Person.objects.get().birth_date == date(1990, 8, 25)
+
+
+def ids_of(person):
+    return dict(person.personexternalid_set.values_list("source", "external_id"))
+
+
+def test_someone_without_an_mlb_id_is_found_by_their_retrosheet_id():
+    gibson = RegisterPerson(None, "Josh Gibson", None, 1930, 1946, "gibsj101")
+    namesake = RegisterPerson(None, "Josh Gibson", None, 1950, 1951, "gibsj102")
+
+    assert load_register([gibson, namesake]).people_added == 2
+    before = everything()
+    assert load_register([gibson, namesake]).people_added == 0
+    assert everything() == before
+    assert load_register([replace(gibson, birth_date=date(1911, 12, 21))]).people_updated == 1
+
+
+def test_an_mlb_id_that_the_register_adds_later_joins_the_same_person():
+    load_register([RegisterPerson(None, "Josh Gibson", retrosheet_id="gibsj101")])
+    person = Person.objects.get()
+
+    for _ in range(2):
+        report = load_register([RegisterPerson("999", "Joshua Gibson", retrosheet_id="gibsj101")])
+        assert report.people_added == 0
+    assert ids_of(Person.objects.get()) == {"mlbam": "999", "retro": "gibsj101"}
+
+    # When the register loses it again, they are still the same person.
+    assert load_register([RegisterPerson(None, "Josh Gibson", retrosheet_id="gibsj101")]).people_added == 0
+    assert Person.objects.get() == person
+
+
+def test_two_mlb_ids_are_two_people_even_with_one_retrosheet_id():
+    load_register([RegisterPerson("1", "First", retrosheet_id="playt101")])
+    load_register([RegisterPerson("1", "First"), RegisterPerson("2", "Second", retrosheet_id="playt101")])
+
+    assert {person.display_name: ids_of(person) for person in Person.objects.all()} == {
+        "First": {"mlbam": "1", "retro": "playt101"},
+        "Second": {"mlbam": "2"},
+    }
 
 
 def test_a_player_the_register_does_not_have_yet_is_added():
@@ -241,3 +284,87 @@ def test_more_players_do_not_mean_more_queries():
         return len(captured)
 
     assert queries(1, 5) == queries(1000, 500)
+
+
+EXPOS = Club(
+    {"natstat:mlb": ("72",), "retro": ("MON", "WAS")},
+    (NamedYears("Montreal Expos", 1969, 2004), NamedYears("Washington Nationals", 2005)),
+)
+GRAYS = Club({"retro": ("HOM",)}, (NamedYears("Homestead Grays", 1925, 1948),))
+
+
+def club_ids():
+    return set(FranchiseExternalId.objects.values_list("source", "external_id", "franchise__name"))
+
+
+def test_clubs_are_added_once_with_all_their_names_and_ids():
+    teams = load_clubs("baseball", [EXPOS, GRAYS])
+    before = everything()
+
+    assert load_clubs("baseball", [EXPOS, GRAYS]) == teams
+    assert everything() == before
+    assert names_and_years() == {
+        ("Montreal Expos", 1969, 2004),
+        ("Washington Nationals", 2005, None),
+        ("Homestead Grays", 1925, 1948),
+    }
+    assert club_ids() == {
+        ("natstat:mlb", "72", "Washington Nationals"),
+        ("retro", "MON", "Washington Nationals"),
+        ("retro", "WAS", "Washington Nationals"),
+        ("retro", "HOM", "Homestead Grays"),
+    }
+    # Rosters find the club that was added first.
+    load(roster(RosterPlayer("11", "1", "Player"), team_id="72", name="Washington Nationals"))
+    assert Franchise.objects.count() == 2
+
+
+def test_a_club_we_have_keeps_its_teams_as_they_are():
+    load(roster(RosterPlayer("11", "1", "Player"), team_id="72", name="Washington Nationals"))
+    today = Team.objects.get()
+    old = add_club_names({"Montréal Expos": ClubName(today.pk, 1970, 2003)})
+
+    teams = load_clubs("baseball", [EXPOS])
+
+    assert teams == {"Montreal Expos": old["Montréal Expos"], "Washington Nationals": today.pk}
+    assert names_and_years() == {("Montréal Expos", 1970, 2003), ("Washington Nationals", 2024, None)}
+    assert len(club_ids()) == 3
+
+
+def test_a_name_that_came_back_is_one_team():
+    names = (NamedYears("Reds", 1890, 1953), NamedYears("Redlegs", 1954, 1959), NamedYears("Reds", 1960))
+
+    assert len(load_clubs("baseball", [Club({"retro": ("CIN",)}, names)])) == 2
+    assert names_and_years() == {("Reds", 1890, None), ("Redlegs", 1954, 1959)}
+
+
+def test_a_club_that_an_admin_added_is_used_unless_a_source_has_it():
+    baseball = Category.objects.get(code="baseball")
+    added = Franchise.objects.create(category=baseball, name="Homestead Grays")
+    team = Team.objects.create(franchise=added, name="Homestead Grays", first_year=2024)
+    load(roster(RosterPlayer("11", "1", "Player"), team_id="9", name="Stars"), source="natstat:milb")
+    stars = Club({"retro": ("DT2",)}, (NamedYears("Stars", 1936, 1936), NamedYears("Detroit Stars", 1937, 1937)))
+
+    teams = load_clubs("baseball", [GRAYS, stars])
+
+    assert teams["Homestead Grays"] == team.pk
+    assert Team.objects.filter(name="Stars").count() == 2
+
+
+def test_a_club_that_is_two_in_the_database_is_refused():
+    load_clubs("baseball", [replace(EXPOS, ids={"retro": ("MON",)}), replace(GRAYS, ids={"retro": ("WAS",)})])
+
+    with pytest.raises(Refused, match="Washington Nationals is more than one club"):
+        load_clubs("baseball", [EXPOS])
+
+
+def test_more_clubs_do_not_mean_more_queries():
+    def queries(count):
+        clubs = [
+            Club({"retro": (f"{count}-{n}",)}, (NamedYears(f"Club {n} of {count}", 1901),)) for n in range(count)
+        ]
+        with CaptureQueriesContext(connection) as captured:
+            load_clubs("baseball", clubs)
+        return len(captured)
+
+    assert queries(1) == queries(50)
