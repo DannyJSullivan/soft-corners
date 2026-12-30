@@ -109,8 +109,8 @@ price\_point · A raw copy, one source, one day
 
 | Table | One row is |
 | --- | --- |
-| `raw_file` | One original answer from NatStat, such as all MLB games of one day. The file itself is in file storage. |
-| `stat_line` | One player, one game, batting or pitching, as counts. A count that isn’t there is zero. |
+| `raw_file` | One original answer from NatStat, such as all MLB games of one day, or all their pitches. The file itself is in file storage. |
+| `stat_line` | One player, one game, batting or pitching, as counts. A count that isn’t there is zero. Swings have a column of their own. |
 | `stat_season` | Those counts added up for a season, level and team, without the playoffs. MLB seasons since 1895 also have a row from Retrosheet. |
 | `player_signal` | A buy or sell signal, added later, for active players only |
 
@@ -159,7 +159,7 @@ soft-corners/
     pricing/         price sources and saved prices
     inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
-    integrations/    natstat/ (client.py for API v4, interstat.py for game stats)  retrosheet/  chadwick/  file_storage/
+    integrations/    natstat/ (client.py for API v4, interstat.py for game stats, pitches.py for swings)  retrosheet/  chadwick/  file_storage/
     jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters, old seasons and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py and numbers.py
   web/src/
@@ -196,10 +196,11 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | --- | --- |
 | Tables and allowed values | Django models. The API description and the web app’s types are generated from them. |
 | AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name and number format |
-| What counts as a swing, and the strike zone | `stats/rules.py` |
+| What counts as a swing, the strike zone, and what the counts of swings are called | `count_pitch` in `stats/rules.py` |
 | How full the database can get before game stats stop | `stats/rules.py` |
 | What each count of a game is called, whatever the source calls it | `stats/ports.py` |
-| When a day’s answer is saved again, and which lines change with it | `keep_file` and `save_games` in `stats/services.py` |
+| When a day’s answer is saved again, and which lines change with it | `keep_file`, `save_games` and `save_swings` in `stats/services.py` |
+| When pitches are counted again, because a line was added | `save_games` in `stats/services.py` |
 | How season totals are added up | `add_up_seasons` in `stats/services.py` |
 | Which source counts when NatStat and Retrosheet both have a season | `get_seasons` in `stats/queries.py` |
 | Which counts Retrosheet has, and which only NatStat has | `RETROSHEET` in `stats/ports.py` |
@@ -273,18 +274,18 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 
 | For two seasons of MLB and minors | Expected | Free limit |
 | --- | --- | --- |
-| Database, with everything else in it | About 380 MB: 590,000 game rows of 384 bytes, 58 MB for 149,000 seasons from Retrosheet, and 81 MB for the rest | 800 MB, where stats stop |
-| Raw files in R2 | About 70 MB, plus a new file each time NatStat corrects a day | 10 GB, together with photos and backups |
+| Database, with everything else in it | About 420 MB: 590,000 game rows of 384 bytes, 42 MB for the swings in 360,000 of them, 58 MB for 149,000 seasons from Retrosheet, and 81 MB for the rest | 800 MB, where stats stop |
+| Raw files in R2 | About 70 MB of games and 105 MB of pitches, plus a new file each time NatStat corrects a day. Another season adds about 85 MB of pitches. | 10 GB, together with photos and backups |
 | 31 copies of the backup in R2 | About 0.1 GB, or 0.4 with game rows | The same 10 GB |
-| What the nightly backup reads from Neon | About 1.1 GB a month, or 3.2 with game rows | 5 GB a month |
+| What the nightly backup reads from Neon | About 1.2 GB a month, or 3.2 with game rows and more with their swings | 5 GB a month |
 
-Every stats run that finds games prints the first two. Neon counts everything it sends out toward the last one, and [suspends the database](https://neon.com/docs/introduction/plans#public-network-transfer) until the next month when it is used up. That is why backups leave out game rows. With them, each season adds about 1 GB a month, and the swing stats would add more.
+Every stats run that finds games prints the first two. Neon counts everything it sends out toward the last one, and [suspends the database](https://neon.com/docs/introduction/plans#public-network-transfer) until the next month when it is used up. That is why backups leave out game rows. With them, each season adds about 1 GB a month, and its swings add more.
 
 **What it changes in the design:**
 
 - **No background job queue at first.** Neon counts the time the database is awake, not how much is written. It sleeps after 5 minutes without a query, and even “is there any work?” is a query. Asking every few seconds would keep it awake all month and use up the free hours in about 17 days. A queue can be added later, because it would call the same services.
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. It starts with 10 PM, 1 AM, 4:20 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database. NatStat is asked first, so a run on a day without games doesn’t wake it either.
-- **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again.
+- **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again. Pitches come after all games of a run, because they are counted in the lines of the games. A problem with pitches therefore never costs a game.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.

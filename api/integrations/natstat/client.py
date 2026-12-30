@@ -7,6 +7,8 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 ADDRESS = "https://api4.natst.at"
+# Endpoints whose rows come under another name.
+ROWS = {"pitchfx": "pitchfx-detail"}
 
 
 class NatStatError(Exception):
@@ -34,7 +36,7 @@ class Client:
         offset, more = 0, True
         while more:
             answer = self._get([*path, str(offset)] if offset else path)
-            rows = answer[endpoint]
+            rows = answer[ROWS.get(endpoint, endpoint)]
             # An empty answer is a list, and any other is keyed by ID.
             yield from rows.values() if isinstance(rows, dict) else rows
             meta = answer["meta"]

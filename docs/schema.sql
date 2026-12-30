@@ -351,8 +351,8 @@ CREATE TABLE raw_file (              -- an original response from a data source,
                                      -- stat_line can be rebuilt from these without downloading again
   id           bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
   source       text NOT NULL,                 -- 'natstat'
-  kind         text NOT NULL,                 -- 'game', 'pitches', 'roster'
-  source_key   text NOT NULL,                 -- what was asked for: a game ID, or a league and a day
+  kind         text NOT NULL,                 -- 'games' or 'pitches'
+  source_key   text NOT NULL,                 -- what was asked for, such as 'mlb/2026-06-14'
   storage_key  text NOT NULL,                 -- where the file is in file storage
   sha256       text NOT NULL,                 -- the same response fetched twice is stored once
   fetched_at   timestamptz NOT NULL DEFAULT now(),
@@ -371,8 +371,8 @@ CREATE TABLE stat_line (             -- one player, one game, one role (a hitter
   role        text NOT NULL,                  -- 'batting' or 'pitching'
   perf_score  numeric(6,2),                   -- NatStat's own game score, when the endpoint includes it
   stats       jsonb NOT NULL,                 -- counts as numbers; innings "0.2" stored as outs (2)
-                                              -- from NatStat pitchfx, also: pitches, zone_pitches, zone_swings, chase_swings,
-                                              -- zone_contact, chase_contact. O-Swing, Z-Swing and SwStr come from these.
+  swings      jsonb,                          -- from NatStat pitchfx: ZP, ZS and ZC are the pitches, swings and contact in
+                                              -- the zone, and OP, OS and OC those outside it. null = not counted.
                                               -- Swings from the result code and the zone from the pitch location,
                                               -- not from swung_at or strike_zone.zone (see the design doc)
   UNIQUE (source, game_id, person_id, role)
@@ -389,6 +389,7 @@ CREATE TABLE stat_season (           -- one player, season, level, team and role
   role        text NOT NULL CHECK (role IN ('batting', 'pitching')),
   games       integer NOT NULL,
   stats       jsonb NOT NULL,                 -- counts only. Rates such as OPS and ERA are worked out when shown.
+                                              -- The swings of stat_line are among them.
                                               -- "partial" lists the counts that some of the games lack
   UNIQUE NULLS NOT DISTINCT (person_id, source, season, level, team_id, role)
 );
