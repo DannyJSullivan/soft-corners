@@ -36,6 +36,16 @@ docker compose exec admin python manage.py load_rosters mlb 2024 2025
 docker compose exec admin python manage.py load_rosters milb 2024 2025
 ```
 
+MLB seasons since 1895 come from [Retrosheet](https://www.retrosheet.org), which needs no key. This downloads
+about 95 MB, takes a few minutes and can be repeated safely. Load people first:
+
+```sh
+docker compose exec admin python manage.py load_retrosheet
+```
+
+> The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested
+> parties may contact Retrosheet at "www.retrosheet.org".
+
 ## Import a release
 
 Open the admin site, choose Imports, then Add. The pages take a release from a checklist to the catalog:

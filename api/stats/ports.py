@@ -16,6 +16,12 @@ PITCHING = (
     "GS", "OUTS", "H", "R", "ER", "BB", "SO", "HR", "BF", "PIT", "W", "L", "SV", "AB", "GO", "FO", "INHR", "INHRS"
 )  # fmt: skip
 
+# Those that Retrosheet records. Its season totals have these, and NatStat's games add the rest.
+RETROSHEET = {
+    StatRole.BATTING: BATTING,
+    StatRole.PITCHING: ("GS", "OUTS", "H", "R", "ER", "BB", "SO", "HR", "BF", "W", "L", "SV"),
+}
+
 
 @dataclass(frozen=True)
 class GameLine:
@@ -36,6 +42,18 @@ class Game:
     level: str  # "" = unknown, so the game has to wait
     postseason: bool
     lines: tuple[GameLine, ...]
+
+
+@dataclass(frozen=True)
+class SeasonLine:
+    """One player's batting or pitching for one team in one MLB season, without the playoffs."""
+
+    player_id: str  # the source's own ID
+    team_name: str  # in that season
+    role: StatRole
+    games: int
+    counts: Mapping[str, int]
+    partial: tuple[str, ...] = ()  # counts that nobody recorded in some of the games
 
 
 class SavedFile(Protocol):

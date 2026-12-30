@@ -6,10 +6,11 @@ import pytest
 
 from people.models import Franchise, FranchiseExternalId, Person, PersonExternalId, Team
 from people.ports import RosterPlayer
+from shared.errors import Refused
 from stats.models import RawFile, StatLine, StatRole, StatSeason
-from stats.ports import Game, GameLine
-from stats.queries import database_size, newest_files, teams_on_two_levels
-from stats.services import add_up_seasons, keep_file, save_games
+from stats.ports import Game, GameLine, SeasonLine
+from stats.queries import database_size, get_seasons, newest_files, teams_on_two_levels
+from stats.services import add_up_seasons, keep_file, save_games, save_seasons
 
 pytestmark = pytest.mark.django_db
 SOURCE = "natstat:milb"
@@ -226,3 +227,151 @@ def test_a_player_moves_to_another_game_id_only_with_the_file(files, club, playe
 
 def test_the_size_of_the_database():
     assert database_size() > 1_000_000
+
+
+# --- seasons from Retrosheet -----------------------------------------------------------
+
+
+@pytest.fixture
+def old_player(person):
+    PersonExternalId.objects.create(person=person, source="retro", external_id="playt101")
+    return person
+
+
+def season_line(player_id="playt101", team="Test Club", role=StatRole.BATTING, games=3, partial=(), **counts):
+    return SeasonLine(player_id, team, role, games, counts or {"AB": 9, "HR": 0}, partial)
+
+
+def save_season(team, *lines, season=1973, **teams):
+    return save_seasons("retrosheet", "retro", season, lines, {"Test Club": team.pk} | teams)
+
+
+def test_a_season_is_saved_once(team, old_player):
+    lines = season_line(), season_line(role=StatRole.PITCHING, OUTS=9, ER=1, partial=("ER", "SO"))
+    assert counts(save_season(team, *lines)) == (2, 0, 0)
+    before = list(StatSeason.objects.order_by("pk").values())
+
+    assert counts(save_season(team, *lines)) == (0, 0, 0)
+
+    assert list(StatSeason.objects.order_by("pk").values()) == before
+    batting, pitching = StatSeason.objects.order_by("role")
+    assert (batting.person, batting.team, batting.season, batting.level) == (old_player, team, 1973, "MLB")
+    assert (batting.source, batting.games, batting.stats) == ("retrosheet", 3, {"AB": 9})
+    assert pitching.stats == {"OUTS": 9, "ER": 1, "partial": ["ER", "SO"]}
+
+
+def test_a_new_file_corrects_and_removes(team, old_player):
+    other = Team.objects.create(franchise=team.franchise, name="Other", first_year=1901)
+    save_season(team, season_line(), season_line(team="Other"), Other=other.pk)
+    save_season(team, season_line(), season=1974)
+    same = {"person": old_player, "season": 1973, "level": "MLB", "team": team, "role": "batting", "games": 1}
+    natstat = StatSeason.objects.create(source="natstat", stats={}, **same)
+
+    assert counts(save_season(team, season_line(AB=10))) == (0, 1, 1)
+
+    assert set(StatSeason.objects.values_list("source", "season", "team")) == {
+        ("retrosheet", 1973, team.pk),
+        ("retrosheet", 1974, team.pk),
+        ("natstat", 1973, team.pk),
+    }
+    natstat.refresh_from_db()
+    assert natstat.stats == {}
+    assert counts(save_season(team)) == (0, 0, 1)
+
+
+def test_someone_we_do_not_have_is_reported(team, old_player):
+    stranger = season_line("nobod101")
+
+    report = save_season(team, stranger, season_line())
+
+    assert (report.added, report.unknown) == (1, [stranger])
+
+
+def test_seasons_stop_before_the_database_is_full(team, old_player, monkeypatch):
+    monkeypatch.setattr("stats.services.STOP_AT", 1)
+
+    with pytest.raises(Refused, match="game stats stop at"):
+        save_season(team, season_line())
+    assert not StatSeason.objects.exists()
+
+
+def test_a_season_takes_the_same_queries_however_long(team, old_player, django_assert_num_queries):
+    people = Person.objects.bulk_create(Person(display_name=f"Player {n}") for n in range(300))
+    PersonExternalId.objects.bulk_create(
+        PersonExternalId(person=someone, source="retro", external_id=f"p{n}") for n, someone in enumerate(people)
+    )
+
+    with django_assert_num_queries(3):
+        save_season(team, *(season_line(f"p{n}") for n in range(300)))
+    assert StatSeason.objects.count() == 300
+
+
+# --- both sources ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def add(old_player, team):
+    def add(source, season=2026, level="MLB", role="batting", games=1, team=team, **stats):
+        about = {"season": season, "level": level, "role": role, "games": games, "team": team}
+        StatSeason.objects.create(person=old_player, source=source, stats=stats, **about)
+
+    return add
+
+
+def test_retrosheet_counts_and_natstat_adds_what_it_lacks(add, old_player):
+    add("natstat", role="pitching", games=30, OUTS=500, SO=200, ER=3, PIT=2900, INHR=4)
+    # Its zero earned runs aren't stored, and must not become NatStat's three.
+    add("retrosheet", role="pitching", games=31, OUTS=503, SO=201, partial=["SO"])
+
+    [season] = get_seasons(old_player.pk)
+
+    assert (season.games, season.partial) == (31, {"SO"})
+    assert season.counts == {"OUTS": 503, "SO": 201, "PIT": 2900, "INHR": 4}
+
+
+def test_natstat_counts_where_retrosheet_has_nothing(add, old_player):
+    add("retrosheet", season=2025, AB=500)
+    add("natstat", season=2025, AB=480)
+    add("natstat", season=2025, level="AAA", AB=20)
+    add("natstat", season=2026, AB=300, H=90)
+
+    seasons = get_seasons(old_player.pk)
+
+    assert [(s.season, s.level, s.counts) for s in seasons] == [
+        (2025, "AAA", {"AB": 20}),
+        (2025, "MLB", {"AB": 500}),
+        (2026, "MLB", {"AB": 300, "H": 90}),
+    ]
+
+
+def test_a_row_that_only_natstat_has_does_not_count_beside_retrosheet(add, old_player):
+    add("retrosheet", role="pitching", OUTS=3)
+    add("natstat", role="pitching", OUTS=3, PIT=15)
+    add("natstat", role="batting", games=60)  # a pitcher who never batted
+
+    [season] = get_seasons(old_player.pk)
+
+    assert (season.role, season.counts) == ("pitching", {"OUTS": 3, "PIT": 15})
+
+
+def test_a_traded_player_has_a_season_for_each_team(add, old_player, team):
+    club = Franchise.objects.create(category=team.franchise.category, name="Second Club")
+    second = Team.objects.create(franchise=club, name="Second Club", first_year=1901)
+    renamed = Team.objects.create(franchise=club, name="Third Name", first_year=2026)
+    for source, name in (("retrosheet", second), ("natstat", renamed)):
+        add(source, role="pitching", OUTS=1, PIT=5)
+        add(source, role="pitching", team=name, OUTS=2, PIT=6)
+
+    seasons = get_seasons(old_player.pk)
+
+    assert [(s.team, s.counts) for s in seasons] == [
+        ("Second Club", {"OUTS": 2, "PIT": 6}),
+        ("Test Club", {"OUTS": 1, "PIT": 5}),
+    ]
+
+
+def test_a_long_career_is_one_query(add, old_player, django_assert_num_queries):
+    for season in range(1990, 2015):
+        add("retrosheet", season=season, AB=1)
+    with django_assert_num_queries(1):
+        assert len(get_seasons(old_player.pk)) == 25

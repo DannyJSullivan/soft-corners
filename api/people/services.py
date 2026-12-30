@@ -1,5 +1,6 @@
 """Loads people and rosters, and saves what an admin adds. Loading the same data again adds nothing."""
 
+from collections import defaultdict
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
@@ -16,11 +17,10 @@ from people.models import (
     PersonTeamSeason,
     Team,
 )
-from people.ports import ClubName, RegisterPerson, Roster, RosterPlayer
+from people.ports import RETROSHEET_ID, Club, ClubName, RegisterPerson, Roster, RosterPlayer
 from people.queries import MLB_ID, normed
 from people.rules import squash
-
-RETROSHEET_ID = "retro"
+from shared.errors import Refused
 
 BATCH = 5000
 
@@ -42,41 +42,43 @@ class RosterReport:
 
 
 def load_register(entries: Iterable[RegisterPerson]) -> RegisterReport:
-    """Adds new people, and brings birth dates and years up to date. Names are never overwritten."""
-    by_mlb_id = {entry.mlb_id: entry for entry in entries}
+    """Adds new people, and brings birth dates and years up to date. Names are never overwritten.
+
+    Someone without an MLB ID is found by their Retrosheet ID, and stays the same person when the register
+    gives them an MLB ID later.
+    """
+    entries = list({entry.mlb_id or (RETROSHEET_ID, entry.retrosheet_id): entry for entry in entries}.values())
 
     with transaction.atomic():
-        known = {
-            row.external_id: row.person
-            for row in PersonExternalId.objects.filter(source=MLB_ID).select_related("person")
-        }
-        changed = [
-            person
-            for mlb_id, person in known.items()
-            if mlb_id in by_mlb_id and _bring_up_to_date(person, by_mlb_id[mlb_id])
-        ]
+        by_mlb_id = _people_by_mlb_id(entries)
+        known = by_mlb_id | _people_by_retrosheet_id([entry for entry in entries if entry not in by_mlb_id])
+        changed = [person for entry, person in known.items() if _bring_up_to_date(person, entry)]
         Person.objects.bulk_update(changed, ["birth_date", "first_year", "last_year"], batch_size=BATCH)
 
         new = {
-            mlb_id: Person(
+            entry: Person(
                 display_name=entry.name,
                 birth_date=entry.birth_date,
                 first_year=entry.first_year,
                 last_year=entry.last_year,
             )
-            for mlb_id, entry in by_mlb_id.items()
-            if mlb_id not in known
+            for entry in entries
+            if entry not in known
         }
-        _add_people(new)
+        Person.objects.bulk_create(new.values(), batch_size=BATCH)
 
         people = known | new
         _add_external_ids(
-            RETROSHEET_ID,
+            MLB_ID,
             {
-                entry.retrosheet_id: people[mlb_id].pk
-                for mlb_id, entry in by_mlb_id.items()
-                if entry.retrosheet_id
+                entry.mlb_id: person.pk
+                for entry, person in people.items()
+                if entry.mlb_id and entry not in by_mlb_id
             },
+        )
+        _add_external_ids(
+            RETROSHEET_ID,
+            {entry.retrosheet_id: person.pk for entry, person in people.items() if entry.retrosheet_id},
         )
     return RegisterReport(people_added=len(new), people_updated=len(changed))
 
@@ -197,6 +199,42 @@ def add_club_names(names: dict[str, ClubName]) -> dict[str, int]:
     return {name: teams[clubs[club.team_id], plain[name]].pk for name, club in names.items()}
 
 
+def load_clubs(category: str, clubs: Collection[Club]) -> dict[str, int]:
+    """Adds clubs and the names they had, and returns the team of each name. It never changes a team that is
+    there, because rosters and admins decide its years.
+
+    A club is found by any of its IDs. Without one, it can only be a club that an admin added under one of
+    these names, which no source has an ID for.
+    """
+    with transaction.atomic():
+        category_id = Category.objects.values_list("pk", flat=True).get(code=category)
+        franchises = _find_clubs(category_id, clubs)
+        new = [
+            Franchise(category_id=category_id, name=club.names[-1].name)
+            for club, franchise in zip(clubs, franchises, strict=True)
+            if franchise is None
+        ]
+        Franchise.objects.bulk_create(new)
+        added = iter(new)
+        owners = [franchise or next(added).pk for franchise in franchises]
+
+        ids = {
+            (source, external_id): owner
+            for club, owner in zip(clubs, owners, strict=True)
+            for source, external_ids in club.ids.items()
+            for external_id in external_ids
+        }
+        saved = _club_ids(ids)
+        FranchiseExternalId.objects.bulk_create(
+            [
+                FranchiseExternalId(franchise_id=owner, source=source, external_id=external_id)
+                for (source, external_id), owner in ids.items()
+                if (source, external_id) not in saved
+            ]
+        )
+        return _save_club_names(clubs, owners)
+
+
 def remove_if_unused(people: Collection[int] = (), teams: Collection[int] = ()) -> None:
     """Takes back what add_people, add_teams and add_club_names added by mistake. It leaves anything that
     is in use, and anything a source has an ID for."""
@@ -219,6 +257,79 @@ def _delete_if_unused(row: Person | Team | Franchise) -> bool:
     except ProtectedError:
         return False
     return True
+
+
+def _people_by_mlb_id(entries: Collection[RegisterPerson]) -> dict[RegisterPerson, Person]:
+    rows = PersonExternalId.objects.filter(source=MLB_ID).select_related("person")
+    people = {row.external_id: row.person for row in rows}
+    return {entry: people[entry.mlb_id] for entry in entries if entry.mlb_id in people}
+
+
+def _people_by_retrosheet_id(entries: Collection[RegisterPerson]) -> dict[RegisterPerson, Person]:
+    by_id = {entry.retrosheet_id: entry for entry in entries if entry.retrosheet_id}
+    has_mlb_id = Exists(PersonExternalId.objects.filter(source=MLB_ID, person=OuterRef("person")))
+    rows = PersonExternalId.objects.filter(source=RETROSHEET_ID, external_id__in=by_id)
+    return {
+        by_id[row.external_id]: row.person
+        for row in rows.annotate(has_mlb_id=has_mlb_id).select_related("person")
+        # Two MLB IDs are two people, whatever the Retrosheet ID says.
+        if not (by_id[row.external_id].mlb_id and row.has_mlb_id)
+    }
+
+
+def _club_ids(ids: Collection[tuple[str, str]]) -> dict[tuple[str, str], int]:
+    """The club behind each source and ID that is saved."""
+    rows = FranchiseExternalId.objects.filter(
+        source__in={source for source, _ in ids}, external_id__in={external_id for _, external_id in ids}
+    )
+    return {(source, i): pk for source, i, pk in rows.values_list("source", "external_id", "franchise")}
+
+
+def _find_clubs(category_id: int, clubs: Collection[Club]) -> list[int | None]:
+    """The franchise of each club, or None when it is new."""
+    ids = [{(source, i) for source, external_ids in club.ids.items() for i in external_ids} for club in clubs]
+    saved = _club_ids(set().union(*ids))
+    has_id = Exists(FranchiseExternalId.objects.filter(franchise=OuterRef("franchise")))
+    teams = Team.objects.filter(~has_id, franchise__category=category_id).values_list("name", "franchise")
+    plain = normed([*(name for name, _ in teams), *(years.name for club in clubs for years in club.names)])
+    by_name = defaultdict(set)
+    for name, franchise in teams:
+        by_name[squash(plain[name])].add(franchise)
+
+    found = []
+    for club, club_ids in zip(clubs, ids, strict=True):
+        franchises = {saved[key] for key in club_ids if key in saved}
+        if not franchises:
+            franchises = set().union(*(by_name[squash(plain[years.name])] for years in club.names))
+        if len(franchises) > 1:
+            raise Refused(f"{club.names[-1].name} is more than one club in the database: {sorted(franchises)}.")
+        found.append(next(iter(franchises), None))
+    return found
+
+
+def _save_club_names(clubs: Collection[Club], owners: Collection[int]) -> dict[str, int]:
+    saved = list(Team.objects.filter(franchise__in=owners).order_by("-pk").values_list("franchise", "name", "pk"))
+    names = [years.name for club in clubs for years in club.names]
+    plain = {text: squash(name) for text, name in normed([*names, *(name for _, name, _ in saved)]).items()}
+    known = {(franchise, plain[name]): pk for franchise, name, pk in saved}
+
+    new = {}
+    for club, owner in zip(clubs, owners, strict=True):
+        for years in club.names:
+            key = (owner, plain[years.name])
+            if key in new:  # the name came back
+                new[key].last_year = years.last_year
+            elif key not in known:
+                new[key] = Team(
+                    franchise_id=owner, name=years.name, first_year=years.first_year, last_year=years.last_year
+                )
+    Team.objects.bulk_create(new.values())
+    known |= {key: team.pk for key, team in new.items()}
+    return {
+        years.name: known[owner, plain[years.name]]
+        for club, owner in zip(clubs, owners, strict=True)
+        for years in club.names
+    }
 
 
 def _bring_up_to_date(person: Person, entry: RegisterPerson) -> bool:

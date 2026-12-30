@@ -13,7 +13,8 @@ ADDRESS = "https://raw.githubusercontent.com/chadwickbureau/register/master/data
 FILES = "0123456789abcdef"
 
 # The register has over 500,000 people. Keep those who can be on a card and matched to a roster:
-# anyone who reached MLB, and minor leaguers since a few years before NatStat's records start.
+# anyone who reached MLB, and minor leaguers since a few years before NatStat's records start. Some who
+# reached it long ago, such as Josh Gibson, only have a Retrosheet ID.
 MINORS_SINCE = 2005
 
 
@@ -25,18 +26,20 @@ def people(open_file: Callable[[str], Iterable[str]] = _open) -> Iterator[Regist
     for name in FILES:
         with closing(open_file(ADDRESS.format(name))) as lines:
             for row in csv.DictReader(lines):
-                if row["key_mlbam"] and _wanted(row):
+                if _wanted(row):
                     yield _person(row)
 
 
 def _wanted(row: dict) -> bool:
-    return bool(row["mlb_played_first"]) or int(row["pro_played_last"] or 0) >= MINORS_SINCE
+    if row["mlb_played_first"]:
+        return bool(row["key_mlbam"] or row["key_retro"])
+    return bool(row["key_mlbam"]) and int(row["pro_played_last"] or 0) >= MINORS_SINCE
 
 
 def _person(row: dict) -> RegisterPerson:
     born = [row["birth_year"], row["birth_month"], row["birth_day"]]
     return RegisterPerson(
-        mlb_id=row["key_mlbam"],
+        mlb_id=row["key_mlbam"] or None,
         name=" ".join(filter(None, (row["name_first"], row["name_last"], row["name_suffix"]))),
         birth_date=date(*map(int, born)) if all(born) else None,
         first_year=_year(row["pro_played_first"] or row["mlb_played_first"]),

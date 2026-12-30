@@ -73,7 +73,7 @@ sudo docker compose run --rm --no-deps -T stats python manage.py rebuild_stats 2
 sudo systemctl start soft-corners-stats.timer
 ```
 
-To back up the rows too, add `BACKUP_GAME_ROWS=1` to `.env.prod` and run `install`. With two seasons, the backups then read about 2.6 GB a month from Neon instead of 0.5. Its free plan has 5, and the database stops until the next month when they are used up.
+To back up the rows too, add `BACKUP_GAME_ROWS=1` to `.env.prod` and run `install`. With two seasons, the backups then read about 3.2 GB a month from Neon instead of 1.1. Its free plan has 5, and the database stops until the next month when they are used up.
 
 ### The R2 bucket
 
@@ -155,6 +155,17 @@ sudo docker compose run --rm --no-deps -T stats python manage.py update_stats --
 ```
 
 It prints a line for each day, and at the end how full the database and the bucket are. It is safe to stop and repeat. Before the database passes 800 MB, it stops by itself.
+
+### Load the seasons before NatStat
+
+MLB seasons since 1895 come from Retrosheet. This downloads about 95 MB and takes a few minutes. It doesn't use NatStat, but run it between two scheduled stats runs, because both need memory. Run `load_people` first, because it adds players who only have a Retrosheet ID:
+
+```sh
+sudo docker compose exec admin python manage.py load_people
+sudo docker compose run --rm --no-deps -T stats python manage.py load_retrosheet
+```
+
+It prints each season that it changed, and at the end the people it doesn't know. It is safe to stop and repeat. Retrosheet adds a season after it has ended, so run both again each winter. From then on, its totals count for that season instead of NatStat's.
 
 ### When some lines are missing
 

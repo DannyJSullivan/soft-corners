@@ -2,7 +2,8 @@
 
 import gzip
 import hashlib
-from collections.abc import Callable, Collection
+import json
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 
 from django.db import connection, transaction
@@ -13,7 +14,7 @@ from people.queries import people_by_source_id, teams_by_source_id
 from people.services import link_players
 from shared.errors import Refused
 from stats.models import RawFile, StatLine
-from stats.ports import Game, GameLine, RawStore
+from stats.ports import Game, GameLine, RawStore, SeasonLine
 from stats.queries import database_size
 from stats.rules import STOP_AT
 
@@ -30,6 +31,15 @@ class GamesReport:
     removed: int = 0
     # Lines that aren't saved, and why. The file keeps them, so they can be saved later.
     problems: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SeasonReport:
+    added: int = 0
+    changed: int = 0
+    removed: int = 0
+    # Lines of players we don't have. They aren't saved.
+    unknown: list[SeasonLine] = field(default_factory=list)
 
 
 def keep_file(store: RawStore, source: str, kind: str, source_key: str, body: bytes) -> RawFile | None:
@@ -59,11 +69,9 @@ def save_games(
     `source` is the one that numbers the players and teams. `find_player` asks it about a player we
     don't know, which is one call each.
     """
-    if (size := database_size()) >= STOP_AT:
-        raise Refused(
-            f"The database has {size / 1e6:.0f} MB, and game stats stop at {STOP_AT / 1e6:.0f}. The file of "
-            f"{file.source_key} is kept, so rebuild_stats can save its lines once there is room."
-        )
+    _stop_when_full(
+        f"The file of {file.source_key} is kept, so rebuild_stats can save its lines once there is room."
+    )
     report = GamesReport(games=len(games), lines=sum(len(game.lines) for game in games))
     wanted = _lines(source, games, find_player, report)
     with transaction.atomic():
@@ -124,6 +132,67 @@ WHERE source = 'natstat' AND season = %(season)s AND NOT EXISTS (
 """
 
 
+def save_seasons(
+    source: str, id_source: str, season: int, lines: Collection[SeasonLine], teams: Mapping[str, int]
+) -> SeasonReport:
+    """Makes a source's totals of one MLB season match these lines, which have to be all of them.
+
+    `id_source` is the one that numbers the players. `teams` has the team of each name.
+    """
+    _stop_when_full("The seasons before this one are saved, so load them all again once there is room.")
+    people = people_by_source_id(id_source, {line.player_id for line in lines})
+    rows = [
+        {
+            "person_id": people[line.player_id],
+            "team_id": teams[line.team_name],
+            "role": line.role,
+            "games": line.games,
+            "stats": _without_zeros(line.counts) | ({"partial": line.partial} if line.partial else {}),
+        }
+        for line in lines
+        if line.player_id in people
+    ]
+    with connection.cursor() as cursor:
+        cursor.execute(SAVE_SEASON, {"source": source, "season": season, "rows": json.dumps(rows)})
+        added, changed, removed = cursor.fetchone()
+    return SeasonReport(added, changed, removed, [line for line in lines if line.player_id not in people])
+
+
+# One statement, so the rows go to the database once and none come back.
+SAVE_SEASON = """
+WITH wanted AS (
+    SELECT * FROM jsonb_to_recordset(%(rows)s::jsonb)
+        AS line (person_id bigint, team_id bigint, role text, games int, stats jsonb)
+), saved AS (
+    INSERT INTO stat_season (person_id, source, season, level, team_id, role, games, stats)
+    SELECT person_id, %(source)s, %(season)s, 'MLB', team_id, role, games, stats FROM wanted
+    ON CONFLICT ON CONSTRAINT stat_season_key DO UPDATE SET games = excluded.games, stats = excluded.stats
+    WHERE (stat_season.games, stat_season.stats) IS DISTINCT FROM (excluded.games, excluded.stats)
+    RETURNING old.id IS NULL AS added
+), removed AS (
+    DELETE FROM stat_season AS saved_before
+    WHERE source = %(source)s AND season = %(season)s AND NOT EXISTS (
+        SELECT FROM wanted
+        WHERE wanted.person_id = saved_before.person_id AND wanted.role = saved_before.role
+            AND wanted.team_id = saved_before.team_id
+    )
+    RETURNING 1
+)
+SELECT count(*) FILTER (WHERE added), count(*) FILTER (WHERE NOT added), (SELECT count(*) FROM removed) FROM saved
+"""
+
+
+def _stop_when_full(advice: str) -> None:
+    if (size := database_size()) >= STOP_AT:
+        raise Refused(
+            f"The database has {size / 1e6:.0f} MB, and game stats stop at {STOP_AT / 1e6:.0f}. {advice}"
+        )
+
+
+def _without_zeros(counts: Mapping[str, int]) -> dict[str, int]:
+    return {name: count for name, count in counts.items() if count != 0}
+
+
 def _lines(
     source: str, games: Collection[Game], find_player: Callable[[str], RosterPlayer | None], report: GamesReport
 ) -> dict[tuple[str, int, str], StatLine]:
@@ -152,7 +221,7 @@ def _lines(
             role=line.role,
             postseason=game.postseason,
             perf_score=line.perf_score,
-            stats={name: count for name, count in line.counts.items() if count != 0},
+            stats=_without_zeros(line.counts),
         )
     report.problems = sorted(problems)
     return wanted

@@ -64,13 +64,15 @@ class StatSeason(models.Model):
     """One player, season, level, team and role, without the playoffs: what the player page shows."""
 
     person = models.ForeignKey(Person, models.PROTECT, db_index=False)
-    # 'natstat' = added up from stat_line every night, 'retrosheet' = older MLB seasons.
+    # 'natstat' = added up from stat_line every night, 'retrosheet' = MLB seasons since 1895. A season can
+    # have both, and get_seasons in queries.py says what counts then.
     source = models.CharField()
     season = models.SmallIntegerField()
     level = models.CharField()  # 'MLB', 'AAA', 'AA', 'A+', 'A', 'ROK'
     team = models.ForeignKey(Team, models.PROTECT, null=True, blank=True, db_index=False)
     role = models.CharField(choices=StatRole)
     games = models.IntegerField()
+    # As in stat_line. "partial" lists the counts that some of the games lack, so those are too low.
     stats = models.JSONField()
 
     class Meta:

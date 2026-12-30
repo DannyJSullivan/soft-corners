@@ -111,7 +111,7 @@ price\_point · A raw copy, one source, one day
 | --- | --- |
 | `raw_file` | One original answer from NatStat, such as all MLB games of one day. The file itself is in file storage. |
 | `stat_line` | One player, one game, batting or pitching, as counts. A count that isn’t there is zero. |
-| `stat_season` | Those counts added up for a season, level and team, without the playoffs |
+| `stat_season` | Those counts added up for a season, level and team, without the playoffs. MLB seasons since 1895 also have a row from Retrosheet. |
 | `player_signal` | A buy or sell signal, added later, for active players only |
 
 ## What can be rebuilt and what can’t
@@ -120,12 +120,12 @@ price\_point · A raw copy, one source, one day
 | --- | --- | --- |
 | Only users know it | Accounts, inventories, purchases, photos, saved prices, daily values | Gone for good, so it is backed up every night |
 | Your review decisions | Confirmed names and teams, spellings, and people and teams you created | Hours of work to redo, so it is backed up too |
-| Loaded from a source | Catalog, players, game stats | Load the set sheets again, and count the stats from the raw files with `rebuild_stats`. Backups have all of it except the rows of single games. |
+| Loaded from a source | Catalog, players, game stats, Retrosheet’s seasons | Load the set sheets again, count the stats from the raw files with `rebuild_stats`, and run `load_retrosheet`. Backups have all of it except the rows of single games. |
 | Worked out from other rows | Season totals from NatStat, search text, colors of parallels | Run the calculation again. `rebuild_search` does the last two. |
 
 A few facts are stored twice on purpose, for speed or safety. Each has one owner:
 
-- **Season totals** and **search text** are each written by one function, and nothing edits them by hand.
+- **Season totals** and **search text** are each written by one function, and nothing edits them by hand. Retrosheet’s totals have a function of their own, `save_seasons`, because they are loaded and not added up.
 - **`set_id` on `card_variant`** and **`user_id` on `inventory_item`** repeat a value from another table. The database refuses a row where the two disagree, so a card can’t get a parallel from another set or land in someone else’s inventory.
 
 ## Code structure
@@ -144,7 +144,7 @@ models.py · The tables, and the rules the database enforces itself · (a card a
 ports.py · The shape of data a feature · accepts from outside\
 rules.py · Plain Python with no database, web or network: OPS, strike zone, name matching, card titles
 
-NatStat shows why this matters. Its Interstat v2 is in beta until March 2027. `stats/ports.py` says what a game line looks like, and `integrations/natstat/` turns NatStat’s response into that shape. If NatStat changes its format, only that folder changes. Retrosheet produces the same shape, so both use the same totals and formulas.
+NatStat shows why this matters. Its Interstat v2 is in beta until March 2027. `stats/ports.py` says what a game line looks like, and `integrations/natstat/` turns NatStat’s response into that shape. If NatStat changes its format, only that folder changes. Retrosheet gives season totals instead of games, but under the same names, so both use the same formulas.
 
 ### The folders
 
@@ -160,7 +160,7 @@ soft-corners/
     inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
     integrations/    natstat/ (client.py for API v4, interstat.py for game stats)  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters and set sheets and match names
+    jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters, old seasons and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py and numbers.py
   web/src/
     routes/          one file per page, which puts features together
@@ -201,6 +201,11 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | What each count of a game is called, whatever the source calls it | `stats/ports.py` |
 | When a day’s answer is saved again, and which lines change with it | `keep_file` and `save_games` in `stats/services.py` |
 | How season totals are added up | `add_up_seasons` in `stats/services.py` |
+| Which source counts when NatStat and Retrosheet both have a season | `get_seasons` in `stats/queries.py` |
+| Which counts Retrosheet has, and which only NatStat has | `RETROSHEET` in `stats/ports.py` |
+| Which of Retrosheet’s games and rows count | `integrations/retrosheet/seasons.py` |
+| Which clubs Retrosheet’s codes are, their names by year, and which Negro League seasons count | `integrations/retrosheet/teams.py` |
+| How a club from outside is found | `load_clubs` in `people/services.py` |
 | Which level a minor league game was played at | `LEAGUE_LEVELS` and `TEAM_LEVELS` in `integrations/natstat/games.py` |
 | Who may connect to Interstat, and how often | `integrations/natstat/interstat.py`. A run connects once and never takes the connection back. |
 | How a set sheet is read and checked | `importing/rules/sheet.py` |
@@ -268,12 +273,12 @@ Start on Neon’s free plan, in its Ohio region (`us-east-2`), with Postgres 18.
 
 | For two seasons of MLB and minors | Expected | Free limit |
 | --- | --- | --- |
-| Database, with everything else in it | About 320 MB: 590,000 game rows of 384 bytes, and 81 MB for the rest | 800 MB, where stats stop |
+| Database, with everything else in it | About 380 MB: 590,000 game rows of 384 bytes, 58 MB for 149,000 seasons from Retrosheet, and 81 MB for the rest | 800 MB, where stats stop |
 | Raw files in R2 | About 70 MB, plus a new file each time NatStat corrects a day | 10 GB, together with photos and backups |
 | 31 copies of the backup in R2 | About 0.1 GB, or 0.4 with game rows | The same 10 GB |
-| What the nightly backup reads from Neon | About 0.5 GB a month, or 2.6 with game rows | 5 GB a month |
+| What the nightly backup reads from Neon | About 1.1 GB a month, or 3.2 with game rows | 5 GB a month |
 
-Every stats run that finds games prints the first two. Neon counts everything it sends out toward the last one, and [suspends the database](https://neon.com/docs/introduction/plans#public-network-transfer) until the next month when it is used up. That is why backups leave out game rows. With them, each season adds about 1 GB a month, and the swing stats and Retrosheet’s seasons would add more.
+Every stats run that finds games prints the first two. Neon counts everything it sends out toward the last one, and [suspends the database](https://neon.com/docs/introduction/plans#public-network-transfer) until the next month when it is used up. That is why backups leave out game rows. With them, each season adds about 1 GB a month, and the swing stats would add more.
 
 **What it changes in the design:**
 

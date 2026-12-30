@@ -56,7 +56,7 @@ Two things can run alongside the build. The eBay application asks for mockups, a
 
 ### Step 4. Load people and rosters
 
-- **Build:** the Chadwick register as the starting list of people, then NatStat rosters by team and season. From the register, take the people with an MLB ID who reached MLB or played professionally since 2005, about 72,000 of 528,000. Put all NatStat calls in one module, because Interstat v2 is in beta until March 2027. Rosters come before import, because they are the evidence for matching names.
+- **Build:** the Chadwick register as the starting list of people, then NatStat rosters by team and season. From the register, take the people with an MLB ID who reached MLB or played professionally since 2005, about 72,000 of 528,000. Step 14 adds the 59 who reached MLB and only have a Retrosheet ID, such as Josh Gibson. Put all NatStat calls in one module, because Interstat v2 is in beta until March 2027. Rosters come before import, because they are the evidence for matching names.
 - **Checked first:** Interstat v2 can’t list a minor league team’s players for a season, but API v4 can, with every MLB ID. Rosters therefore come from API v4. NatStat has no rookie league teams, so players whose card names an ACL or FCL team go to review in step 6.
 - **Done when:** the two Max Muncys are two people on the right teams, Ken Griffey Jr. and his father are separate, and running the load twice adds nothing.
 

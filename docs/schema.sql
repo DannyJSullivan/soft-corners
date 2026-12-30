@@ -382,13 +382,14 @@ CREATE INDEX ON stat_line (person_id, played_on DESC);
 CREATE TABLE stat_season (           -- one player, season, level, team and role: what the player page shows
   id          bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
   person_id   bigint NOT NULL REFERENCES person,
-  source      text NOT NULL,                  -- 'natstat' = added up from stat_line every night, 'retrosheet' = older MLB seasons
+  source      text NOT NULL,                  -- 'natstat' = added up from stat_line every night, 'retrosheet' = MLB seasons since 1895
   season      smallint NOT NULL,
   level       text NOT NULL,                  -- 'MLB', 'AAA', 'AA', 'A+', 'A', 'ROK'
   team_id     bigint REFERENCES team,
   role        text NOT NULL CHECK (role IN ('batting', 'pitching')),
   games       integer NOT NULL,
-  stats       jsonb NOT NULL,                 -- counts only. Rates such as OPS and ERA are worked out when shown
+  stats       jsonb NOT NULL,                 -- counts only. Rates such as OPS and ERA are worked out when shown.
+                                              -- "partial" lists the counts that some of the games lack
   UNIQUE NULLS NOT DISTINCT (person_id, source, season, level, team_id, role)
 );
 
