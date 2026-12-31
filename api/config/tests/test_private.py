@@ -19,7 +19,7 @@ from pricing.models import PricePoint, PriceSource
 
 pytestmark = pytest.mark.django_db
 
-PUBLIC = {"hello", "search_cards", "filter_options", "list_graders", "get_card"}
+PUBLIC = {"hello", "search_cards", "filter_options", "list_graders", "get_card", "get_player"}
 
 
 @dataclass(frozen=True)

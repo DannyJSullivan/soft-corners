@@ -68,6 +68,11 @@ function Catalog() {
           <p className="secondary">
             {count(results.card_count, 'card')} and {count(results.version_count, 'version')}
           </p>
+          {results.player && (
+            <Link to="/players/$personId" params={{ personId: String(search.player) }}>
+              {results.player} stats
+            </Link>
+          )}
         </div>
         {phone && (
           <button type="button" onClick={() => setFiltering(true)}>

@@ -457,6 +457,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/players/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Player */
+        get: operations["get_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales": {
         parameters: {
             query?: never;
@@ -1050,6 +1067,21 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PlayerPage */
+        PlayerPage: {
+            /** Birth Date */
+            birth_date: string | null;
+            /** Id */
+            id: number;
+            /** Last Season */
+            last_season: number | null;
+            /** Name */
+            name: string;
+            /** Roles */
+            roles: components["schemas"]["RoleStats"][];
+            /** Teams */
+            teams: string[];
+        };
         /**
          * PrintRun
          * @description The groups a search can be narrowed to.
@@ -1133,6 +1165,16 @@ export interface components {
             name: string;
             /** Sets */
             sets: components["schemas"]["Option"][];
+        };
+        /** RoleStats */
+        RoleStats: {
+            advanced: components["schemas"]["StatTable"];
+            /** Last Game */
+            last_game: string | null;
+            main: components["schemas"]["StatTable"];
+            role: components["schemas"]["StatRole"];
+            seasons: components["schemas"]["StatTable"];
+            swings: components["schemas"]["StatTable"] | null;
         };
         /** RowNote */
         RowNote: {
@@ -1268,6 +1310,49 @@ export interface components {
              * Format: date
              */
             sold_on: string;
+        };
+        /** StatColumn */
+        StatColumn: {
+            /** Meaning */
+            meaning: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * StatRole
+         * @enum {string}
+         */
+        StatRole: "batting" | "pitching";
+        /** StatRow */
+        StatRow: {
+            /**
+             * Level
+             * @default
+             */
+            level: string;
+            /** Name */
+            name: string;
+            /**
+             * Part
+             * @default false
+             */
+            part: boolean;
+            /**
+             * Team
+             * @default
+             */
+            team: string;
+            /** Values */
+            values: (string | null)[];
+        };
+        /** StatTable */
+        StatTable: {
+            /** Columns */
+            columns: components["schemas"]["StatColumn"][];
+            /** Gaps */
+            gaps: boolean;
+            /** Rows */
+            rows: components["schemas"]["StatRow"][];
         };
         /**
          * Theme
@@ -2020,6 +2105,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailyValue"][];
+                };
+            };
+        };
+    };
+    get_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerPage"];
                 };
             };
         };

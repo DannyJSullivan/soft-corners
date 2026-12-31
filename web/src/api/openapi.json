@@ -1922,6 +1922,65 @@
         "title": "PhotoUpload",
         "type": "object"
       },
+      "PlayerPage": {
+        "properties": {
+          "birth_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Season"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleStats"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "birth_date",
+          "last_season",
+          "teams",
+          "roles"
+        ],
+        "title": "PlayerPage",
+        "type": "object"
+      },
       "PrintRun": {
         "description": "The groups a search can be narrowed to.",
         "enum": [
@@ -2238,6 +2297,54 @@
           "sets"
         ],
         "title": "ReleaseOption",
+        "type": "object"
+      },
+      "RoleStats": {
+        "properties": {
+          "advanced": {
+            "$ref": "#/components/schemas/StatTable"
+          },
+          "last_game": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Game"
+          },
+          "main": {
+            "$ref": "#/components/schemas/StatTable"
+          },
+          "role": {
+            "$ref": "#/components/schemas/StatRole"
+          },
+          "seasons": {
+            "$ref": "#/components/schemas/StatTable"
+          },
+          "swings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatTable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "last_game",
+          "main",
+          "swings",
+          "advanced",
+          "seasons"
+        ],
+        "title": "RoleStats",
         "type": "object"
       },
       "RowNote": {
@@ -2668,6 +2775,104 @@
           "sales"
         ],
         "title": "SoldItems",
+        "type": "object"
+      },
+      "StatColumn": {
+        "properties": {
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "meaning"
+        ],
+        "title": "StatColumn",
+        "type": "object"
+      },
+      "StatRole": {
+        "enum": [
+          "batting",
+          "pitching"
+        ],
+        "title": "StatRole",
+        "type": "string"
+      },
+      "StatRow": {
+        "properties": {
+          "level": {
+            "default": "",
+            "title": "Level",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "part": {
+            "default": false,
+            "title": "Part",
+            "type": "boolean"
+          },
+          "team": {
+            "default": "",
+            "title": "Team",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "title": "StatRow",
+        "type": "object"
+      },
+      "StatTable": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/StatColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StatRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "gaps"
+        ],
+        "title": "StatTable",
         "type": "object"
       },
       "Theme": {
@@ -4085,6 +4290,35 @@
           }
         ],
         "summary": "Daily Values"
+      }
+    },
+    "/api/players/{person_id}": {
+      "get": {
+        "operationId": "get_player",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "title": "Person Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Player"
       }
     },
     "/api/sales": {
