@@ -82,6 +82,8 @@ CALLS = {
         "POST", "/sales", {"version_id": "VERSION", "price": 5, "sold_on": "2026-06-14"}, 204, {"body": {"price": -1}}
     ),
     "remove_sale": Call("DELETE", "/sales/SALE"),
+    "get_download": Call("GET", "/privacy/download", stranger=200),
+    "photo_links": Call("GET", "/privacy/download/photos?photo=PHOTO", None, 200, {"path": "/privacy/download/photos"}),
     # privacy/tests has the right password.
     "delete_account": Call(
         "POST", "/privacy/delete-account", {"password": "wrong"}, 409, {"body": {"password": None}}
@@ -163,7 +165,7 @@ def test_a_stranger_cannot_read_or_change_anything(name, send, other_user, user)
     assert owners == before
     user.refresh_from_db()
     assert user.preferences == {}
-    if name in ("owned_versions", "player_cards", "owned_lines", "saved_sales", "get_purchases"):
+    if name in ("owned_versions", "player_cards", "owned_lines", "saved_sales", "get_purchases", "photo_links"):
         assert response.json() == []
 
 

@@ -97,19 +97,9 @@ def test_nothing_of_the_user_is_left(fill, theirs, store, django_capture_on_comm
     assert {session.get_decoded().get("_auth_user_id") for session in Session.objects.all()} == {str(theirs.pk)}
 
 
-def test_every_table_that_points_at_a_user_is_filled(mine):
+def test_every_table_that_points_at_a_user_is_filled(mine, tables):
     """A new table with something of a user fails here until `fill` has it, so that deleting it is tested too."""
-    owned, found = {User}, True
-    while found:
-        found = {
-            model
-            for model in apps.get_models()
-            for field in model._meta.concrete_fields
-            if field.is_relation and field.related_model in owned and model not in owned
-        }
-        owned |= found
-
-    empty = {model._meta.db_table for model in owned if not model._default_manager.exists()}
+    empty = {model._meta.db_table for model in tables if not model._default_manager.exists()}
     # Only an admin has rows in the first. The second is written when an email is sent, and goes with the email.
     assert empty == {"django_admin_log", "account_emailconfirmation"}
 

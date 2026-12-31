@@ -91,6 +91,32 @@
 .account-page [role='status']:not(:empty) {
   margin-top: 14px;
 }
+/* Without anything to say, it leaves no gap. */
+.account-page section > [role='status']:empty {
+  position: absolute;
+}
+.download-parts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.download-parts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.download-progress {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.download-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
 
 @media (max-width: 800px) {
   .account button.with-initial .initial {

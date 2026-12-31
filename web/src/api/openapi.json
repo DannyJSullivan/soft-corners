@@ -585,6 +585,75 @@
         "title": "DailyValue",
         "type": "object"
       },
+      "DataFile": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "DataFile",
+        "type": "object"
+      },
+      "Download": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DataFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "links_at_once": {
+            "title": "Links At Once",
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/DownloadPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "parts",
+          "links_at_once"
+        ],
+        "title": "Download",
+        "type": "object"
+      },
+      "DownloadPart": {
+        "description": "The photos of one ZIP.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoFile"
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "photos",
+          "bytes"
+        ],
+        "title": "DownloadPart",
+        "type": "object"
+      },
       "FileInventory": {
         "properties": {
           "cards": {
@@ -2031,6 +2100,30 @@
         "title": "Photo",
         "type": "object"
       },
+      "PhotoFile": {
+        "properties": {
+          "added": {
+            "format": "date-time",
+            "title": "Added",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "added"
+        ],
+        "title": "PhotoFile",
+        "type": "object"
+      },
       "PhotoLimits": {
         "properties": {
           "bytes": {
@@ -2057,6 +2150,24 @@
           "bytes"
         ],
         "title": "PhotoLimits",
+        "type": "object"
+      },
+      "PhotoLink": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ],
+        "title": "PhotoLink",
         "type": "object"
       },
       "PhotoSide": {
@@ -4711,6 +4822,75 @@
           }
         ],
         "summary": "Delete Account"
+      }
+    },
+    "/api/privacy/download": {
+      "get": {
+        "operationId": "get_download",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Download"
+      }
+    },
+    "/api/privacy/download/photos": {
+      "get": {
+        "operationId": "photo_links",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "photo",
+            "required": true,
+            "schema": {
+              "items": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "title": "Photo",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoLink"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Photo Links"
       }
     },
     "/api/sales": {
