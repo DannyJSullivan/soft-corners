@@ -10,18 +10,20 @@ from jobs import backup
 
 
 class Command(BaseCommand):
-    help = "Saves an encrypted copy of the database in a folder and in R2, and deletes the folder's old copies."
+    help = "Deletes the folder's old copies, then saves an encrypted copy of the database in it and in R2."
 
     def add_arguments(self, parser):
         parser.add_argument("folder", type=Path)
 
     def handle(self, folder, **options):
+        now = timezone.now()
+        self.stdout.write(f"Deleted {backup.delete_old(folder, now)} old copies")
         try:
             saved = backup.save_backup(
                 folder,
                 settings.BACKUP_PUBLIC_KEY,
                 connection.settings_dict,
-                timezone.now(),
+                now,
                 settings.BACKUP_GAME_ROWS,
             )
         except backup.BackupFailed as error:

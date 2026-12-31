@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from accounts.models import Role
 from config.api import api
+from config.tests.test_cookies import POLICY
 from conftest import jpeg
 from inventory.models import Inventory, InventoryItem, InventoryValue, ItemPhoto, Purchase
 from pricing.models import PricePoint, PriceSource
@@ -211,6 +212,7 @@ def test_no_answer_is_ever_kept(name, send, user, other_user):
         assert answers[-1].status_code == 422
 
     assert {answer["Cache-Control"] for answer in answers} == {"private, no-store"}
+    assert {cookie for answer in answers for cookie in answer.cookies} <= POLICY
     # Main is taken and the password is wrong, so those two are a 409.
     assert answers[0].status_code < 300 or name in ("create_inventory", "delete_account")
 

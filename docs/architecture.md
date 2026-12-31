@@ -161,7 +161,7 @@ soft-corners/
     stats/           game lines, season totals, formulas
     privacy/         downloading everything about someone, deleting an account, and keeping it deleted
     integrations/    natstat/ (client.py for API v4, interstat.py for game stats, pitches.py for swings)  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py  photos.py  delete_again.py, and the commands that load people, rosters, old seasons and set sheets and match names
+    jobs/            update_stats.py  daily_values.py  backup.py  photos.py  delete_again.py, admin commands to close or delete an account and to remove a photo, and the commands that load people, rosters, old seasons and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py, numbers.py and caching.py
   web/src/
     routes/          one file per page, which puts features together
@@ -272,6 +272,11 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How a deleted account is written down, and which folders have someone’s files | `inventory/rules/photos.py` |
 | Which accounts in an old backup have to be deleted again | `accounts_to_delete_again` in `privacy/queries.py` |
 | What an answer from the API means when it isn’t what was asked for | `read` in `web/src/apiClient.ts`. Sign-in has `problemsIn` in `session.ts`, because allauth gives its reasons by field. |
+| What a page may load, run and connect to | The Content-Security-Policy in `web/vercel.json`. The build fails when a script in `index.html` isn’t in it, and `vite preview` uses it too. |
+| Which cookies the site sets | `POLICY` in `config/tests/test_cookies.py`. The test fails when there is another one. |
+| How long logs are kept | `LOG_DAYS` in `deploy/pi/update` for the containers, and `deploy/pi/journald@soft-corners.conf` for the nightly jobs |
+| How long copies on the Pi are kept | `jobs/backup.py` for the database, and `jobs/photos.py` for photos |
+| Who a username or email belongs to, for an admin’s command | `find_user` in `accounts/queries.py` |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
 | Colors | One file in `web/src/ui/` |
 
@@ -315,7 +320,7 @@ Every stats run that finds games prints the first two. Neon counts everything it
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `clearsessions` deletes the sessions that have ended, because each holds the name or email someone signed in with. Then `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search, card and player answers are kept for an hour, so a new release or last night’s stats can take that long to show.
-- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
+- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. Copies that are too old are deleted first, so a night that fails doesn’t keep them. Only the newest backup stays however old it is. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 
 **Game stats stop at 780 MB.** At 1 GB, Neon refuses every write, also of someone’s own cards. So before each day of games, the job checks the size and stops in time. The raw file is kept, and `rebuild_stats` saves its lines once there is room.
@@ -356,6 +361,21 @@ Someone deletes their own account on the page `/account`, with their password. A
 - **Backups** still have the account until they are deleted, after 31 days at most. The note outlives them all. After an old backup is put back, `delete_again` reads the notes and deletes those accounts again.
 - **A new table** with something of a user has to be deleted too. A test in `privacy/tests` fails until it has a row to try that with.
 - **Without a bucket,** nothing is written down, so `delete_again` finds nothing.
+
+## How closing an account works
+
+An admin can close someone's account with `close_account`. They are signed out everywhere, and signing in says that the account is closed, but only with the right password. Nothing is deleted, so evidence stays, and `--undo` opens it again. `delete_account` does the same as the person's own button, and `remove_photo` removes one photo of anyone's card. An admin's own account can't be closed or deleted this way.
+
+## How long logs are kept
+
+Nothing that the app writes down is kept for 30 days. Docker keeps a container's log as long as the container, so `update` makes the containers again when they are 27 days old. The nightly jobs write to a journal of their own, which deletes each day after 28 days. The Pi runs other apps too, and none of this changes how long their logs are kept.
+
+## What a page may load
+
+Vercel sends a Content-Security-Policy with every page. The browser then runs only our own scripts, and connects only to our own address and the photo bucket. It refuses everything else, such as a script that someone managed to put into a page, and other sites can't show ours in a frame. The bucket's address comes from `PHOTO_ORIGIN` in Vercel, so it isn't in the repo.
+
+- **A script inside `index.html`** needs its hash in the policy. The build fails without it, and says which one to add.
+- **`docker compose up` doesn't use the policy,** because Vite's own scripts for development would break it. `vite preview` does, as the [README](../README.md#check-it) shows.
 
 ## How downloading your data works
 

@@ -1,8 +1,10 @@
 """Photos of cards, through the addresses the web app calls. test_photo_files.py has what a file may hold."""
 
+from contextlib import suppress
 from datetime import timedelta
 
 import pytest
+from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -157,6 +159,53 @@ def test_removing_a_photo_or_its_card_deletes_the_files(call, send, item, store)
 
     call("POST", "/items/remove", {"items": [item]}, 204)
     assert not store.saved
+    assert not ItemPhoto.objects.exists()
+
+
+@pytest.fixture
+def at_once(monkeypatch):
+    """A test never commits, so this runs what waits for that right away. An error there stops nothing."""
+
+    def on_commit(run, robust):
+        assert robust
+        with suppress(Unavailable):
+            run()
+
+    monkeypatch.setattr("inventory.services.transaction.on_commit", on_commit)
+
+
+@pytest.mark.parametrize("given", ["{}.jpg", "{}-small.jpg", "https://store.example/bucket/{}.jpg?X-Amz-Date=1&view"])
+def test_an_admin_can_remove_anyones_photo(send, store, capsys, at_once, given):
+    send()
+    send("front")
+    kept, gone = ItemPhoto.objects.order_by("pk")
+    file = given.format(gone.storage_key)
+
+    call_command("remove_photo", file)
+    assert "which collector added on" in capsys.readouterr().out
+    assert ItemPhoto.objects.count() == 2
+
+    call_command("remove_photo", file, "--yes")
+
+    assert "Removed photos/" in capsys.readouterr().out
+
+    assert list(ItemPhoto.objects.all()) == [kept]
+    assert set(store.saved) == {f"{kept.storage_key}.jpg", f"{kept.storage_key}-small.jpg"}
+    for missing in (file, "photos/1/no-such-photo.jpg", "nothing"):
+        with pytest.raises(CommandError, match="No card has this photo"):
+            call_command("remove_photo", missing, "--yes")
+
+
+def test_an_admin_hears_when_the_files_are_still_there(send, store, monkeypatch, at_once):
+    send()
+    file = f"{ItemPhoto.objects.get().storage_key}.jpg"
+
+    def broken(_):
+        raise Unavailable("no answer")
+
+    monkeypatch.setattr(store, "delete", broken)
+    with pytest.raises(CommandError, match="still has its files"):
+        call_command("remove_photo", file, "--yes")
     assert not ItemPhoto.objects.exists()
 
 

@@ -7,7 +7,7 @@ from allauth.account.models import EmailAddress
 from django.apps import apps
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import Client
 from django.utils import timezone
 
@@ -129,6 +129,43 @@ def test_an_admin_is_not_deleted(mine):
 
     assert send(signed_in(mine)).status_code == 409
     assert User.objects.filter(pk=mine.pk).exists()
+
+
+def test_an_admin_can_delete_an_account_for_someone(mine, theirs, store, capsys, django_capture_on_commit_callbacks):
+    pk = mine.pk
+    call_command("delete_account", "Collector")
+    assert "Add --yes" in capsys.readouterr().out
+    assert User.objects.filter(pk=pk).exists()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        call_command("delete_account", "COLLECTOR@example.com", "--yes")
+
+    assert list(User.objects.all()) == [theirs]
+    assert not files_of(pk, store) and any(name.startswith(f"deleted/{pk}/") for name in store.saved)
+    with pytest.raises(CommandError, match="Nobody has"):
+        call_command("delete_account", "collector", "--yes")
+    User.objects.filter(pk=theirs.pk).update(role=Role.ADMIN)
+    with pytest.raises(CommandError, match="nobody to run it"):
+        call_command("delete_account", "someone-else", "--yes")
+
+
+def test_closing_an_account_deletes_nothing(mine, theirs, store):
+    before, browser, stranger = rows(), signed_in(mine), signed_in(theirs)
+
+    call_command("close_account", "collector")
+
+    assert rows() == before and len(files_of(mine.pk, store)) == 3
+    assert [each.get("/api/inventory").status_code for each in (browser, stranger)] == [401, 200]
+    call_command("close_account", "collector", "--undo")
+    assert browser.get("/api/inventory").status_code == 200
+
+
+def test_an_admins_account_is_not_closed(mine):
+    User.objects.filter(pk=mine.pk).update(role=Role.ADMIN)
+
+    with pytest.raises(CommandError, match="nobody to run it"):
+        call_command("close_account", "collector")
+    assert User.objects.get().is_active
 
 
 def test_nothing_is_deleted_when_it_cannot_be_written_down(mine, store, monkeypatch):

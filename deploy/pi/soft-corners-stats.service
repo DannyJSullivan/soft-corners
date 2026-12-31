@@ -5,6 +5,8 @@ After=docker.service network-online.target
 
 [Service]
 Type=oneshot
+# Its lines are kept for 28 days, as journald@soft-corners.conf says.
+LogNamespace=soft-corners
 # install fills in the folder.
 WorkingDirectory=FOLDER
 ExecStart=/usr/bin/docker compose run --rm --no-deps -T stats

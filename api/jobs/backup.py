@@ -18,9 +18,7 @@ class BackupFailed(Exception):
 
 
 def save_backup(folder: Path, public_key: str, database: dict, now: datetime, game_rows: bool) -> Path:
-    """Saves a new backup, then deletes the ones that are too old.
-
-    The copy is encrypted before it reaches the disk. `database` is one of Django's DATABASES.
+    """The copy is encrypted before it reaches the disk. `database` is one of Django's DATABASES.
     Without `game_rows`, the table of game stats is in the backup but empty.
     """
     if not public_key:
@@ -36,11 +34,22 @@ def save_backup(folder: Path, public_key: str, database: dict, now: datetime, ga
     finally:
         unfinished.unlink(missing_ok=True)
 
-    # Only after a new one is safe, so failing for a month never leaves you with none.
-    for old in folder.glob(ANY_NAME):
-        if _saved_at(old) < now.replace(tzinfo=None) - KEEP:
-            old.unlink()
     return backup
+
+
+def delete_old(folder: Path, now: datetime) -> int:
+    """Deletes the backups that are too old, and returns how many.
+
+    Run it before a new backup, so that one that fails can't stop it. The newest stays however old it is, so
+    failing for a month never leaves you with none.
+    """
+    for unfinished in folder.glob("soft-corners-*.part"):  # from a run that was cut off
+        unfinished.unlink()
+    ours = sorted((saved_at, file) for file in folder.glob(ANY_NAME) if (saved_at := _saved_at(file)))
+    old = [file for saved_at, file in ours[:-1] if saved_at < now.replace(tzinfo=None) - KEEP]
+    for file in old:
+        file.unlink()
+    return len(old)
 
 
 def send_missing(folder: Path, bucket: Bucket) -> list[str]:
@@ -81,8 +90,8 @@ def _connection(database: dict) -> dict[str, str]:
     return settings | options
 
 
-def _saved_at(backup: Path) -> datetime:
+def _saved_at(backup: Path) -> datetime | None:
     try:
         return datetime.strptime(backup.name, NAME)
     except ValueError:
-        return datetime.max  # not one of ours, so never delete it
+        return None  # not one of ours, so never delete it

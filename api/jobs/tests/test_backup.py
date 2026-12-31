@@ -6,7 +6,7 @@ from django.core.management import CommandError, call_command
 from django.db import connection
 
 from integrations.file_storage.r2 import StorageError
-from jobs.backup import BackupFailed, _connection, save_backup, send_missing
+from jobs.backup import BackupFailed, _connection, delete_old, save_backup, send_missing
 
 NOW = datetime(2026, 3, 1, 9, 30, tzinfo=UTC)
 
@@ -78,19 +78,42 @@ def test_game_rows_can_be_left_out(folder, key, game_rows):
         assert part in sql
 
 
-@pytest.mark.django_db
-def test_only_backups_older_than_30_days_are_deleted(folder, key):
-    for days in (29, 31):
-        (folder / f"soft-corners-{NOW - timedelta(days=days):%Y-%m-%d-%H%M%S}.dump.age").touch()
+def saved(folder, days):
+    """A backup from this many days ago."""
+    file = folder / f"soft-corners-{NOW - timedelta(days=days):%Y-%m-%d-%H%M%S}.dump.age"
+    file.touch()
+    return file.name
+
+
+def test_only_backups_older_than_30_days_are_deleted(folder):
+    kept = [saved(folder, 30), saved(folder, 29)]
+    saved(folder, 31)
+    (folder / "soft-corners-before-moving.dump.age").touch()
+    (folder / "soft-corners-2026-02-27-093000.dump.part").touch()
+
+    assert delete_old(folder, NOW) == 1
+    assert files(folder) == [*kept, "soft-corners-before-moving.dump.age"]
+
+
+def test_the_newest_backup_stays_however_old_it_is(folder):
+    newest = saved(folder, 40)
+    saved(folder, 41)
     (folder / "soft-corners-before-moving.dump.age").touch()
 
-    save_backup(folder, key[1], connection.settings_dict, NOW, game_rows=True)
+    assert delete_old(folder, NOW) == 1
+    assert files(folder) == [newest, "soft-corners-before-moving.dump.age"]
 
-    assert files(folder) == [
-        "soft-corners-2026-01-31-093000.dump.age",
-        "soft-corners-2026-03-01-093000.dump.age",
-        "soft-corners-before-moving.dump.age",
-    ]
+
+@pytest.mark.django_db
+def test_old_backups_are_deleted_even_when_the_new_one_fails(folder, settings):
+    settings.BACKUP_PUBLIC_KEY = "age1notakey"
+    for name in ("2020-01-01", "2020-01-02"):
+        (folder / f"soft-corners-{name}-000000.dump.age").touch()
+
+    with pytest.raises(CommandError, match="not saved"):
+        call_command("backup", folder)
+
+    assert files(folder) == ["soft-corners-2020-01-02-000000.dump.age"]
 
 
 @pytest.mark.django_db

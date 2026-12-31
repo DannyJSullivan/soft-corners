@@ -42,6 +42,10 @@ export async function signIn(name: string, password: string) {
   const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/login', {
     body: name.includes('@') ? { email: name, password } : { username: name, password },
   })
+  // The password was right. With nothing left to do, such as confirming an email, the account is closed.
+  if (error?.status === 401 && !error.data.flows.some((flow) => flow.is_pending)) {
+    return { '': ['This account is closed.'] }
+  }
   return problemsIn(response, error)
 }
 
