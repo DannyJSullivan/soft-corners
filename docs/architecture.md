@@ -202,8 +202,14 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How teams, seasons and games become one row | `add_up` in `stats/rules.py`. Rates come from the sums. |
 | Which recent days a player page has, and when they disappear | `RECENT` and `RECENT_UNTIL` in `stats/rules.py` |
 | The order of the levels | `LEVELS` in `stats/rules.py` |
-| What a typical MLB hitter swings at | `TYPICAL_SWINGS` in `stats/rules.py`, measured once |
+| What a typical MLB hitter swings at, and a typical pitcher gets | `TYPICAL_SWINGS` in `stats/rules.py`, measured once |
 | Which rows a player page has | `get_player` in `stats/queries.py` |
+| What the chart of a season shows, and how many days a point covers | `CHARTED` and `CHART_DAYS` in `stats/rules.py` |
+| Which milestones exist, and which one is next | `MILESTONES` and `next_milestone` in `stats/rules.py` |
+| Which players a search finds, and their order | `search_players` in `stats/queries.py` |
+| When a typed word fits a name | `name_pattern` in `people/rules.py` |
+| Which cards of a player someone has | `player_cards` in `inventory/queries/` |
+| How a number over time is drawn | `DayChart.tsx` in `web/src/ui/` |
 | The credit lines for Retrosheet and the Chadwick register | `Credits.tsx` in `web/src/features/players/` |
 | How long Vercel keeps an answer | `PUBLIC` in `shared/caching.py`. An answer that sets nothing is private. |
 | What counts as a swing, the strike zone, and what the counts of swings are called | `count_pitch` in `stats/rules.py` |

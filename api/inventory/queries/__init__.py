@@ -156,6 +156,24 @@ def owned_versions(user: User, card_ids: Collection[int]) -> list[OwnedVersion]:
     return [OwnedVersion(*row) for row in rows.order_by("variant")]
 
 
+@dataclass(frozen=True)
+class OwnedCard:
+    card: CardInfo
+    version: Version
+    copies: int
+
+
+def player_cards(user: User, person_id: int) -> list[OwnedCard]:
+    """Each version this user has with a player on it, in all of their inventories. The newest release comes first."""
+    on_card = CardPerson.objects.filter(card=OuterRef("variant__card"), person=person_id)
+    order = (F("variant__card__set__release__year").desc(), *_NUMBER[1:], "variant__parallel__sort_order", "variant")
+    copies = dict(
+        _owned(user).filter(Exists(on_card)).order_by(*order).values_list("variant").annotate(Count("pk"))
+    )
+    versions = get_versions(copies) if copies else {}
+    return [OwnedCard(*versions[pk], copies=count) for pk, count in copies.items()]
+
+
 # --- one inventory ---------------------------------------------------------------------
 
 

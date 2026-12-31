@@ -2,7 +2,20 @@ import pytest
 
 from stats.models import StatRole
 from stats.ports import BATTING, PITCHING, RETROSHEET
-from stats.rules import ADVANCED, MAIN, SWINGS, ZONE, Counts, add_up, count_pitch, season_counts
+from stats.rules import (
+    ADVANCED,
+    MAIN,
+    SWINGS,
+    TYPICAL_SWINGS,
+    ZONE,
+    Counts,
+    Milestone,
+    add_up,
+    charted,
+    count_pitch,
+    next_milestone,
+    season_counts,
+)
 
 LEFT, RIGHT, TOP, BOTTOM = ZONE
 
@@ -75,7 +88,20 @@ def test_a_pitcher():
         "G": "32", "GS": "32", "W": "10", "L": "11", "SV": "0",
         "IP": "174.1", "ERA": "3.82", "WHIP": "1.12", "SO": "200", "BB": "49",
     }  # fmt: skip
-    assert write(ADVANCED["pitching"], PITCHER) == {"K%": "28.1%", "BB%": "6.9%", "K/BB": "4.08", "HR/9": "1.03"}
+    assert write(ADVANCED["pitching"], PITCHER) == {
+        "K%": "28.1%", "BB%": "6.9%", "K-BB%": "21.2%", "K/BB": "4.08", "HR/9": "1.03"
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "strikeouts, walks, written", [(1, 3, "-20.0%"), (0, 1, "-10.0%"), (2, 2, "0.0%"), (3, 0, "30.0%")]
+)
+def test_more_walks_than_strikeouts_is_below_zero(strikeouts, walks, written):
+    assert write(ADVANCED["pitching"], {"SO": strikeouts, "BB": walks, "BF": 10})["K-BB%"] == written
+
+
+def test_a_number_that_rounds_to_zero_has_no_minus_sign():
+    assert write(ADVANCED["pitching"], {"SO": 0, "BB": 1, "BF": 3000})["K-BB%"] == "0.0%"
 
 
 def test_swings():
@@ -94,11 +120,11 @@ def test_a_half_goes_up_and_nothing_divides_by_zero(hits, at_bats, average):
     assert write(MAIN["batting"], {"H": hits, "AB": at_bats})["AVG"] == average
 
 
-def test_ops_is_rounded_once():
-    # .3724 and .5922 are .372 and .592, which add up to .964.
+def test_ops_adds_what_is_written_for_the_two():
+    # As MLB.com does. Before rounding they are .3724 and .5922, which add up to .965.
     ohtani_2021 = {"AB": 537, "H": 138, "2B": 26, "3B": 8, "HR": 46, "BB": 96, "HBP": 4, "SF": 2}
     written = write(MAIN["batting"], ohtani_2021)
-    assert (written["OBP"], written["SLG"], written["OPS"]) == (".372", ".592", ".965")
+    assert (written["OBP"], written["SLG"], written["OPS"]) == (".372", ".592", ".964")
 
 
 def test_a_count_with_a_gap_is_a_minimum_and_a_rate_that_needs_it_is_left_out():
@@ -154,4 +180,33 @@ def test_every_stat_uses_counts_that_exist():
     Names.used = set()
     for stat in SWINGS:
         stat.write(Counts(Names()))
-    assert {name for x in (60, 100) for name in count_pitch("X", x, 170)} == Names.used
+    assert {name for x in (60, 100) for name in count_pitch("X", x, 170)} == Names.used == set(TYPICAL_SWINGS)
+    for role, names in known.items():
+        Names.used = set()
+        next_milestone(role, Counts(Names()))
+        assert Names.used and names >= Names.used
+
+
+# --- milestones ------------------------------------------------------------------------
+
+
+def test_the_closest_milestone_for_its_size():
+    # 43 of 100 home runs are left, and 200 of 500 hits.
+    assert next_milestone("batting", Counts({"HR": 57, "H": 300})) == Milestone("hits", "300", "500", "200")
+    assert next_milestone("batting", Counts({"HR": 57, "H": 280})) == Milestone("home runs", "57", "100", "43")
+    assert next_milestone("pitching", Counts({"SO": 2950, "W": 201})) == Milestone(
+        "strikeouts", "2,950", "3,000", "50"
+    )
+
+
+def test_a_milestone_that_was_reached_gives_way_to_the_next():
+    assert next_milestone("batting", Counts({"HR": 100})) == Milestone("home runs", "100", "200", "100")
+
+
+@pytest.mark.parametrize("counts, partial", [({}, ()), ({"HR": 0, "H": 0}, ()), ({"HR": 99}, ("HR",))])
+def test_a_count_of_zero_or_with_a_gap_has_no_milestone(counts, partial):
+    assert next_milestone("batting", Counts(counts, frozenset(partial))) is None
+
+
+def test_the_charts():
+    assert [charted(role).name for role in StatRole] == ["OPS", "ERA"]

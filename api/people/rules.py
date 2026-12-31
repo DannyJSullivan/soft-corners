@@ -57,6 +57,17 @@ def squash(text: str) -> str:
     return re.sub(r"[\W_]", "", text)
 
 
+def name_pattern(word: str) -> str:
+    """Finds a name with a word that starts like this one, for Postgres to compare with norm().
+
+    "oneil" also finds O'Neil, "kebryan" Ke'Bryan and "jd" J. D. The word may hold only letters and digits. Each
+    place for a sign is written out, because the index can't help with a sign that may be anywhere.
+    """
+    signs = [f"{word[:n]}[^a-z0-9 ]{word[n:]}" for n in range(1, len(word))]
+    initials = [f"{word[0]}[^a-z0-9]{{1,2}}{word[1]}([^a-z0-9]|$)"] if len(word) == 2 else []
+    return rf"\m({'|'.join([word, *signs, *initials])})"
+
+
 def _similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 

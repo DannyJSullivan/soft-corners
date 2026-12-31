@@ -184,6 +184,11 @@ def owned_versions(request, card: Annotated[list[Id], Query(min_length=1, max_le
     return queries.owned_versions(request.user, card)
 
 
+@router.get("/players/{int:person_id}", response=list[queries.OwnedCard], operation_id="player_cards")
+def player_cards(request, person_id: int):
+    return queries.player_cards(request.user, person_id)
+
+
 @router.get("/lines", response=list[queries.Line], operation_id="owned_lines")
 def owned_lines(request, card: Annotated[Id, Query()]):
     return queries.owned_lines(request.user, card)

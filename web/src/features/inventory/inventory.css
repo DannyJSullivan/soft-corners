@@ -36,15 +36,12 @@
 .totals > * {
   flex: 1 1 110px;
 }
-.totals > .value-chart {
+.totals > .day-chart {
   flex: 3 1 300px;
 }
 .totals-panel {
   margin-top: 24px;
   padding: 24px;
-}
-.totals .figure {
-  font: 700 40px/1.15 'Barlow Condensed', Barlow, sans-serif;
 }
 
 .your-card {
@@ -553,10 +550,10 @@
     grid-template-columns: 1fr 1fr;
     margin-top: 16px;
   }
-  .totals .value-chart {
+  .totals .day-chart {
     grid-column: 1 / -1;
   }
-  .totals .value-chart .plot {
+  .totals .day-chart .plot {
     height: 150px;
   }
   .your-card {

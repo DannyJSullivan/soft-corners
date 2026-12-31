@@ -1,9 +1,17 @@
+import type { ReactNode } from 'react'
+
 import { dayName } from '../../ui/days'
 import type { RoleStats } from './players'
 import { StatTable } from './StatTable'
 
+type Props = {
+  stats: RoleStats
+  /** Comes before the table of seasons, which can be long. */
+  children?: ReactNode
+}
+
 /** Everything about one player’s hitting, or their pitching. */
-export function PlayerStats({ stats }: { stats: RoleStats }) {
+export function PlayerStats({ stats, children }: Props) {
   const { role, last_game, main, swings, advanced, seasons } = stats
   return (
     <>
@@ -28,6 +36,7 @@ export function PlayerStats({ stats }: { stats: RoleStats }) {
           <p className="secondary">HR rate and XBH rate are home runs and extra-base hits per plate appearance.</p>
         )}
       </StatTable>
+      {children}
       <StatTable title="Season by season" stats={seasons} seasons />
     </>
   )

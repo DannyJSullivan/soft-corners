@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 
 from django.contrib.postgres.search import SearchQuery
 from django.db import connection, transaction
-from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Q, QuerySet, Value, When
+from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Q, QuerySet, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower
 
 from catalog.models import (
@@ -60,6 +60,13 @@ def maker_names() -> list[str]:
 
 def published_releases() -> list[Release]:
     return list(Release.objects.filter(status=ReleaseStatus.PUBLISHED).order_by("-year", "name"))
+
+
+def with_cards(people: QuerySet[Person]) -> QuerySet[Person]:
+    """The same people, with how many cards the catalog has of each as `cards`."""
+    of_them = CardPerson.objects.filter(person=OuterRef("pk"), card__cardsearch__isnull=False)
+    counted = of_them.order_by().values("person").annotate(cards=Count("pk")).values("cards")
+    return people.annotate(cards=Coalesce(Subquery(counted), 0))
 
 
 # --- one card --------------------------------------------------------------------------
