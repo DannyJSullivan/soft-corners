@@ -159,8 +159,9 @@ soft-corners/
     pricing/         price sources and saved prices
     inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
+    privacy/         deleting an account, and keeping it deleted
     integrations/    natstat/ (client.py for API v4, interstat.py for game stats, pitches.py for swings)  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters, old seasons and set sheets and match names
+    jobs/            update_stats.py  daily_values.py  backup.py  photos.py  delete_again.py, and the commands that load people, rosters, old seasons and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py, numbers.py and caching.py
   web/src/
     routes/          one file per page, which puts features together
@@ -177,12 +178,13 @@ Every API feature has the same files: `models.py`, `rules.py`, `ports.py`, `serv
 
 A feature can use the ones below it in this list, never the ones above:
 
-1. `importing` and `inventory`, which can’t use each other
-2. `pricing` and `stats`, which can’t use each other
-3. `catalog`
-4. `people`
-5. `accounts`
-6. `shared`
+1. `privacy`, because it reaches everything that a user has
+2. `importing` and `inventory`, which can’t use each other
+3. `pricing` and `stats`, which can’t use each other
+4. `catalog`
+5. `people`
+6. `accounts`
+7. `shared`
 
 Buy and sell signals need stats and prices, and player news needs stats and inventory. Each gets its own folder at the top when it is built.
 
@@ -262,6 +264,10 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | The search for sold listings on eBay | `SoldOnEbay.tsx` in `web/src/ui/` |
 | How the next SKU is suggested | `sku.ts` in `web/src/features/inventory/` |
 | Which API calls are private | `config/tests/test_private.py`. It fails when a new call isn’t on its list. |
+| What goes when an account is deleted, and in which order | `_delete` in `privacy/services.py` |
+| How a deleted account is written down, and which folders have someone’s files | `inventory/rules/photos.py` |
+| Which accounts in an old backup have to be deleted again | `accounts_to_delete_again` in `privacy/queries.py` |
+| What an answer from the API means when it isn’t what was asked for | `read` in `web/src/apiClient.ts`. Sign-in has `problemsIn` in `session.ts`, because allauth gives its reasons by field. |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
 | Colors | One file in `web/src/ui/` |
 
@@ -303,7 +309,7 @@ Every stats run that finds games prints the first two. Neon counts everything it
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. It starts with 10 PM, 1 AM, 4:20 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database. NatStat is asked first, so a run on a day without games doesn’t wake it either.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again. Pitches come after all games of a run, because they are counted in the lines of the games. A problem with pitches therefore never costs a game.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
-- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `tidy_photos` deletes photo files that no card has.
+- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `clearsessions` deletes the sessions that have ended, because each holds the name or email someone signed in with. Then `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search, card and player answers are kept for an hour, so a new release or last night’s stats can take that long to show.
 - **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
@@ -334,6 +340,18 @@ A photo is there to record a card's condition before it is put away. Each physic
 - **Removing.** The files go as soon as the row is gone. If R2 doesn't answer then, `tidy_photos` deletes them a night or two later. It refuses to delete anything when the database has no photos at all, in case that database is new or half restored.
 - **Room.** New photos stop at 8 GB for everyone together, because R2 is free up to 10 GB. Uploads that were never finished don't count toward it, and R2 deletes them after a day.
 - **Without a bucket,** the app works and offers no photos.
+
+## How deleting an account works
+
+Someone deletes their own account on the page `/account`, with their password. An admin's account can't be deleted there, because the site would have nobody to run it.
+
+1. **Rows.** One transaction deletes their sessions and then the user, and the database's own links take everything that points at it. If anything fails, nothing is deleted.
+2. **A note.** The same transaction saves an empty file in the photo bucket, `deleted/`, with the account's number and the time it was made in its name. It holds no name or email, and R2 deletes it after 35 days.
+3. **Photos.** Their files go once the rows are gone. If R2 doesn't answer then, `tidy_photos` deletes them the next night.
+
+- **Backups** still have the account until they are deleted, after 31 days at most. The note outlives them all. After an old backup is put back, `delete_again` reads the notes and deletes those accounts again.
+- **A new table** with something of a user has to be deleted too. A test in `privacy/tests` fails until it has a row to try that with.
+- **Without a bucket,** nothing is written down, so `delete_again` finds nothing.
 
 ## How the CSV file works
 

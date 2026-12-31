@@ -56,6 +56,8 @@ class PhotoStore(Protocol):
 
     def save_photo(self, name: str, body: bytes) -> None: ...
 
+    def save_file(self, name: str, body: bytes) -> None: ...
+
     def move(self, file: StoredFile, name: str) -> None:
         """Fails when the file is no longer the one that was read."""
 

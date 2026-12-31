@@ -1990,6 +1990,20 @@
         "title": "ParallelOption",
         "type": "object"
       },
+      "Password": {
+        "properties": {
+          "password": {
+            "maxLength": 1000,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "Password",
+        "type": "object"
+      },
       "Photo": {
         "properties": {
           "id": {
@@ -4670,6 +4684,33 @@
           }
         },
         "summary": "Get Player"
+      }
+    },
+    "/api/privacy/delete-account": {
+      "post": {
+        "operationId": "delete_account",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Password"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Account"
       }
     },
     "/api/sales": {

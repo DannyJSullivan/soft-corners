@@ -11,6 +11,7 @@ root_packages =
     importing
     inventory
     pricing
+    privacy
     stats
     shared
 include_external_packages = True
@@ -22,6 +23,7 @@ layers =
     config
     jobs
     integrations
+    privacy
     importing | inventory
     pricing | stats
     catalog
@@ -46,6 +48,7 @@ containers =
     importing
     inventory
     pricing
+    privacy
     stats
 
 [importlinter:contract:rules]

@@ -1,7 +1,7 @@
 import './account.css'
 
 import { Link, useRouter } from '@tanstack/react-router'
-import { type ReactNode, useId } from 'react'
+import { type MouseEvent, type ReactNode, useId } from 'react'
 
 import { Computer, Moon, Sun } from '../../ui/icons'
 import { setTheme, type Theme, useTheme } from '../../ui/theme'
@@ -33,28 +33,34 @@ export function AccountMenu({ user }: { user: User | null }) {
         <ThemePicker signedIn={!!user} />
         {user && <GradingFees user={user} />}
         {user ? (
-          <button
-            type="button"
-            onClick={async () => {
-              await signOut()
-              // A new page load, so nothing of theirs stays in memory for the next person.
-              window.location.assign('/')
-            }}
-          >
-            Sign out
-          </button>
+          <>
+            <Link className="button" to="/account" onClick={closeMenu}>
+              Your account
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await signOut()
+                // A new page load, so nothing of theirs stays in memory for the next person.
+                window.location.assign('/')
+              }}
+            >
+              Sign out
+            </button>
+          </>
         ) : (
-          <Link
-            className="button main-button"
-            to="/sign-in"
-            onClick={(event) => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}
-          >
+          <Link className="button main-button" to="/sign-in" onClick={closeMenu}>
             Sign in
           </Link>
         )}
       </div>
     </div>
   )
+}
+
+/** A link inside it doesn't close it by itself. */
+function closeMenu(event: MouseEvent<HTMLElement>) {
+  event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
 }
 
 function GradingFees({ user }: { user: User }) {

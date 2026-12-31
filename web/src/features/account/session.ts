@@ -1,5 +1,5 @@
 import type { components } from '../../api/auth-schema'
-import { apiClient } from '../../apiClient'
+import { apiClient, read } from '../../apiClient'
 import type { Theme } from '../../ui/theme'
 
 export type User = components['schemas']['User']
@@ -49,6 +49,19 @@ export async function signOut() {
   const { response } = await apiClient.DELETE(SESSION)
   // allauth answers 401 here, meaning "you are now signed out".
   if (response.status !== 401) throw new Error(`The API answered ${response.status}`)
+}
+
+/** Every other browser that they are signed in with has to sign in again. */
+export async function changePassword(current_password: string, new_password: string) {
+  const { error, response } = await apiClient.POST('/api/auth/browser/v1/account/password/change', {
+    body: { current_password, new_password },
+  })
+  if (response.status === 401) return { '': ['You are signed out. Sign in, then try again.'] }
+  return problemsIn(response, error)
+}
+
+export async function deleteAccount(password: string) {
+  read(await apiClient.POST('/api/privacy/delete-account', { body: { password } }))
 }
 
 /** Null when it worked. */

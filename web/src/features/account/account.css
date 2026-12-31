@@ -54,6 +54,43 @@
 .account-menu .segments > * {
   flex: 1;
 }
+.account-menu .button:not(.main-button) {
+  color: var(--text); /* the page header makes its links gray */
+}
+
+.account-page {
+  display: grid;
+  gap: 20px;
+  max-width: 600px;
+}
+.account-page > .panel {
+  padding: 22px 24px;
+}
+.account-page dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 20px;
+  margin: 0;
+}
+.account-page dt {
+  color: var(--text-secondary);
+}
+.account-page dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account-page section {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.account-page .panel > form > p {
+  display: grid;
+  gap: 5px;
+}
+.account-page [role='status']:not(:empty) {
+  margin-top: 14px;
+}
 
 @media (max-width: 800px) {
   .account button.with-initial .initial {

@@ -456,7 +456,8 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 - **The card page holds the user’s prices.** Below the card are their copies, what each is worth, and a price record with their estimates, saved sales, and what they paid and sold for. Sold copies have a list of their own. Each version links to eBay’s sold listings.
 - **A phone has a bar along the bottom.** It holds Inventory, Catalog, Players and Account. The phone drawings show an earlier version of it, and leave out the Filters button. Tapping the inventory’s name opens the others.
 - **Adding a card on a phone takes three taps.** Tap a search result, its parallel, then Add. The search stays as it was for the next card. A card with more than 12 versions gets a box to find one.
-- **The Account menu holds the theme, whether grading fees count, and Sign out.** People who are signed out find the theme and Sign in there.
+- **The Account menu holds the theme, whether grading fees count, a link to your account, and Sign out.** People who are signed out find the theme and Sign in there.
+- **The account page shows the username and email.** The password can be changed there, which signs out every other browser, and the account can be deleted. Deleting asks for the password.
 - **Dark mode is the default.** The menu’s sun, moon and computer choose light, dark, or whatever the device is set to, and the choice is saved to the account. The color scheme is steel blue on mid gray, with these values:
 
 | Color | Dark | Light |
