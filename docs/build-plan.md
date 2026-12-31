@@ -183,6 +183,9 @@ The box was fitted again on 12 days of 2026, and these are its numbers. The firs
 ### Step 17. Keep the privacy promises
 
 - **Build:** the features listed in the terms and privacy drafts (a separate doc, to export here before this step), such as downloading your data, deleting your account and limiting how long logs are kept. Add the terms and privacy pages.
+- **Decided: four pull requests.** The first has the account page and deleting an account, the second downloading your data, the third limits on how long logs and old copies are kept, and the fourth the terms and privacy pages.
+- **Decided: the browser makes the download,** with photos straight from R2, so the Pi never holds them. More than 200 MB of photos becomes several ZIP files.
+- **Before the second part is live:** add GET to the CORS policy of the live photo bucket. Without it, the download fails for everyone with a photo.
 - **Done when:** every row in that doc’s table of promises has a test or a setting you can point to, and deleting a test account also removes its photo files.
 
 ### Step 18. Open the site

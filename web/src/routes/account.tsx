@@ -1,8 +1,9 @@
-import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { AccountForm } from '../features/account/AccountForm'
 import { DeleteDialog } from '../features/account/DeleteDialog'
+import { DownloadData } from '../features/account/DownloadData'
 import { changePassword, type User } from '../features/account/session'
 
 export const Route = createFileRoute('/account')({
@@ -28,12 +29,10 @@ function Account() {
         <dd>{email}</dd>
       </dl>
       <NewPassword />
+      <DownloadData />
       <section className="panel" aria-labelledby="delete-account">
         <h2 id="delete-account">Delete account</h2>
-        <p>
-          This deletes your account and everything in it. To keep a list of your cards, export it from your{' '}
-          <Link to="/inventory">inventory</Link> first.
-        </p>
+        <p>This deletes your account and everything in it. To keep a copy, download your data first.</p>
         <button type="button" onClick={() => setDeleting(true)}>
           Delete account…
         </button>

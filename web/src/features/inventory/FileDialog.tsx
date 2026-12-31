@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 
 import { count } from '../../ui/cards'
@@ -22,7 +23,7 @@ export function FileDialog({ first, onClose }: Props) {
           <h3>Export</h3>
           <p>
             A CSV file with every card in all of your inventories, sold ones too. Photos and your price record aren’t
-            in it.
+            in it. <Link to="/account">Your account page</Link> has a download with everything.
           </p>
           <a className="button" {...exportLink()}>
             Download the file

@@ -1,4 +1,5 @@
-"""The CSV file of someone's cards: its columns, how each cell is written, and how it is read back.
+"""The CSV file of someone's cards: its columns, how each cell is written, and how it is read back. Also the columns
+of the other CSV files in the download of someone's data, which are never read back.
 
 People open the file in a spreadsheet, which changes what it takes for a number or a day: 0012345678 becomes
 12345678, and 3-2 becomes March 2. Cells that it would change are written as ="0012345678", which spreadsheets
@@ -7,10 +8,10 @@ show as it is. A file that a spreadsheet saved again no longer has that, so read
 
 import csv
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from io import StringIO
 from uuid import UUID, uuid5
@@ -169,6 +170,9 @@ _WHOLE = _Kind(str, _read_whole)
 _AMOUNT_PAID = _Kind(lambda amount: f"{amount:.2f}", _read_money)
 _DAY = _Kind(date.isoformat, _read_day)
 _ID = _Kind(str, _read_id)
+# These two are never read back.
+_COUNT = _Kind(str, str)
+_MOMENT = _Kind(lambda moment: f"{moment.astimezone(UTC):%Y-%m-%d %H:%M:%S}", str)
 
 # --- columns ---------------------------------------------------------------------------
 
@@ -214,17 +218,84 @@ FILE_COLUMNS = {
 PURCHASE = ("purchased_on", "source", "total_cost")
 
 
-def _cells(card: Mapping[str, object]) -> list[str]:
-    return ["" if card.get(key) is None else column.kind.write(card[key]) for key, column in FILE_COLUMNS.items()]
+_NAMES = ("release", "set", "number", "variation", "parallel", "player")
+SALE_COLUMNS = {
+    **{key: FILE_COLUMNS[key] for key in (*_NAMES, "grader", "grade")},
+    "price": _Column("Sold for", _AMOUNT_PAID),
+    "currency": _Column("Currency"),
+    "as_of": _Column("Sold on", _DAY),
+    "source_url": _Column("Link"),
+}
+INVENTORY_COLUMNS = {
+    "name": FILE_COLUMNS["inventory"],
+    "cards": _Column("Cards", _COUNT),
+    "created_at": _Column("Added (UTC)", _MOMENT),
+}
+VALUE_COLUMNS = {
+    "inventory__name": FILE_COLUMNS["inventory"],
+    "as_of": _Column("Day", _DAY),
+    "market_value": _Column("Value", _AMOUNT_PAID),
+    "cost_basis": _Column("Cost", _AMOUNT_PAID),
+    "priced_items": _Column("Cards with a price", _COUNT),
+    "unpriced_items": _Column("Cards without a price", _COUNT),
+}
+ADDED_COLUMNS = {
+    "what": _Column("Card or purchase"),
+    "permanent_id": _Column("ID", _ID),
+    "created_at": _Column("Added (UTC)", _MOMENT),
+}
+
+_Columns = Mapping[str, _Column]
 
 
-def write_file(cards: Iterable[Mapping[str, object]]) -> str:
+def _cells(row: Mapping[str, object], columns: _Columns = FILE_COLUMNS) -> list[str]:
+    return ["" if row.get(key) is None else column.kind.write(row[key]) for key, column in columns.items()]
+
+
+def _lines(rows: Iterable[Sequence[str]]) -> str:
     file = StringIO(newline="")
-    file.write("\ufeff")  # without it, Excel doesn't read accents
-    rows = csv.writer(file)
-    rows.writerow(column.title for column in FILE_COLUMNS.values())
-    rows.writerows(map(_cells, cards))
+    csv.writer(file).writerows(rows)
     return file.getvalue()
+
+
+def _first_line(columns: _Columns) -> str:
+    # Without the mark in front, Excel doesn't read accents.
+    return "\ufeff" + _lines([[column.title for column in columns.values()]])
+
+
+def write_file(rows: Iterable[Mapping[str, object]], columns: _Columns = FILE_COLUMNS) -> str:
+    return _first_line(columns) + _lines(_cells(row, columns) for row in rows)
+
+
+def write_files(cards: Sequence[Mapping[str, object]]) -> list[str]:
+    """The same file, or several when one would be too large to import. Cards that were bought together stay in one
+    file, because an even share only looks even beside the others."""
+    whole = write_file(cards)
+    if _fits(len(cards), len(whole.encode())):
+        return [whole]
+    lots: dict[object, list[str]] = defaultdict(list)
+    for number, card in enumerate(cards):
+        lots[card["purchase_id"] or number].append(_lines([_cells(card)]))
+    first = _first_line(FILE_COLUMNS)
+    start = len(first.encode())
+    chunks: list[tuple[list[str], int]] = []  # what has to stay together, and its bytes
+    for lot in lots.values():
+        size = sum(len(line.encode()) for line in lot)
+        # A lot that is larger than a whole file has to be split.
+        chunks += [(lot, size)] if _fits(len(lot), start + size) else [([line], len(line.encode())) for line in lot]
+    files: list[list[str]] = [[]]
+    filled = start
+    for chunk, size in chunks:
+        if not _fits(len(files[-1]) + len(chunk), filled + size):
+            files.append([])
+            filled = start
+        files[-1] += chunk
+        filled += size
+    return [first + "".join(lines) for lines in files]
+
+
+def _fits(rows: int, size: int) -> bool:
+    return rows <= MOST_ROWS and size <= MOST_BYTES
 
 
 # --- reading ---------------------------------------------------------------------------

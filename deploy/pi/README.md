@@ -104,13 +104,13 @@ Photos of cards are in an R2 bucket of their own. Browsers send and load them st
 
 1. Make a bucket with the **Standard** storage class, with no public address, no domain and no lock rule. A removed photo has to go at once.
 2. Add a **lifecycle rule** that deletes files starting with `incoming/` after 1 day. Those are uploads that were never finished. Add another that deletes files starting with `deleted/` after 35 days. Each of those stands for a [deleted account](#deleted-accounts), and has to outlive every backup with that account in it.
-3. Add this **CORS policy**, with the address people open. Without it, browsers refuse to send photos:
+3. Add this **CORS policy**, with the address people open. Without it, browsers refuse to send photos, and to read them when someone downloads their data:
 
    ```json
    [
      {
        "AllowedOrigins": ["https://YOUR-PROJECT.vercel.app"],
-       "AllowedMethods": ["PUT"],
+       "AllowedMethods": ["GET", "PUT"],
        "AllowedHeaders": ["content-type"],
        "MaxAgeSeconds": 3600
      }
