@@ -93,6 +93,16 @@ docker compose exec api python manage.py makemigrations --check --dry-run
 docker compose exec web npm run build
 ```
 
+The live site only lets a page load what the Content-Security-Policy in `web/vercel.json` names, and the
+development server doesn't. To try the built pages with it, at the same address:
+
+```sh
+docker compose exec web npm run build
+docker compose stop web
+docker compose run --rm --service-ports web npx vite preview --host 0.0.0.0 --port 5173
+docker compose start web
+```
+
 After changing an API endpoint or a sign-in setting, run `scripts/generate-types` to rebuild `web/src/api`.
 
 ## Read more

@@ -84,6 +84,21 @@ def test_a_wrong_password_is_refused(signed_up):
     assert not browser.is_signed_in()
 
 
+def test_a_closed_account_cannot_sign_in(signed_up):
+    get_user_model().objects.update(is_active=False)
+
+    right, wrong = (
+        Browser().send("POST", "/login", {"username": "DannyS", "password": password})
+        for password in (PASSWORD, "not-the-password")
+    )
+
+    assert not signed_up.is_signed_in()
+    # The web app says that the account is closed when nothing is pending. Only the right password gets that.
+    assert right.status_code == 401
+    assert not any(flow.get("is_pending") for flow in right.json()["data"]["flows"])
+    assert wrong.status_code == 400
+
+
 def test_a_new_password_signs_out_every_other_browser(signed_up):
     new = "another-long-password"
     other = Browser()

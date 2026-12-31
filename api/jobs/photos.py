@@ -28,10 +28,11 @@ def copy_photos(store: PhotoStore, folder: Path, public_key: str, now: datetime)
 
     A photo that left the store stays in the folder for another 30 days, in case that was a mistake.
     """
-    if not public_key:
-        raise BackupFailed("BACKUP_PUBLIC_KEY is not set.")
     if not folder.is_dir():
         raise BackupFailed(f"There is no folder {folder}.")
+    deleted = _delete_old(folder, now)  # first, so that nothing below can stop it
+    if not public_key:
+        raise BackupFailed("BACKUP_PUBLIC_KEY is not set.")
     there, here = set(store.files(KEPT)), _copies(folder, KEPT)
 
     new = 0
@@ -46,15 +47,22 @@ def copy_photos(store: PhotoStore, folder: Path, public_key: str, now: datetime)
         file.parent.mkdir(parents=True, exist_ok=True)
         (folder / f"{name}{END}").replace(file)
         os.utime(file, (now.timestamp(), now.timestamp()))  # the 30 days start now
+    return Copied(new, len(gone), deleted)
 
+
+def _delete_old(folder: Path, now: datetime) -> int:
     old = [
         file
         for name in _copies(folder, REMOVED)
         if datetime.fromtimestamp((file := folder / f"{name}{END}").stat().st_mtime, UTC) < now - KEEP_REMOVED
     ]
-    for file in old:
+    for file in [*old, *folder.rglob("*.part")]:  # those are from a run that was cut off
         file.unlink()
-    return Copied(new, len(gone), len(old))
+    # The folders are named after users, so an empty one would keep the number of a deleted account.
+    for theirs in [*folder.glob(f"{KEPT}/*/"), *folder.glob(f"{REMOVED}/*/")]:
+        if not any(theirs.iterdir()):
+            theirs.rmdir()
+    return len(old)
 
 
 def restore_photos(folder: Path, store: PhotoStore, private_key: str) -> tuple[int, int]:

@@ -19,6 +19,15 @@ def file_names(key: str) -> tuple[str, str]:
     return f"{key}.jpg", f"{key}-small.jpg"
 
 
+_FILE = re.compile(rf"({KEPT}/\d+/[^/?]+?)(?:-small)?\.jpg")
+
+
+def key_in(text: str) -> str | None:
+    """The key of the photo that a file's name or a link to it belongs to, or None."""
+    found = _FILE.search(text)
+    return found and found[1]
+
+
 def upload_keys(user_id: int, upload: str) -> tuple[str, str]:
     """Where an upload waits, and where it is kept. With the user's ID in it, nobody can claim someone else's."""
     waiting, kept = folders_of(user_id)

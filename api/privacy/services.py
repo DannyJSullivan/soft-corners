@@ -15,6 +15,11 @@ from shared.errors import Refused
 def delete_account(user: User, password: str) -> None:
     if not user.check_password(password):
         raise Refused("That isn’t your password.")
+    delete_user(user)
+
+
+def delete_user(user: User) -> None:
+    """Without a password, so only for an admin's command."""
     if user.is_staff:
         raise Refused("An admin’s account can’t be deleted here, because the site would have nobody to run it.")
     _delete(user.pk)

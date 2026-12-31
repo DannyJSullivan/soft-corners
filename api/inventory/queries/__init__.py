@@ -1,4 +1,5 @@
-"""Every read of what people own. Each one looks only at the rows of the user it is given."""
+"""Every read of what people own. Each one looks only at the rows of the user it is given, except the nightly
+totals and an admin's search for a photo."""
 
 from collections import defaultdict
 from collections.abc import Collection
@@ -46,7 +47,7 @@ from inventory.rules import (
     sku_order,
     sku_text,
 )
-from inventory.rules.photos import LONG_SIDE, MOST_BYTES, MOST_PHOTOS, SMALL_SIDE, file_names
+from inventory.rules.photos import LONG_SIDE, MOST_BYTES, MOST_PHOTOS, SMALL_SIDE, file_names, key_in
 from people.models import Team
 from people.queries import norm
 from pricing.queries import newest_sale
@@ -554,6 +555,14 @@ def needed_store() -> PhotoStore:
     if store is None:
         raise Refused("This site doesn’t take photos yet.")
     return store
+
+
+def find_photo(file: str) -> ItemPhoto:
+    """Anyone's photo, by the name of one of its files or a link to it. Only for an admin's command."""
+    photo = ItemPhoto.objects.filter(storage_key=key_in(file)).select_related("item__user").first()
+    if photo is None:
+        raise NotFound("No card has this photo. Give the name of its file, such as photos/12/0a1b2c.jpg.")
+    return photo
 
 
 def get_photos(user: User, item_id: int) -> CardPhotos:

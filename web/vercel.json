@@ -18,6 +18,19 @@
       ]
     },
     {
+      "src": "/(.*)",
+      "transforms": [
+        {
+          "type": "response.headers",
+          "op": "set",
+          "target": { "key": "content-security-policy" },
+          "args": "default-src 'none'; script-src 'self' 'sha256-EAry1+3FY6+18x6FHPyc0mjxA+wovIiwqUb3IWP6T+I='; style-src 'self'; font-src 'self'; img-src 'self' blob: ${PHOTO_ORIGIN}; connect-src 'self' ${PHOTO_ORIGIN}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+          "env": ["PHOTO_ORIGIN"]
+        }
+      ],
+      "continue": true
+    },
+    {
       "src": "/assets/(.*)",
       "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
       "continue": true

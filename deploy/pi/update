@@ -7,16 +7,41 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 readonly REMOTE=ghcr.io/dannyjsullivan/soft-corners-api:prod
 readonly APP=soft-corners-api
+readonly LOG_DAYS=27
 
 stop() { printf '%s\n' "$1" >&2; exit 1; }
 image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
-start() { docker compose up --detach --wait --wait-timeout 120; }
+start() { docker compose up --detach --wait --wait-timeout 120 "$@"; }
+
+# Docker keeps a container's log as long as the container, and deletes the two together. This runs
+# every day, so no log is ever 30 days old.
+delete_old_logs() {
+  local cutoff ids id created
+  cutoff=$(date -u -d "$LOG_DAYS days ago" +%FT%T) || return
+  docker container prune --force --filter label=com.docker.compose.project=soft-corners \
+    --filter "until=$((LOG_DAYS * 24))h" >/dev/null || return
+  ids=$(docker compose ps --quiet) || return
+  for id in $ids; do
+    created=$(docker container inspect --format '{{.Created}}' "$id") || return
+    if [[ $created < $cutoff ]]; then
+      echo "Making the containers again, because their logs are $LOG_DAYS days old"
+      start --force-recreate
+      return
+    fi
+  done
+}
 
 [[ $EUID -eq 0 ]] || stop 'Run this with sudo.'
 
 # Wait for a run that is already going.
 exec 9>.lock
 flock 9
+
+# Only in the hour after the nightly jobs, because making the containers again stops the site for a
+# moment. Before the download, so that one that fails can't stop it.
+if [[ $(date +%H) == 05 ]]; then
+  delete_old_logs || echo 'Some logs that are too old could not be deleted. The reason should be above.' >&2
+fi
 
 docker pull --quiet "$REMOTE" >/dev/null
 new=$(image_id "$REMOTE")

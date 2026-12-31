@@ -6,8 +6,10 @@ After=docker.service network-online.target soft-corners-stats.service soft-corne
 
 [Service]
 Type=oneshot
+# Its lines are kept for 28 days, as journald@soft-corners.conf says.
+LogNamespace=soft-corners
 # install fills in the folder.
 WorkingDirectory=FOLDER
-ExecStart=/usr/bin/docker compose run --rm --no-deps -T backup
-ExecStart=/usr/bin/docker compose run --rm --no-deps -T backup-photos
+# The second also runs when the first failed, and the service still ends as failed.
+ExecStart=/bin/sh -c '/usr/bin/docker compose run --rm --no-deps -T backup; saved=$$?; /usr/bin/docker compose run --rm --no-deps -T backup-photos && exit $$saved'
 TimeoutStartSec=2h
