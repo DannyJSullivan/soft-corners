@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from accounts.models import Role
 from config.api import api
+from config.tests.test_cookies import POLICY
 from conftest import jpeg
 from inventory.models import Inventory, InventoryItem, InventoryValue, ItemPhoto, Purchase
 from pricing.models import PricePoint, PriceSource
@@ -82,6 +83,12 @@ CALLS = {
         "POST", "/sales", {"version_id": "VERSION", "price": 5, "sold_on": "2026-06-14"}, 204, {"body": {"price": -1}}
     ),
     "remove_sale": Call("DELETE", "/sales/SALE"),
+    "get_download": Call("GET", "/privacy/download", stranger=200),
+    "photo_links": Call("GET", "/privacy/download/photos?photo=PHOTO", None, 200, {"path": "/privacy/download/photos"}),
+    # privacy/tests has the right password.
+    "delete_account": Call(
+        "POST", "/privacy/delete-account", {"password": "wrong"}, 409, {"body": {"password": None}}
+    ),
 }
 
 
@@ -159,7 +166,7 @@ def test_a_stranger_cannot_read_or_change_anything(name, send, other_user, user)
     assert owners == before
     user.refresh_from_db()
     assert user.preferences == {}
-    if name in ("owned_versions", "player_cards", "owned_lines", "saved_sales", "get_purchases"):
+    if name in ("owned_versions", "player_cards", "owned_lines", "saved_sales", "get_purchases", "photo_links"):
         assert response.json() == []
 
 
@@ -205,7 +212,9 @@ def test_no_answer_is_ever_kept(name, send, user, other_user):
         assert answers[-1].status_code == 422
 
     assert {answer["Cache-Control"] for answer in answers} == {"private, no-store"}
-    assert answers[0].status_code < 300 or name == "create_inventory"  # Main is taken, so this one is a 409
+    assert {cookie for answer in answers for cookie in answer.cookies} <= POLICY
+    # Main is taken and the password is wrong, so those two are a 409.
+    assert answers[0].status_code < 300 or name in ("create_inventory", "delete_account")
 
 
 def test_a_stranger_cannot_mix_their_own_with_someone_elses(ids, other_user, client):

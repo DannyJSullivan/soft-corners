@@ -159,8 +159,9 @@ soft-corners/
     pricing/         price sources and saved prices
     inventory/       inventories, owned cards, photos, CSV files, daily values
     stats/           game lines, season totals, formulas
+    privacy/         downloading everything about someone, deleting an account, and keeping it deleted
     integrations/    natstat/ (client.py for API v4, interstat.py for game stats, pitches.py for swings)  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters, old seasons and set sheets and match names
+    jobs/            update_stats.py  daily_values.py  backup.py  photos.py  delete_again.py, admin commands to close or delete an account and to remove a photo, and the commands that load people, rosters, old seasons and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py, numbers.py and caching.py
   web/src/
     routes/          one file per page, which puts features together
@@ -177,12 +178,13 @@ Every API feature has the same files: `models.py`, `rules.py`, `ports.py`, `serv
 
 A feature can use the ones below it in this list, never the ones above:
 
-1. `importing` and `inventory`, which can’t use each other
-2. `pricing` and `stats`, which can’t use each other
-3. `catalog`
-4. `people`
-5. `accounts`
-6. `shared`
+1. `privacy`, because it reaches everything that a user has
+2. `importing` and `inventory`, which can’t use each other
+3. `pricing` and `stats`, which can’t use each other
+4. `catalog`
+5. `people`
+6. `accounts`
+7. `shared`
 
 Buy and sell signals need stats and prices, and player news needs stats and inventory. Each gets its own folder at the top when it is built.
 
@@ -247,7 +249,7 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Which saved sale sets a card’s value | `newest_sale` in `pricing/queries.py` |
 | What a card is worth: your estimate first, then that sale | `_valued` in `inventory/queries/`. The page, the totals and the nightly job all use it. |
 | Which day an estimate gets | `settle_estimate` in `inventory/rules/` |
-| The columns of the CSV file, how each cell is written and read, how large a file can be, and which slab numbers look too short | `inventory/rules/csv_file.py`. `csvFiles.ts` in the web app repeats the 4 MB, to refuse a file before it is sent. |
+| The columns of every CSV file, how each cell is written and read, how large a file can be, how a larger one is split, and which slab numbers look too short | `inventory/rules/csv_file.py`. `csvFiles.ts` in the web app repeats the 4 MB, to refuse a file before it is sent. |
 | Which rows of a file are added | `read_cards` in `inventory/queries/csv_files.py`. The preview and the import both use it. |
 | Which card and parallel the names in a file mean | `find_versions` in `catalog/queries.py` |
 | How many photos a card can have, how large they are, where their files go, and what a photo file may hold | `inventory/rules/photos.py`. The web app asks the API for the limits. |
@@ -262,6 +264,19 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | The search for sold listings on eBay | `SoldOnEbay.tsx` in `web/src/ui/` |
 | How the next SKU is suggested | `sku.ts` in `web/src/features/inventory/` |
 | Which API calls are private | `config/tests/test_private.py`. It fails when a new call isn’t on its list. |
+| What the download of someone’s data has | `get_download` in `privacy/queries.py` |
+| What the download leaves out, and why | `EXCEPTIONS` in `privacy/tests/test_download.py`. The test fails when a new column is in neither. |
+| The names of its files, and how many photos go in one ZIP | `privacy/rules.py` |
+| How the ZIP is made, and when a photo is asked for again | `download.ts` in `web/src/features/account/` |
+| What goes when an account is deleted, and in which order | `_delete` in `privacy/services.py` |
+| How a deleted account is written down, and which folders have someone’s files | `inventory/rules/photos.py` |
+| Which accounts in an old backup have to be deleted again | `accounts_to_delete_again` in `privacy/queries.py` |
+| What an answer from the API means when it isn’t what was asked for | `read` in `web/src/apiClient.ts`. Sign-in has `problemsIn` in `session.ts`, because allauth gives its reasons by field. |
+| What a page may load, run and connect to | The Content-Security-Policy in `web/vercel.json`. The build fails when a script in `index.html` isn’t in it, and `vite preview` uses it too. |
+| Which cookies the site sets | `POLICY` in `config/tests/test_cookies.py`. The test fails when there is another one. |
+| How long logs are kept | `LOG_DAYS` in `deploy/pi/update` for the containers, and `deploy/pi/journald@soft-corners.conf` for the nightly jobs |
+| How long copies on the Pi are kept | `jobs/backup.py` for the database, and `jobs/photos.py` for photos |
+| Who a username or email belongs to, for an admin’s command | `find_user` in `accounts/queries.py` |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
 | Colors | One file in `web/src/ui/` |
 
@@ -303,9 +318,9 @@ Every stats run that finds games prints the first two. Neon counts everything it
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. It starts with 10 PM, 1 AM, 4:20 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database. NatStat is asked first, so a run on a day without games doesn’t wake it either.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again. Pitches come after all games of a run, because they are counted in the lines of the games. A problem with pitches therefore never costs a game.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
-- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `tidy_photos` deletes photo files that no card has.
+- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `clearsessions` deletes the sessions that have ended, because each holds the name or email someone signed in with. Then `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search, card and player answers are kept for an hour, so a new release or last night’s stats can take that long to show.
-- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
+- **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. Copies that are too old are deleted first, so a night that fails doesn’t keep them. Only the newest backup stays however old it is. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 
 **Game stats stop at 780 MB.** At 1 GB, Neon refuses every write, also of someone’s own cards. So before each day of games, the job checks the size and stops in time. The raw file is kept, and `rebuild_stats` saves its lines once there is room.
@@ -335,9 +350,59 @@ A photo is there to record a card's condition before it is put away. Each physic
 - **Room.** New photos stop at 8 GB for everyone together, because R2 is free up to 10 GB. Uploads that were never finished don't count toward it, and R2 deletes them after a day.
 - **Without a bucket,** the app works and offers no photos.
 
+## How deleting an account works
+
+Someone deletes their own account on the page `/account`, with their password. An admin's account can't be deleted there, because the site would have nobody to run it.
+
+1. **Rows.** One transaction deletes their sessions and then the user, and the database's own links take everything that points at it. If anything fails, nothing is deleted.
+2. **A note.** The same transaction saves an empty file in the photo bucket, `deleted/`, with the account's number and the time it was made in its name. It holds no name or email, and R2 deletes it after 35 days.
+3. **Photos.** Their files go once the rows are gone. If R2 doesn't answer then, `tidy_photos` deletes them the next night.
+
+- **Backups** still have the account until they are deleted, after 31 days at most. The note outlives them all. After an old backup is put back, `delete_again` reads the notes and deletes those accounts again.
+- **A new table** with something of a user has to be deleted too. A test in `privacy/tests` fails until it has a row to try that with.
+- **Without a bucket,** nothing is written down, so `delete_again` finds nothing.
+
+## How closing an account works
+
+An admin can close someone's account with `close_account`. They are signed out everywhere, and signing in says that the account is closed, but only with the right password. Nothing is deleted, so evidence stays, and `--undo` opens it again. `delete_account` does the same as the person's own button, and `remove_photo` removes one photo of anyone's card. An admin's own account can't be closed or deleted this way.
+
+## How long logs are kept
+
+Nothing that the app writes down is kept for 30 days. Docker keeps a container's log as long as the container, so `update` makes the containers again when they are 27 days old. The nightly jobs write to a journal of their own, which deletes each day after 28 days. The Pi runs other apps too, and none of this changes how long their logs are kept.
+
+## What a page may load
+
+Vercel sends a Content-Security-Policy with every page. The browser then runs only our own scripts, and connects only to our own address and the photo bucket. It refuses everything else, such as a script that someone managed to put into a page, and other sites can't show ours in a frame. The bucket's address comes from `PHOTO_ORIGIN` in Vercel, so it isn't in the repo.
+
+- **A script inside `index.html`** needs its hash in the policy. The build fails without it, and says which one to add.
+- **`docker compose up` doesn't use the policy,** because Vite's own scripts for development would break it. `vite preview` does, as the [README](../README.md#check-it) shows.
+
+## How downloading your data works
+
+The page `/account` has a button that saves everything the site has about someone as a ZIP. The browser makes it, with [client-zip](https://github.com/Touffy/client-zip), so no photo goes through the Pi.
+
+1. **Ask.** One call answers with the text of every file but the photos, and with the list of photos.
+2. **Fetch.** The browser gets the large file of each photo straight from R2, six at a time. It asks the API for 50 links at once, because they stop working after 10 to 15 minutes. The bucket’s CORS policy has to allow GET.
+3. **Save.** Leaving the page before the end stops it, and nothing is saved.
+
+| File | What it has |
+| --- | --- |
+| `cards.csv` | The same file as the export, which can be imported again |
+| `saved-sales.csv`, `daily-values.csv` | The sales they saved, and what each inventory was worth every night |
+| `inventories.csv`, `dates-added.csv` | Every inventory, the empty ones too, and when each card and purchase was added |
+| `account.json` | Username, email addresses, role, settings, and the days they joined and last signed in |
+| `photos/` | Each photo, named after the ID of its card in `cards.csv` |
+| `read-me.txt` | What each file is |
+
+- **Parts.** A phone’s browser keeps the whole ZIP in memory, so one has at most 200 MB of photos. With more, each part gets a button, because browsers stop a page that saves several files by itself. The first part has the other files.
+- **Large collections.** An import takes 20,000 cards and 4 MB. With more, the download has `cards-1.csv`, `cards-2.csv` and so on, and each can be imported. Cards that were bought together stay in one file, because an even share only looks even beside the others.
+- **Photos that don’t arrive.** Each is tried four times. If one still fails, nothing is saved, so nobody keeps a ZIP that lacks photos without knowing. A photo that R2 no longer has is different: the ZIP is saved, and `missing-photos.txt` in it has the name.
+- **A new column** with something of a user has to be in the download too. A test in `privacy/tests` fails until it is, or until its list of exceptions says why not.
+- **How long it takes.** For 20,000 cards with a photo and a saved sale each, the first call took 2.8 seconds on a Mac and sent 12 MB. It hasn’t been measured on the Pi.
+
 ## How the CSV file works
 
-One file holds every card in every inventory, sold ones too, with one row per physical card. Photos, saved sales, the value chart and empty inventories aren't in it.
+One file holds every card in every inventory, sold ones too, with one row per physical card. Photos, saved sales, the value chart and empty inventories aren't in it, but [the download of all your data](#how-downloading-your-data-works) has them.
 
 - **The file survives a spreadsheet.** Slab numbers, SKUs and card numbers are written as `="0012345678"`, which a spreadsheet shows as text and leaves alone. Without that, it drops the zeros in front or turns 3-2 into a day. The import reads them with or without it.
 - **Nothing is added twice.** Every card and purchase has a `permanent_id`, which the file holds. A card that is already here stays as it is, whatever the file says. A row that someone wrote by hand has no ID, so it gets one worked out from what it says. The same file then adds nothing the second time, and two equal rows are two copies.
@@ -345,4 +410,4 @@ One file holds every card in every inventory, sold ones too, with one row per ph
 - **A preview comes first.** It says how many cards are new, which inventories get them and what is wrong with a row. Rows with a problem are left out, and the rest can still be added. The import checks everything again and saves it in one transaction.
 - **Warnings.** A Beckett number with fewer than 10 digits has probably lost its zeros. The card is still added.
 - **Purchases.** Cards with the same purchase ID were bought together. A share that isn't an even split counts as typed.
-- **Limits.** A file can have 4 MB and 20,000 cards, which is below the 4.5 MB that Vercel's own functions take. It names no limit for requests that it passes on to the Pi. An export has no limit, so one with more cards has to be split before it can be imported.
+- **Limits.** A file can have 4 MB and 20,000 cards, which is below the 4.5 MB that Vercel's own functions take. It names no limit for requests that it passes on to the Pi. An export has no limit, so one with more cards has to be split before it can be imported. The download of all your data does that by itself.

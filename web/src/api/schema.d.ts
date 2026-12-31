@@ -508,6 +508,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/delete-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Account */
+        post: operations["delete_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Download */
+        get: operations["get_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/download/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo Links */
+        get: operations["photo_links"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales": {
         parameters: {
             query?: never;
@@ -722,6 +773,32 @@ export interface components {
             unpriced: number;
             /** Value */
             value: string;
+        };
+        /** DataFile */
+        DataFile: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /** Download */
+        Download: {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Links At Once */
+            links_at_once: number;
+            /** Parts */
+            parts: components["schemas"]["DownloadPart"][];
+        };
+        /**
+         * DownloadPart
+         * @description The photos of one ZIP.
+         */
+        DownloadPart: {
+            /** Bytes */
+            bytes: number;
+            /** Photos */
+            photos: components["schemas"]["PhotoFile"][];
         };
         /** FileInventory */
         FileInventory: {
@@ -1111,6 +1188,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Password */
+        Password: {
+            /** Password */
+            password: string;
+        };
         /** Photo */
         Photo: {
             /** Id */
@@ -1120,6 +1202,18 @@ export interface components {
             small_url: string;
             /** Url */
             url: string;
+        };
+        /** PhotoFile */
+        PhotoFile: {
+            /**
+             * Added
+             * Format: date-time
+             */
+            added: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** PhotoLimits */
         PhotoLimits: {
@@ -1131,6 +1225,13 @@ export interface components {
             photos: number;
             /** Small Side */
             small_side: number;
+        };
+        /** PhotoLink */
+        PhotoLink: {
+            /** Id */
+            id: number;
+            /** Url */
+            url: string;
         };
         /**
          * PhotoSide
@@ -2294,6 +2395,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerPage"];
+                };
+            };
+        };
+    };
+    delete_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Password"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Download"];
+                };
+            };
+        };
+    };
+    photo_links: {
+        parameters: {
+            query: {
+                photo: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoLink"][];
                 };
             };
         };

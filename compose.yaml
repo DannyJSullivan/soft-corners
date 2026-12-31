@@ -86,6 +86,8 @@ services:
     build: web
     environment:
       API_URL: http://api:8000
+      # Only `vite preview` uses it. The live site has it in Vercel.
+      PHOTO_ORIGIN: ${R2_ENDPOINT:+$R2_ENDPOINT/$R2_PHOTO_BUCKET/}
     ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
     volumes: ["./web:/app", "/app/node_modules"]
     depends_on:

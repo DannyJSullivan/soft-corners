@@ -1,22 +1,33 @@
 """Everything someone owns as a CSV file, and what importing such a file would do."""
 
 from collections import Counter, defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import BinaryIO
 from uuid import UUID, uuid5
 
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from accounts.models import User
-from catalog.models import GraderGrade
-from catalog.queries import VersionName, find_versions, get_versions
-from inventory.models import Inventory, InventoryItem, Purchase
+from catalog.models import CardVariant, GraderGrade
+from catalog.queries import CardInfo, Version, VersionName, find_versions, get_versions
+from inventory.models import Inventory, InventoryItem, InventoryValue, Purchase
 from inventory.ports import CardFromFile, CardsFromFile
 from inventory.rules import serial_too_high, settle_estimate, sku_taken
-from inventory.rules.csv_file import MOST_BYTES, PURCHASE, FileRow, read_file, slab_warning, write_file
+from inventory.rules.csv_file import (
+    ADDED_COLUMNS,
+    INVENTORY_COLUMNS,
+    MOST_BYTES,
+    PURCHASE,
+    VALUE_COLUMNS,
+    FileRow,
+    read_file,
+    slab_warning,
+    write_file,
+    write_files,
+)
 
 MOST_NOTES = 200  # rows with a problem that a preview lists, and as many with a warning
 
@@ -30,26 +41,67 @@ _SAME = (
 
 def export_cards(user: User) -> str:
     """Every card in every inventory, sold or not, in the order they were added."""
+    return write_file(_all_cards(user))
+
+
+def export_to_import(user: User) -> list[str]:
+    """The same, in as many files as it takes to import each of them."""
+    return write_files(_all_cards(user))
+
+
+def export_inventories(user: User) -> str:
+    """Every inventory, the empty ones too."""
+    inventories = Inventory.objects.filter(user=user).annotate(cards=Count("inventoryitem")).order_by("pk")
+    return write_file(inventories.values(*INVENTORY_COLUMNS), INVENTORY_COLUMNS)
+
+
+def export_values(user: User) -> str:
+    """What each inventory was worth, every night since its first card."""
+    nights = InventoryValue.objects.filter(inventory__user=user).order_by("inventory", "as_of")
+    return write_file(nights.values(*VALUE_COLUMNS), VALUE_COLUMNS)
+
+
+def export_dates(user: User) -> str:
+    """When each card and purchase was added. The file with the cards has their IDs, and the import has no use for
+    the dates."""
+    added = (
+        {"what": what, "permanent_id": permanent_id, "created_at": created_at}
+        for what, model in (("Card", InventoryItem), ("Purchase", Purchase))
+        for permanent_id, created_at in model.objects.filter(user=user)
+        .order_by("pk")
+        .values_list("permanent_id", "created_at")
+    )
+    return write_file(added, ADDED_COLUMNS)
+
+
+def names_of(variant: CardVariant, versions: Mapping[int, tuple[CardInfo, Version]]) -> dict[str, object]:
+    """The words that the import finds a version by, and its players."""
+    return {
+        "release": variant.card.set.release.name,
+        "set": variant.card.set.name,
+        "number": variant.card.number,
+        "variation": variant.card.variation_label,
+        "parallel": variant.parallel.name,
+        "player": versions[variant.pk][0].name,
+    }
+
+
+def _all_cards(user: User) -> list[dict[str, object]]:
     related = ("inventory", "purchase", "grade__grader", "variant__card__set__release", "variant__parallel")
     items = list(InventoryItem.objects.filter(user=user).select_related(*related).order_by("pk"))
     versions = get_versions({item.variant_id for item in items}) if items else {}
-    return write_file(
+    return [
         {
             **{name: getattr(item, name) for name in _SAME},
             "inventory": item.inventory.name,
-            "release": item.variant.card.set.release.name,
-            "set": item.variant.card.set.name,
-            "number": item.variant.card.number,
-            "variation": item.variant.card.variation_label,
-            "parallel": item.variant.parallel.name,
-            "player": versions[item.variant_id][0].name,
+            **names_of(item.variant, versions),
             "grader": item.grade and item.grade.grader.code,
             "grade": item.grade and item.grade.label,
             "purchase_id": item.purchase and item.purchase.permanent_id,
             **{name: getattr(item.purchase, name, None) for name in PURCHASE},
         }
         for item in items
-    )
+    ]
 
 
 # --- importing -------------------------------------------------------------------------

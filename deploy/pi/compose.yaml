@@ -98,7 +98,9 @@ services:
     <<: *app
     profiles: [values]
     restart: "no"
-    command: python manage.py daily_values
+    # The second deletes sessions that have ended. Each has the name or email that someone signed in with.
+    # It also runs when the first failed, and the container still ends as failed.
+    command: sh -c "python manage.py daily_values; saved=$$?; python manage.py clearsessions && exit $$saved"
     environment:
       DATABASE_URL: ${DATABASE_URL:?}
       DJANGO_SECRET_KEY: unused

@@ -456,7 +456,8 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 - **The card page holds the user’s prices.** Below the card are their copies, what each is worth, and a price record with their estimates, saved sales, and what they paid and sold for. Sold copies have a list of their own. Each version links to eBay’s sold listings.
 - **A phone has a bar along the bottom.** It holds Inventory, Catalog, Players and Account. The phone drawings show an earlier version of it, and leave out the Filters button. Tapping the inventory’s name opens the others.
 - **Adding a card on a phone takes three taps.** Tap a search result, its parallel, then Add. The search stays as it was for the next card. A card with more than 12 versions gets a box to find one.
-- **The Account menu holds the theme, whether grading fees count, and Sign out.** People who are signed out find the theme and Sign in there.
+- **The Account menu holds the theme, whether grading fees count, a link to your account, and Sign out.** People who are signed out find the theme and Sign in there.
+- **The account page shows the username and email.** The password can be changed there, which signs out every other browser. Everything the site has about the user can be downloaded as a ZIP, and the account can be deleted. Deleting asks for the password. [How downloading your data works](architecture.md#how-downloading-your-data-works) has the details.
 - **Dark mode is the default.** The menu’s sun, moon and computer choose light, dark, or whatever the device is set to, and the choice is saved to the account. The color scheme is steel blue on mid gray, with these values:
 
 | Color | Dark | Light |
@@ -478,7 +479,7 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 Photos should come early, because scanning and eBay listing both depend on them.
 
 - **Photos.** Built in step 13: a front, a back and close-ups of each card, without location data. [How photos work](architecture.md#how-photos-work) has the details. Finding the card in the photo and cropping to it comes later.
-- **CSV files.** Built in step 13: every card in one file, to keep, to open in a spreadsheet or to import again. [How the CSV file works](architecture.md#how-the-csv-file-works) has the details.
+- **CSV files.** Built in step 13: every card in one file, to keep, to open in a spreadsheet or to import again. The same file is in the download of all your data on the account page, with photos, saved sales and daily values beside it. [How the CSV file works](architecture.md#how-the-csv-file-works) has the details.
 - **Scanning.** Read the year and card number from the back, search the catalog, and ask the user to confirm. Telling parallels apart is the weak spot: CardSight AI marks [its own parallel detection as beta and baseball only](https://github.com/CardSightAI/cardsightai-sdk-node). The app should always ask which parallel it is.
 - **eBay listing.** The user connects their own eBay account, and the app fills in the title, photos, condition and grade. When the card sells, the sale details are filled in on the inventory item.
 - **Player news.** After each stats run, simple rules look for standout games, such as three home runs, ten strikeouts or a first MLB game. Each match becomes a short item on the player page, written from our own numbers. NatStat’s articles are not used. Users who own that player’s cards can choose to be told in the app, and later by email.

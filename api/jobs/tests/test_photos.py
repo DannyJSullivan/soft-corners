@@ -54,6 +54,27 @@ def test_a_removed_photo_stays_for_30_days(full, tmp_path, key):
     assert files(tmp_path) == [f"{TWO}.age"]
 
 
+@pytest.mark.parametrize("broken", ["key", "store"])
+def test_old_copies_are_deleted_even_when_copying_fails(full, tmp_path, key, monkeypatch, broken):
+    copy_photos(full, tmp_path, key[1], NOW)
+    full.delete([ONE])
+    copy_photos(full, tmp_path, key[1], NOW)
+    (tmp_path / "photos/2/cut-off.jpg.part").touch()
+    if broken == "store":
+
+        def no_answer(folder):
+            raise Unavailable("R2 is not answering")
+
+        monkeypatch.setattr(full, "files", no_answer)
+
+    with pytest.raises((BackupFailed, Unavailable)):
+        copy_photos(full, tmp_path, "" if broken == "key" else key[1], NOW + timedelta(days=31))
+
+    assert files(tmp_path) == [f"{TWO}.age"]
+    # Nothing is left with the number of the user whose photo it was.
+    assert not (tmp_path / "photos/1").exists() and not (tmp_path / "removed/1").exists()
+
+
 def test_photos_can_be_put_back_with_the_private_key_only(full, tmp_path, key):
     copy_photos(full, tmp_path, key[1], NOW)
     full.delete([ONE])

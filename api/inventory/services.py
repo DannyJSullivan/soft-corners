@@ -37,6 +37,7 @@ from inventory.rules import (
 )
 from inventory.rules.photos import (
     ALL_PHOTOS,
+    DELETED,
     KEPT,
     LEFT_OVER,
     LONG_SIDE,
@@ -45,6 +46,8 @@ from inventory.rules.photos import (
     NotPlain,
     check_photo,
     file_names,
+    folders_of,
+    owner,
     upload_keys,
 )
 from shared.dates import is_future
@@ -443,6 +446,13 @@ def _drop_photos(photos: QuerySet[ItemPhoto]) -> None:
         transaction.on_commit(lambda: store.delete(names), robust=True)
 
 
+def delete_files_of(user_id: int) -> None:
+    """Every file of someone whose account is gone, also uploads that were never finished."""
+    if store := photo_store():
+        for folder in folders_of(user_id):
+            store.delete(store.files(folder))
+
+
 # --- every night -----------------------------------------------------------------------
 
 
@@ -468,8 +478,18 @@ def tidy_photos(now: datetime) -> int:
     files = store.files(KEPT)
     keys = ItemPhoto.objects.values_list("storage_key", flat=True)
     known = {name for key in keys for name in file_names(key)}
-    left = [name for name, saved_at in files.items() if name not in known and saved_at < now - LEFT_OVER]
+    deleted = {owner(name) for name in store.files(DELETED)}
+    # An old backup can bring an account back. Its files stay until delete_again deletes it.
+    deleted -= set(User.objects.filter(pk__in=deleted).values_list("pk", flat=True))
+    of_deleted = [name for name in files if owner(name) in deleted]
+    store.delete(of_deleted)
+
+    left = [
+        name
+        for name, saved_at in files.items()
+        if name not in known and saved_at < now - LEFT_OVER and owner(name) not in deleted
+    ]
     if left and not known:
         raise Refused(f"The database has no photos, and the photo store has {len(files)} files. Nothing was deleted.")
     store.delete(left)
-    return len(left)
+    return len(of_deleted) + len(left)

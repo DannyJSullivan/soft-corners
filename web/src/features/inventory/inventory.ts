@@ -2,13 +2,12 @@ import { redirect, useRouter } from '@tanstack/react-router'
 import { useCallback } from 'react'
 
 import type { components, operations } from '../../api/schema'
-import { apiClient } from '../../apiClient'
+import { apiClient, read, SignedOut } from '../../apiClient'
 import { reader, withoutEmpty } from '../../searchParams'
 import type { Owned } from '../../ui/cards'
 import { dayName } from '../../ui/days'
 import { money } from '../../ui/money'
 import type { DayValue } from '../../ui/ValueChart'
-import { Problem } from '../../ui/useAction'
 
 type Schemas = components['schemas']
 export type Overview = Schemas['Overview']
@@ -94,21 +93,6 @@ export function purchaseName({ purchased_on, source, total_cost }: Purchase): st
 }
 
 // --- calls -----------------------------------------------------------------------------
-
-class SignedOut extends Problem {
-  constructor() {
-    super('You are signed out. Sign in, then try again.')
-  }
-}
-
-type Answer<T> = { data?: T; error?: unknown; response: Response }
-
-export function read<T>({ data, error, response }: Answer<T>): T {
-  if (response.ok) return data as T
-  if (response.status === 401) throw new SignedOut()
-  if (response.status === 404 || response.status === 409) throw new Problem((error as { detail: string }).detail)
-  throw new Error(`The API answered ${response.status}`)
-}
 
 /** For a page's loader: someone who is signed out goes to the sign-in page. */
 export async function orSignIn<T>(call: Promise<T>): Promise<T> {

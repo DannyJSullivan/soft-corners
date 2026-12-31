@@ -27,7 +27,7 @@ ssh "$pi" "mkdir -p $folder"
 # Only you can read the settings, from the moment the file exists.
 ssh "$pi" "umask 077 && cat >$folder/.env.new && mv $folder/.env.new $folder/.env" <"$settings"
 scp -q "$here/compose.yaml" "$here/update" "$pi:$folder/"
-scp -q "$here"/soft-corners-{update,stats,values,backup}.{service,timer} "$pi:$folder/"
+scp -q "$here"/soft-corners-{update,stats,values,backup}.{service,timer} "$here/journald@soft-corners.conf" "$pi:$folder/"
 
 ssh "$pi" "set -e
   cd $folder
@@ -37,9 +37,12 @@ ssh "$pi" "set -e
   sudo ./update --again
   sed -i \"s|FOLDER|\$PWD|\" soft-corners-{update,stats,values,backup}.service
   sed -i \"s|^OnCalendar=TIMES$|$timers|\" soft-corners-stats.timer
-  sudo chown root:root soft-corners-*.service soft-corners-*.timer
+  sudo chown root:root soft-corners-*.service soft-corners-*.timer journald@soft-corners.conf
   sudo mv soft-corners-*.service soft-corners-*.timer /etc/systemd/system/
+  sudo mv journald@soft-corners.conf /etc/systemd/
   sudo systemctl daemon-reload
+  # Only does something when their journal is already open. Otherwise it reads the file when it opens.
+  sudo systemctl try-restart systemd-journald@soft-corners.service
   sudo systemctl enable --now soft-corners-{update,stats,values,backup}.timer
   # A timer that already runs only takes new times when it starts again.
   sudo systemctl restart soft-corners-stats.timer"

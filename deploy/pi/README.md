@@ -7,10 +7,11 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `env.example` | The live settings to fill in |
 | `install` | Run on your computer. Copies the settings and these files to the Pi, then starts the site |
 | `compose.yaml` | The API and admin containers |
-| `update` | Run by the Pi. Downloads, migrates and restarts |
+| `update` | Run by the Pi. Downloads, migrates and restarts, and deletes [old logs](#logs) |
+| `journald@soft-corners.conf` | How long the lines of the services below are kept |
 | `soft-corners-update.*` | Runs `update` every five minutes |
 | `soft-corners-stats.*` | Saves the newest game stats from NatStat, at the times in `STATS_SCHEDULE` |
-| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes photo files that no card has |
+| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes sessions that have ended and photo files that no card has |
 | `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2, then copies new photos to the Pi |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
@@ -19,9 +20,10 @@ A merge to `prod` updates the app by itself. After changing a file in this folde
 
 The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks with a certain name prefix away from the Pi and the home network.
 
-1. **Vercel.** Make a project from this repo with `web` as its root directory and `prod` as its production branch. Add two environment variables, for Production only:
+1. **Vercel.** Make a project from this repo with `web` as its root directory and `prod` as its production branch. Add three environment variables, for Production only:
    - `API_URL`: the Pi's public address, such as `https://YOUR-PI.YOUR-TAILNET.ts.net:10000`, with no slash at the end
    - `API_SECRET`: a new key from `openssl rand -hex 32`, marked sensitive
+   - `PHOTO_ORIGIN`: the R2 endpoint, the name of the [photo bucket](#the-photo-bucket) and a slash, such as `https://YOUR-ACCOUNT.r2.cloudflarestorage.com/YOUR-BUCKET/`. Browsers load photos from there and nowhere else, so without it no photo works. A change needs a new deployment
 2. **Image.** Merge to `prod`. When the `image` check has finished, open the package on GitHub and make it public, so the Pi can download it without an account. You only do this once.
 3. **Settings.** Copy `env.example` to `.env.prod` in the root of the repo and fill it in. For the backup key, run this and save both lines in your password manager. Only the public one goes in the file:
 
@@ -46,11 +48,11 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
 
 ## Backups
 
-Every night at 4:30, the Pi saves an encrypted copy of the database in its `backups` folder, and deletes copies older than 30 days. It then sends every copy that Cloudflare R2 doesn't have, so a night when R2 can't be reached is made up the next. The Pi can't open the copies, because it only has the public key, and it can't delete the ones in R2, because the bucket locks them. Nothing warns you yet when a backup fails, so look now and then:
+Every night at 4:30, the Pi deletes the copies in its `backups` folder that are older than 30 days, and saves a new encrypted one there. When a night fails, the old ones still go, except the newest. It then sends every copy that Cloudflare R2 doesn't have, so a night when R2 can't be reached is made up the next. The Pi can't open the copies, because it only has the public key, and it can't delete the ones in R2, because the bucket locks them. Nothing warns you yet when a backup fails, so look now and then:
 
 ```sh
-journalctl -u soft-corners-backup       # what happened
-sudo systemctl start soft-corners-backup # make one now
+journalctl --namespace=+soft-corners -u soft-corners-backup # what happened
+sudo systemctl start soft-corners-backup                    # make one now
 ```
 
 To test one, copy it to your computer and open it in a new local database. The script asks for the private key and doesn't save it:
@@ -75,6 +77,17 @@ sudo systemctl start soft-corners-stats.timer
 
 To back up the rows too, add `BACKUP_GAME_ROWS=1` to `.env.prod` and run `install`. With two seasons, the backups then read about 3.2 GB a month from Neon instead of 1.1. Its free plan has 5, and the database stops until the next month when they are used up.
 
+### Deleted accounts
+
+A backup still has the accounts that were deleted after it was made. After you restore one for real, delete them again before anyone can sign in. In the folder on the Pi, with the settings of the new database, the first line lists their numbers and the second deletes them:
+
+```sh
+sudo docker compose run --rm --no-deps -T tidy-photos python manage.py delete_again
+sudo docker compose run --rm --no-deps -T tidy-photos python manage.py delete_again --yes
+```
+
+It finds them in the folder `deleted/` of the live photo bucket. If that bucket is lost too, nothing says which accounts were deleted.
+
 ### The R2 bucket
 
 R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses a few lists and one upload, and a new photo uses four uploads. The backups, the photos and the stats files share the 10 GB, so the app takes no new photos past 8 GB.
@@ -92,14 +105,14 @@ Photos of cards are in an R2 bucket of their own. Browsers send and load them st
 ### The photo bucket
 
 1. Make a bucket with the **Standard** storage class, with no public address, no domain and no lock rule. A removed photo has to go at once.
-2. Add a **lifecycle rule** that deletes files starting with `incoming/` after 1 day. Those are uploads that were never finished.
-3. Add this **CORS policy**, with the address people open. Without it, browsers refuse to send photos:
+2. Add a **lifecycle rule** that deletes files starting with `incoming/` after 1 day. Those are uploads that were never finished. Add another that deletes files starting with `deleted/` after 35 days. Each of those stands for a [deleted account](#deleted-accounts), and has to outlive every backup with that account in it.
+3. Add this **CORS policy**, with the address people open. Without it, browsers refuse to send photos, and to read them when someone downloads their data:
 
    ```json
    [
      {
        "AllowedOrigins": ["https://YOUR-PROJECT.vercel.app"],
-       "AllowedMethods": ["PUT"],
+       "AllowedMethods": ["GET", "PUT"],
        "AllowedHeaders": ["content-type"],
        "MaxAgeSeconds": 3600
      }
@@ -112,7 +125,7 @@ To work on photos on your computer, make another bucket the same way, with `http
 
 ### Copies of the photos
 
-After the nightly backup, the Pi copies every new photo to `backups/photos`, encrypted with the same key. A photo that someone removed stays there for 30 more days, in the folder `removed`. If the database backup fails, the photos wait until the next night. To copy them now, run this in the folder on the Pi:
+After the nightly backup, the Pi copies every new photo to `backups/photos`, encrypted with the same key. A photo that someone removed stays there for 30 more days, in the folder `removed`. The photos are copied even when the database backup fails. To copy them now, run this in the folder on the Pi:
 
 ```sh
 sudo docker compose run --rm --no-deps -T backup-photos
@@ -132,7 +145,7 @@ If the live bucket has lost photos, put them back with the live settings:
 COMPOSE_ENV_FILES=.env.prod scripts/restore-photos backups/photos
 ```
 
-Restore the database first if that was lost too. `tidy_photos` deletes files that no card in the database has.
+Restore the database first if that was lost too, and delete the [deleted accounts](#deleted-accounts) again. `tidy_photos` deletes files that no card in the database has.
 
 ## Game stats
 
@@ -185,6 +198,33 @@ A line that says `Not saved` gives the reason. The answer is in R2, so nothing h
 sudo docker compose run --rm --no-deps -T stats python manage.py rebuild_stats
 ```
 
+## Accounts and photos of other people
+
+Three commands do what the terms allow an admin to do. Run them in the folder on the Pi. The second and third only show what they found until you add `--yes`:
+
+```sh
+sudo docker compose exec api python manage.py close_account NAME
+sudo docker compose exec api python manage.py delete_account NAME
+sudo docker compose exec api python manage.py remove_photo FILE
+```
+
+- `NAME` is a username or an email. `FILE` is the photo's name in the bucket, such as `photos/12/0a1b2c.jpg`, or a link to it.
+- **Closing** signs someone out and keeps them out. It deletes nothing, so evidence stays. Add `--undo` to let them in again.
+- **Deleting** does the same as their own button, and can't be undone.
+- **A removed photo** stays on the Pi for 30 more days, encrypted. To keep one as evidence, close the account instead.
+
+Use `api`, not another service. Sessions are signed with its key, so the others can't find the ones to delete.
+
+## Logs
+
+Nothing that the app writes down is kept for 30 days. The rest of the Pi keeps its own rules.
+
+| Log | Where | How long |
+| --- | --- | --- |
+| What the API and the admin site print | Docker, in the containers | 28 days at most. Between 5 and 6 AM, `update` makes containers again that are 27 days old, which stops the site for a moment. Docker deletes a log with its container. |
+| What the nightly jobs and `update` say | A journal of its own, `soft-corners` | About 29 days, in `journald@soft-corners.conf` |
+| When those services started, ended or failed | The Pi's main journal | As long as the Pi keeps it. It has nothing about anyone. |
+
 ## Check it
 
 | Check | What should happen |
@@ -199,12 +239,14 @@ sudo docker compose run --rm --no-deps -T stats python manage.py rebuild_stats
 | Make a backup, then try to delete it in R2 | It is in the bucket, and Cloudflare refuses to delete it |
 | Add a photo from a phone, copy the address of the picture, and open it 20 minutes later | The photo shows on the card, and the address no longer works |
 | On the Pi: `systemctl list-timers soft-corners-stats.timer` | It shows the next time in `STATS_SCHEDULE` |
+| `curl -sI https://YOUR-PROJECT.vercel.app \| grep -i content-security-policy` | It has the address of the photo bucket, and no `PHOTO_ORIGIN` |
+| On the Pi: `journalctl --namespace=soft-corners -n 5` | It has lines from today |
 | Start the backup, then look in `backups/photos` on the Pi | The photo is there, with a name that ends in `.age` |
 
 ## When something is wrong
 
-On the Pi, `journalctl -u soft-corners-update` shows each update, and `sudo docker compose logs` in the folder shows the app. An update that fails is not tried again until there is a new image. To try the same one again, run `sudo ./update --again`.
+On the Pi, `journalctl --namespace=+soft-corners -u soft-corners-update` shows each update, and `sudo docker compose logs` in the folder shows the app. An update that fails is not tried again until there is a new image. To try the same one again, run `sudo ./update --again`.
 
-`journalctl -u soft-corners-stats` shows what each stats run saved. If more than one day was missed, load those days with `--since` and `--until`, as for a [whole season](#load-a-whole-season).
+`journalctl --namespace=+soft-corners -u soft-corners-stats` shows what each stats run saved. If more than one day was missed, load those days with `--since` and `--until`, as for a [whole season](#load-a-whole-season).
 
-`journalctl -u soft-corners-values` shows the nightly totals and how many photo files were deleted. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.
+`journalctl --namespace=+soft-corners -u soft-corners-values` shows the nightly totals and how many photo files were deleted. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.
