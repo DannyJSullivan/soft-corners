@@ -8,6 +8,7 @@ from accounts.api import router as accounts_router
 from catalog.api import router as catalog_router
 from inventory.api import router as inventory_router
 from pricing.api import router as pricing_router
+from privacy.api import router as privacy_router
 from shared.errors import NotFound, Refused, Unavailable
 from stats.api import router as stats_router
 
@@ -19,6 +20,7 @@ api.add_router("/account", accounts_router)
 api.add_router("/catalog", catalog_router)
 api.add_router("/inventory", inventory_router)
 api.add_router("/players", stats_router)
+api.add_router("/privacy", privacy_router)
 api.add_router("/sales", pricing_router)
 
 

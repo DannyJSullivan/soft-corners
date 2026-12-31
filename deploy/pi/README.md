@@ -10,7 +10,7 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `update` | Run by the Pi. Downloads, migrates and restarts |
 | `soft-corners-update.*` | Runs `update` every five minutes |
 | `soft-corners-stats.*` | Saves the newest game stats from NatStat, at the times in `STATS_SCHEDULE` |
-| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes photo files that no card has |
+| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes sessions that have ended and photo files that no card has |
 | `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2, then copies new photos to the Pi |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
@@ -75,6 +75,17 @@ sudo systemctl start soft-corners-stats.timer
 
 To back up the rows too, add `BACKUP_GAME_ROWS=1` to `.env.prod` and run `install`. With two seasons, the backups then read about 3.2 GB a month from Neon instead of 1.1. Its free plan has 5, and the database stops until the next month when they are used up.
 
+### Deleted accounts
+
+A backup still has the accounts that were deleted after it was made. After you restore one for real, delete them again before anyone can sign in. In the folder on the Pi, with the settings of the new database, the first line lists their numbers and the second deletes them:
+
+```sh
+sudo docker compose run --rm --no-deps -T tidy-photos python manage.py delete_again
+sudo docker compose run --rm --no-deps -T tidy-photos python manage.py delete_again --yes
+```
+
+It finds them in the folder `deleted/` of the live photo bucket. If that bucket is lost too, nothing says which accounts were deleted.
+
 ### The R2 bucket
 
 R2 needs a payment method, even when everything fits in [what is free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million uploads and lists, and 10 million downloads, all in Standard storage. A night uses a few lists and one upload, and a new photo uses four uploads. The backups, the photos and the stats files share the 10 GB, so the app takes no new photos past 8 GB.
@@ -92,7 +103,7 @@ Photos of cards are in an R2 bucket of their own. Browsers send and load them st
 ### The photo bucket
 
 1. Make a bucket with the **Standard** storage class, with no public address, no domain and no lock rule. A removed photo has to go at once.
-2. Add a **lifecycle rule** that deletes files starting with `incoming/` after 1 day. Those are uploads that were never finished.
+2. Add a **lifecycle rule** that deletes files starting with `incoming/` after 1 day. Those are uploads that were never finished. Add another that deletes files starting with `deleted/` after 35 days. Each of those stands for a [deleted account](#deleted-accounts), and has to outlive every backup with that account in it.
 3. Add this **CORS policy**, with the address people open. Without it, browsers refuse to send photos:
 
    ```json
@@ -132,7 +143,7 @@ If the live bucket has lost photos, put them back with the live settings:
 COMPOSE_ENV_FILES=.env.prod scripts/restore-photos backups/photos
 ```
 
-Restore the database first if that was lost too. `tidy_photos` deletes files that no card in the database has.
+Restore the database first if that was lost too, and delete the [deleted accounts](#deleted-accounts) again. `tidy_photos` deletes files that no card in the database has.
 
 ## Game stats
 

@@ -11,27 +11,34 @@ export type Field = {
 
 type Props = {
   title: string
+  /** For a form that is a part of a page. Otherwise its title is the page's own. */
+  part?: boolean
   fields: Field[]
   /** Returns null when it worked. */
   submit: (values: Record<string, string>) => Promise<Problems | null>
   onDone: () => Promise<void>
 }
 
-/** The sign-in and sign-up forms are the same apart from their fields. */
-export function AccountForm({ title, fields, submit, onDone }: Props) {
+/** The forms that sign someone in or up, or change their password. Only their fields differ. */
+export function AccountForm({ title, part, fields, submit, onDone }: Props) {
   const [problems, setProblems] = useState<Problems>({})
   const [busy, setBusy] = useState(false)
+  const Heading = part ? 'h2' : 'h1'
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const typed = new FormData(form)
     setBusy(true)
     try {
       const found = await submit(
-        Object.fromEntries(fields.map(({ name }) => [name, String(form.get(name))])),
+        Object.fromEntries(fields.map(({ name }) => [name, String(typed.get(name))])),
       )
       setProblems(found ?? {})
-      if (!found) await onDone()
+      if (!found) {
+        await onDone()
+        form.reset()
+      }
     } catch {
       setProblems({ '': ['The API is not answering.'] })
     } finally {
@@ -45,7 +52,7 @@ export function AccountForm({ title, fields, submit, onDone }: Props) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <h1>{title}</h1>
+      <Heading>{title}</Heading>
       {general.length > 0 && <p role="alert">{general.join(' ')}</p>}
       {fields.map(({ name, label, type = 'text', autoComplete }) => (
         <p key={name}>

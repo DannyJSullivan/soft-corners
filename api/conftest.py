@@ -45,6 +45,9 @@ class FakeStore:
     def save_photo(self, name, body):
         self.put(name, body)
 
+    def save_file(self, name, body):
+        self.put(name, body)
+
     def upload_link(self, name, size):
         return f"https://store.example/{name}?size={size}"
 

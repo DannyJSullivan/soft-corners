@@ -1,8 +1,7 @@
 import type { components } from '../../api/schema'
-import { apiClient } from '../../apiClient'
+import { apiClient, read } from '../../apiClient'
 import { today } from '../../ui/days'
 import { Problem } from '../../ui/useAction'
-import { read } from './inventory'
 
 type Schemas = components['schemas']
 export type ImportPreview = Schemas['ImportPreview']

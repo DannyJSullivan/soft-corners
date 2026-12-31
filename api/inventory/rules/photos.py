@@ -1,7 +1,7 @@
 """How many photos a card can have, how large they are, and what a photo file may hold."""
 
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 MOST_PHOTOS = 10  # of one card
 LONG_SIDE = 2000  # pixels, so a soft corner can still be seen
@@ -11,6 +11,7 @@ ALL_PHOTOS = 8_000_000_000  # bytes of everyone together. R2 has 10 GB for free,
 LEFT_OVER = timedelta(days=1)  # a file without a photo is this old before it is deleted
 
 INCOMING, KEPT = "incoming", "photos"  # folders. R2 deletes what is still in the first one after a day.
+DELETED = "deleted"  # a folder with an empty file for each deleted account. R2 keeps those for 35 days.
 
 
 def file_names(key: str) -> tuple[str, str]:
@@ -20,7 +21,22 @@ def file_names(key: str) -> tuple[str, str]:
 
 def upload_keys(user_id: int, upload: str) -> tuple[str, str]:
     """Where an upload waits, and where it is kept. With the user's ID in it, nobody can claim someone else's."""
-    return f"{INCOMING}/{user_id}/{upload}", f"{KEPT}/{user_id}/{upload}"
+    waiting, kept = folders_of(user_id)
+    return f"{waiting}/{upload}", f"{kept}/{upload}"
+
+
+def folders_of(user_id: int) -> tuple[str, str]:
+    return f"{INCOMING}/{user_id}", f"{KEPT}/{user_id}"
+
+
+def deleted_name(user_id: int, created_at: datetime) -> str:
+    """The file that says an account was deleted. It outlives the database, in case an old backup is put back."""
+    return f"{DELETED}/{user_id}/{created_at.astimezone(UTC):%Y%m%dT%H%M%S%f}"
+
+
+def owner(name: str) -> int:
+    """The user that a file in any of these folders belongs to, or belonged to."""
+    return int(name.split("/")[1])
 
 
 class NotPlain(ValueError):
