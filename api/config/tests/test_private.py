@@ -19,7 +19,7 @@ from pricing.models import PricePoint, PriceSource
 
 pytestmark = pytest.mark.django_db
 
-PUBLIC = {"hello", "search_cards", "filter_options", "list_graders", "get_card"}
+PUBLIC = {"hello", "search_cards", "filter_options", "list_graders", "get_card", "get_player", "search_players"}
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,7 @@ CALLS = {
     "preview_import": Call("POST", "/inventory/import/preview", None, 200, {"file": None}, CARDS),
     "import_cards": Call("POST", "/inventory/import", None, 200, {"file": None}, CARDS),
     "owned_versions": Call("GET", "/inventory/owned?card=CARD", None, 200, {"path": "/inventory/owned"}),
+    "player_cards": Call("GET", "/inventory/players/PERSON", stranger=200),
     "rename_inventory": Call("PATCH", "/inventory/INVENTORY", {"name": "Mine"}, bad={"body": {}}),
     "delete_inventory": Call("DELETE", "/inventory/EMPTY"),
     "get_inventory": Call("GET", "/inventory/INVENTORY/items", bad={"path": "/inventory/INVENTORY/items?page=0"}),
@@ -103,7 +104,8 @@ def ids(user, versions, store):
     photo = ItemPhoto.objects.create(item=item, side="back", storage_key=f"photos/{user.pk}/secret", size=9)
     store.put(f"incoming/{user.pk}/{UPLOAD}.jpg", jpeg())
     store.put(f"incoming/{user.pk}/{UPLOAD}-small.jpg", jpeg(480, 360))
-    return {"PHOTO": photo.pk, "SALE": sale.pk, "PURCHASE": purchase.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id}
+    return {"PHOTO": photo.pk, "SALE": sale.pk, "PURCHASE": purchase.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id,
+            "PERSON": item.variant.card.cardperson_set.get().person_id}
 
 
 @pytest.fixture
@@ -157,7 +159,7 @@ def test_a_stranger_cannot_read_or_change_anything(name, send, other_user, user)
     assert owners == before
     user.refresh_from_db()
     assert user.preferences == {}
-    if name in ("owned_versions", "owned_lines", "saved_sales", "get_purchases"):
+    if name in ("owned_versions", "player_cards", "owned_lines", "saved_sales", "get_purchases"):
         assert response.json() == []
 
 

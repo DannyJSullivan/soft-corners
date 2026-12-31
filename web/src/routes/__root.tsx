@@ -2,7 +2,7 @@ import { createRootRoute, HeadContent, Link, Outlet } from '@tanstack/react-rout
 
 import { AccountMenu } from '../features/account/AccountMenu'
 import { getUser } from '../features/account/session'
-import { SearchBox } from '../features/catalog/SearchBox'
+import { CardSearch } from '../features/catalog/CardSearch'
 import { isTheme, setTheme } from '../ui/theme'
 
 export const Route = createRootRoute({
@@ -42,8 +42,11 @@ function Page() {
           <Link to="/catalog" activeOptions={{ includeSearch: false }}>
             Catalog
           </Link>
+          <Link to="/players" activeOptions={{ includeSearch: false }}>
+            Players
+          </Link>
         </nav>
-        <SearchBox />
+        <CardSearch />
         <AccountMenu user={user} />
       </header>
       <Outlet />

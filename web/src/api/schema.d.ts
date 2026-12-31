@@ -369,6 +369,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/players/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Player Cards */
+        get: operations["player_cards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/purchases": {
         parameters: {
             query?: never;
@@ -449,6 +466,40 @@ export interface paths {
         };
         /** Daily Values */
         get: operations["daily_values"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Players */
+        get: operations["search_players"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/players/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Player */
+        get: operations["get_player"];
         put?: never;
         post?: never;
         delete?: never;
@@ -596,6 +647,16 @@ export interface components {
             /** Value Override On */
             value_override_on?: string | null;
         };
+        /** ChartPoint */
+        ChartPoint: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Value */
+            value: string;
+        };
         /**
          * Choice
          * @description One checkbox, and how many results it would give.
@@ -681,6 +742,36 @@ export interface components {
             releases: components["schemas"]["ReleaseOption"][];
             /** Teams */
             teams: components["schemas"]["Option"][];
+        };
+        /** FoundPlayer */
+        FoundPlayer: {
+            /** Birth Date */
+            birth_date: string | null;
+            /** Cards */
+            cards: number;
+            /** First Year */
+            first_year: number | null;
+            /** Id */
+            id: number;
+            /** Last Season */
+            last_season: number | null;
+            /** Last Year */
+            last_year: number | null;
+            /** Name */
+            name: string;
+            /** Teams */
+            teams: string[];
+        };
+        /** FoundPlayers */
+        FoundPlayers: {
+            /** Count */
+            count: number;
+            /** Nearest */
+            nearest: boolean;
+            /** Page Count */
+            page_count: number;
+            /** Players */
+            players: components["schemas"]["FoundPlayer"][];
         };
         /** GraderOption */
         GraderOption: {
@@ -916,6 +1007,17 @@ export interface components {
             /** Without Profit */
             without_profit: number;
         };
+        /** Milestone */
+        Milestone: {
+            /** Count */
+            count: string;
+            /** Goal */
+            goal: string;
+            /** Left */
+            left: string;
+            /** Name */
+            name: string;
+        };
         /** NewCopies */
         NewCopies: {
             condition?: components["schemas"]["Condition"] | null;
@@ -981,6 +1083,13 @@ export interface components {
             places: string[];
             /** Takes Photos */
             takes_photos: boolean;
+        };
+        /** OwnedCard */
+        OwnedCard: {
+            card: components["schemas"]["CardInfo"];
+            /** Copies */
+            copies: number;
+            version: components["schemas"]["Version"];
         };
         /** OwnedVersion */
         OwnedVersion: {
@@ -1049,6 +1158,31 @@ export interface components {
             upload: string;
             /** Url */
             url: string;
+        };
+        /** PlayerPage */
+        PlayerPage: {
+            /** Birth Date */
+            birth_date: string | null;
+            /** Id */
+            id: number;
+            /** Last Season */
+            last_season: number | null;
+            /** Name */
+            name: string;
+            /** Roles */
+            roles: components["schemas"]["RoleStats"][];
+            /** Teams */
+            teams: string[];
+        };
+        /** PlayerSearch */
+        PlayerSearch: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /** Q */
+            q: string;
         };
         /**
          * PrintRun
@@ -1133,6 +1267,18 @@ export interface components {
             name: string;
             /** Sets */
             sets: components["schemas"]["Option"][];
+        };
+        /** RoleStats */
+        RoleStats: {
+            advanced: components["schemas"]["StatTable"];
+            chart: components["schemas"]["SeasonChart"] | null;
+            /** Last Game */
+            last_game: string | null;
+            main: components["schemas"]["StatTable"];
+            milestone: components["schemas"]["Milestone"] | null;
+            role: components["schemas"]["StatRole"];
+            seasons: components["schemas"]["StatTable"];
+            swings: components["schemas"]["StatTable"] | null;
         };
         /** RowNote */
         RowNote: {
@@ -1239,6 +1385,24 @@ export interface components {
             version_count: number;
         };
         /**
+         * SeasonChart
+         * @description One number through a season, each time for the last few days.
+         */
+        SeasonChart: {
+            /** Days */
+            days: number;
+            /** Level */
+            level: string;
+            /** Points */
+            points: components["schemas"]["ChartPoint"][];
+            /** Season */
+            season: number;
+            /** Season Value */
+            season_value: string | null;
+            /** Stat */
+            stat: string;
+        };
+        /**
          * SetKind
          * @enum {string}
          */
@@ -1268,6 +1432,49 @@ export interface components {
              * Format: date
              */
             sold_on: string;
+        };
+        /** StatColumn */
+        StatColumn: {
+            /** Meaning */
+            meaning: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * StatRole
+         * @enum {string}
+         */
+        StatRole: "batting" | "pitching";
+        /** StatRow */
+        StatRow: {
+            /**
+             * Level
+             * @default
+             */
+            level: string;
+            /** Name */
+            name: string;
+            /**
+             * Part
+             * @default false
+             */
+            part: boolean;
+            /**
+             * Team
+             * @default
+             */
+            team: string;
+            /** Values */
+            values: (string | null)[];
+        };
+        /** StatTable */
+        StatTable: {
+            /** Columns */
+            columns: components["schemas"]["StatColumn"][];
+            /** Gaps */
+            gaps: boolean;
+            /** Rows */
+            rows: components["schemas"]["StatRow"][];
         };
         /**
          * Theme
@@ -1834,6 +2041,28 @@ export interface operations {
             };
         };
     };
+    player_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedCard"][];
+                };
+            };
+        };
+    };
     get_purchases: {
         parameters: {
             query?: never;
@@ -2020,6 +2249,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailyValue"][];
+                };
+            };
+        };
+    };
+    search_players: {
+        parameters: {
+            query: {
+                q: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundPlayers"];
+                };
+            };
+        };
+    };
+    get_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerPage"];
                 };
             };
         };

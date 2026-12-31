@@ -170,6 +170,12 @@ The box was fitted again on 12 days of 2026, and these are its numbers. The firs
 ### Step 16. Build player pages
 
 - **Build:** the player page from the screens, with the main stats, swing decisions, advanced stats, season by season table and your cards of that player. Show the credit lines for Retrosheet and the Chadwick register.
+- **Decided: two pull requests.** The first has the stats and the links to the page. The second has a Players tab with a search by name, your cards of the player, the next milestone and a chart of the season in which each point covers 30 days.
+- **Decided: a dash when a count has a gap,** also for a career. [Issue 78](https://github.com/DannyJSullivan/soft-corners/issues/78) is for doing better later.
+- **Decided: what waits.** [wOBA](https://github.com/DannyJSullivan/soft-corners/issues/79) and [catcher’s interference](https://github.com/DannyJSullivan/soft-corners/issues/80) have their own issues. NatStat’s season rating is left out.
+- **Decided: OPS adds the rounded OBP and SLG,** as MLB.com does.
+- **Decided: the chart shows ERA for pitchers.** FIP and ERA+ need counts and constants that aren’t stored, so they come later.
+- **Decided: the player’s position isn’t shown,** because it isn’t stored.
 - **Done when:** five players’ season lines match MLB.com, including one pitcher and one player traded during the season.
 
 ## Stage 5: Launch

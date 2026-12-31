@@ -4,9 +4,9 @@ import { createFileRoute, getRouteApi, Link, notFound, useRouterState } from '@t
 import { useState } from 'react'
 
 import { countFilters, getOptions, readSearch, type Search, searchCards } from '../features/catalog/catalog'
+import { CardSearch } from '../features/catalog/CardSearch'
 import { ResultList } from '../features/catalog/ResultList'
 import { ResultRow } from '../features/catalog/ResultRow'
-import { SearchBox } from '../features/catalog/SearchBox'
 import { SearchFilters } from '../features/catalog/SearchFilters'
 import { useAdding } from '../features/inventory/useAdding'
 import { count } from '../ui/cards'
@@ -61,13 +61,18 @@ function Catalog() {
 
   return (
     <main>
-      {phone && <SearchBox />}
+      {phone && <CardSearch />}
       <div className="catalog-head">
         <div>
           <h1>{heading}</h1>
           <p className="secondary">
             {count(results.card_count, 'card')} and {count(results.version_count, 'version')}
           </p>
+          {results.player && (
+            <Link to="/players/$personId" params={{ personId: String(search.player) }}>
+              {results.player} stats
+            </Link>
+          )}
         </div>
         {phone && (
           <button type="button" onClick={() => setFiltering(true)}>

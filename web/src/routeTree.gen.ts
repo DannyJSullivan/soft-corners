@@ -17,6 +17,8 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as CardsCardIdRouteImport } from './routes/cards.$cardId'
 import { Route as InventoryIndexRouteImport } from './routes/inventory.index'
 import { Route as InventoryInventoryIdRouteImport } from './routes/inventory.$inventoryId'
+import { Route as PlayersIndexRouteImport } from './routes/players.index'
+import { Route as PlayersPersonIdRouteImport } from './routes/players.$personId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +60,16 @@ const InventoryInventoryIdRoute = InventoryInventoryIdRouteImport.update({
   path: '/$inventoryId',
   getParentRoute: () => InventoryRoute,
 } as any)
+const PlayersIndexRoute = PlayersIndexRouteImport.update({
+  id: '/players/',
+  path: '/players/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayersPersonIdRoute = PlayersPersonIdRouteImport.update({
+  id: '/players/$personId',
+  path: '/players/$personId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -67,7 +79,9 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof SignUpRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
+  '/players/$personId': typeof PlayersPersonIdRoute
   '/inventory/': typeof InventoryIndexRoute
+  '/players/': typeof PlayersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -76,7 +90,9 @@ export interface FileRoutesByTo {
   '/sign-up': typeof SignUpRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
+  '/players/$personId': typeof PlayersPersonIdRoute
   '/inventory': typeof InventoryIndexRoute
+  '/players': typeof PlayersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -87,7 +103,9 @@ export interface FileRoutesById {
   '/sign-up': typeof SignUpRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
+  '/players/$personId': typeof PlayersPersonIdRoute
   '/inventory/': typeof InventoryIndexRoute
+  '/players/': typeof PlayersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -99,7 +117,9 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
+    | '/players/$personId'
     | '/inventory/'
+    | '/players/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -108,7 +128,9 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
+    | '/players/$personId'
     | '/inventory'
+    | '/players'
   id:
     | '__root__'
     | '/'
@@ -118,7 +140,9 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
+    | '/players/$personId'
     | '/inventory/'
+    | '/players/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -128,6 +152,8 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   CardsCardIdRoute: typeof CardsCardIdRoute
+  PlayersPersonIdRoute: typeof PlayersPersonIdRoute
+  PlayersIndexRoute: typeof PlayersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -188,6 +214,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryInventoryIdRouteImport
       parentRoute: typeof InventoryRoute
     }
+    '/players/': {
+      id: '/players/'
+      path: '/players'
+      fullPath: '/players/'
+      preLoaderRoute: typeof PlayersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/players/$personId': {
+      id: '/players/$personId'
+      path: '/players/$personId'
+      fullPath: '/players/$personId'
+      preLoaderRoute: typeof PlayersPersonIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -212,6 +252,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   CardsCardIdRoute: CardsCardIdRoute,
+  PlayersPersonIdRoute: PlayersPersonIdRoute,
+  PlayersIndexRoute: PlayersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,7 @@
 import '../features/catalog/catalog.css'
 
 import { createFileRoute, getRouteApi, Link, notFound } from '@tanstack/react-router'
+import { Fragment } from 'react'
 
 import { getCard } from '../features/catalog/catalog'
 import { Marks } from '../features/catalog/Marks'
@@ -31,11 +32,16 @@ function CardPage() {
   const { versions } = card
   return (
     <main>
-      <nav className="card-links" aria-label="More cards">
-        {card.players.map((player) => (
-          <Link key={player.id} to="/catalog" search={{ player: player.id }}>
-            {player.name} cards
-          </Link>
+      <nav className="page-links" aria-label="More cards">
+        {card.players.map(({ id, name }) => (
+          <Fragment key={id}>
+            <Link to="/players/$personId" params={{ personId: String(id) }}>
+              {name} stats
+            </Link>
+            <Link to="/catalog" search={{ player: id }}>
+              {name} cards
+            </Link>
+          </Fragment>
         ))}
         <Link to="/catalog" search={{ release: card.release_id }}>
           {card.release_name}

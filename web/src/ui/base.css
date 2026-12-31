@@ -134,7 +134,7 @@ button:disabled {
   margin-left: -1px;
 }
 .segments > [aria-pressed='true'],
-.segments > [aria-current='true'] {
+.segments > [aria-current='page'] {
   border-color: var(--text);
   background: var(--text);
   color: var(--page);
@@ -228,6 +228,13 @@ main form > p {
   margin-top: 20px;
 }
 
+/* Links to related pages, above the title. */
+.page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
 /* For a screen reader, where a drawing shows the same thing. */
 .only-read-aloud {
   position: absolute;
@@ -237,42 +244,69 @@ main form > p {
   clip-path: inset(50%);
 }
 
-/* --- value over time: ui/ValueChart.tsx --- */
+/* --- large numbers: ui/Figure.tsx --- */
 
-.value-chart {
+.figure {
+  font: 700 40px/1.15 'Barlow Condensed', Barlow, sans-serif;
+}
+
+/* --- a number over time: ui/DayChart.tsx --- */
+
+.day-chart {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 10px;
   min-width: 0;
 }
-.value-chart .plot {
+.day-chart[data-scale] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+/* The highest number is level with the top of the plot, and the lowest with the bottom. */
+.day-chart .scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-block: -0.75em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.day-chart .plot {
   position: relative;
   height: 100px;
   border-bottom: 1px solid var(--divider);
   cursor: crosshair;
   touch-action: pan-y;
 }
-.value-chart svg {
+.day-chart svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-.value-chart .fill {
+.day-chart .fill {
   fill: var(--selected);
 }
-.value-chart .line {
+.day-chart .line {
   fill: none;
   stroke: var(--accent);
   stroke-width: 2;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
-.value-chart .crosshair {
+.day-chart .compare {
+  position: absolute;
+  inset-inline: 0;
+  margin-bottom: -1px;
+  border-top: 2px dashed var(--text-secondary);
+}
+.day-chart .crosshair {
   position: absolute;
   inset-block: 0;
   width: 1px;
   background: var(--text-secondary);
 }
-.value-chart .dot {
+.day-chart .dot {
   position: absolute;
   width: 12px;
   height: 12px;
@@ -281,13 +315,13 @@ main form > p {
   border-radius: 50%;
   background: var(--accent);
 }
-.value-chart .readout {
+.day-chart .readout {
   display: flex;
+  grid-column: -2; /* below the plot */
   justify-content: space-between;
   gap: 12px;
-  margin-top: 8px;
 }
-.value-chart .readout strong {
+.day-chart .readout strong {
   color: var(--text);
 }
 

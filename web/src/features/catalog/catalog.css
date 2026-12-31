@@ -80,12 +80,6 @@
   margin: 6px 0;
   font-size: 18px;
 }
-.card-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-}
-
 .result-list {
   display: grid;
   gap: 8px;

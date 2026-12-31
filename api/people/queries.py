@@ -1,15 +1,28 @@
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 
-from django.db import connection
-from django.db.models import Expression, Func, Q
+from django.contrib.postgres.search import TrigramWordSimilarity
+from django.db import connection, transaction
+from django.db.models import Expression, Func, Q, QuerySet, Value
 
 from people.models import Category, Person, PersonAlias, PersonExternalId, PersonTeamSeason, Team
-from people.rules import Candidate, KnownTeam, People, pick_team, roster_seasons, squash, team_candidates
+from people.rules import (
+    Candidate,
+    KnownTeam,
+    People,
+    name_pattern,
+    pick_team,
+    roster_seasons,
+    squash,
+    team_candidates,
+)
 
 MLB_ID = "mlbam"
+MISSPELLED = 0.4  # how alike Postgres must find two names. Its own default, 0.6, misses "otani".
+SUMMARY_FIELDS = ("pk", "display_name", "birth_date", "first_year", "last_year")
 
 
 @dataclass(frozen=True)
@@ -145,13 +158,40 @@ def existing_people(person_ids: Collection[int]) -> set[int]:
     return set(Person.objects.filter(pk__in=person_ids, merged_into=None).values_list("pk", flat=True))
 
 
+def get_person(person_id: int) -> PersonSummary | None:
+    """One person, without their MLB ID and teams. None = there is nobody, or they were merged into someone."""
+    row = Person.objects.filter(pk=person_id, merged_into=None).values_list(*SUMMARY_FIELDS).first()
+    return PersonSummary(*row) if row else None
+
+
+def people_named(words: Sequence[str]) -> QuerySet[Person]:
+    """Everyone with a name, or another spelling of it, in which each of these words starts a word."""
+    if not words:
+        return Person.objects.none()
+    fits = Q()
+    for word in words:
+        fits &= Q(plain__regex=norm(Value(name_pattern(word))))
+    named = Person.objects.annotate(plain=norm("display_name")).filter(fits).values("pk")
+    spelled = PersonAlias.objects.annotate(plain=norm("alias")).filter(fits).values("person")
+    return Person.objects.filter(pk__in=named.union(spelled), merged_into=None)
+
+
+@contextmanager
+def people_spelled_like(words: Sequence[str]) -> Iterator[QuerySet[Person]]:
+    """Everyone with a name that looks like these words, and its `likeness`. Read them before leaving."""
+    typed = norm(Value(" ".join(words)))
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('pg_trgm.word_similarity_threshold', %s, true)", [str(MISSPELLED)])
+        people = Person.objects.annotate(plain=norm("display_name")).filter(merged_into=None)
+        yield people.filter(plain__trigram_word_similar=typed).annotate(likeness=TrigramWordSimilarity(typed, "plain"))
+
+
 def person_summaries(person_ids: Collection[int]) -> dict[int, PersonSummary]:
-    fields = ("pk", "display_name", "birth_date", "first_year", "last_year")
     ids = PersonExternalId.objects.filter(source=MLB_ID, person__in=person_ids)
     mlb_ids = dict(ids.values_list("person_id", "external_id"))
     people = {
         row[0]: PersonSummary(*row, mlb_id=mlb_ids.get(row[0]))
-        for row in Person.objects.filter(pk__in=person_ids).values_list(*fields)
+        for row in Person.objects.filter(pk__in=person_ids).values_list(*SUMMARY_FIELDS)
     }
     rows = PersonTeamSeason.objects.filter(person__in=person_ids).order_by("season", "team__name")
     for person, team, season in rows.values_list("person_id", "team__name", "season"):

@@ -4,11 +4,11 @@ import pytest
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from catalog.models import CardSearch, GraderGrade
+from catalog.models import CardPerson, CardSearch, GraderGrade
 from inventory import services
 from inventory.models import Inventory, InventoryItem
 from inventory.queries import PAGE_SIZES
-from people.models import Team
+from people.models import Person, Team
 
 GOLD, REFRACTOR = ("1", "Gold Foil"), ("1", "Refractor")
 
@@ -361,10 +361,12 @@ def test_the_number_of_queries_does_not_grow_with_the_cards(add, page, versions,
         "overview": lambda: send("GET", "", status=200),
         "owned": lambda: send("GET", "/owned?card=1&card=2", status=200),
         "lines": lambda: send("GET", f"/lines?card={card}", status=200),
+        "player": lambda: send("GET", f"/players/{player}", status=200),
         "adding": lambda: add(REFRACTOR, *[{}] * 100),
     }
     add(GOLD)
     card = InventoryItem.objects.get().variant.card_id
+    player = CardPerson.objects.get(card=card).person_id
     before = {name: count(ask) for name, ask in asks.items()}
     for number, version in enumerate(versions):
         add(version, *({"sku": f"S{number}-{n}"} for n in range(20)), storage_location=f"Box {number}")
@@ -374,6 +376,7 @@ def test_the_number_of_queries_does_not_grow_with_the_cards(add, page, versions,
     assert before["overview"] <= 4
     assert before["owned"] <= 3
     assert before["lines"] <= 9
+    assert before["player"] <= 7
 
 
 def test_which_versions_you_own(send, add, versions):
@@ -386,6 +389,27 @@ def test_which_versions_you_own(send, add, versions):
     assert send("GET", f"/owned?card={card}", status=200) == [
         {"card_id": card, "version_id": versions[GOLD], "copies": 3, "value": None, "unpriced": 3}
     ]
+
+
+def test_your_cards_of_a_player(send, add, page, user, other_user, versions):
+    """Ada is alone on card 1, and with Ben on card 10."""
+    ada, ben = (Person.objects.get(display_name=name).pk for name in ("Ada Exámple", "Ben Sampler"))
+    sale = send("POST", "", {"name": "For sale"}, 201)["id"]
+    for version in (("10", "Base"), REFRACTOR, GOLD, ("2", "Base")):
+        add(version)
+    add(GOLD, {}, inventory=sale)
+    sold = add(("1", "Base"))["items"][0]
+    send("POST", "/items/sell", {"sold_on": "2026-06-14", "sales": [{"items": [sold], "price": 5}]})
+    theirs = Inventory.objects.create(user=other_user, name="Main")
+    InventoryItem.objects.create(user=other_user, inventory=theirs, variant_id=versions[GOLD])
+
+    def cards(player):
+        found = send("GET", f"/players/{player}", status=200)
+        return [(row["card"]["number"], row["version"]["name"], row["copies"]) for row in found]
+
+    assert cards(ada) == [("1", "Gold Foil", 2), ("1", "Refractor", 1), ("10", "Base", 1)]
+    assert cards(ben) == [("2", "Base", 1), ("10", "Base", 1)]
+    assert cards(10**9) == cards(10**30) == []
 
 
 def test_columns(send):
