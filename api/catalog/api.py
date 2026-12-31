@@ -10,11 +10,10 @@ from pydantic import Field
 from catalog import queries
 from catalog.models import SetKind
 from catalog.rules import MARKS, ROOKIE, PrintRun
+from shared.caching import PUBLIC
 from shared.numbers import MAX_ID
 
 router = Router()
-
-PUBLIC = "public, max-age=0, s-maxage=3600"  # an hour at Vercel, and never in the browser
 
 
 class SearchParams(Schema):

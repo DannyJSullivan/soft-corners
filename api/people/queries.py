@@ -10,6 +10,7 @@ from people.models import Category, Person, PersonAlias, PersonExternalId, Perso
 from people.rules import Candidate, KnownTeam, People, pick_team, roster_seasons, squash, team_candidates
 
 MLB_ID = "mlbam"
+SUMMARY_FIELDS = ("pk", "display_name", "birth_date", "first_year", "last_year")
 
 
 @dataclass(frozen=True)
@@ -145,13 +146,18 @@ def existing_people(person_ids: Collection[int]) -> set[int]:
     return set(Person.objects.filter(pk__in=person_ids, merged_into=None).values_list("pk", flat=True))
 
 
+def get_person(person_id: int) -> PersonSummary | None:
+    """One person, without their MLB ID and teams. None = there is nobody, or they were merged into someone."""
+    row = Person.objects.filter(pk=person_id, merged_into=None).values_list(*SUMMARY_FIELDS).first()
+    return PersonSummary(*row) if row else None
+
+
 def person_summaries(person_ids: Collection[int]) -> dict[int, PersonSummary]:
-    fields = ("pk", "display_name", "birth_date", "first_year", "last_year")
     ids = PersonExternalId.objects.filter(source=MLB_ID, person__in=person_ids)
     mlb_ids = dict(ids.values_list("person_id", "external_id"))
     people = {
         row[0]: PersonSummary(*row, mlb_id=mlb_ids.get(row[0]))
-        for row in Person.objects.filter(pk__in=person_ids).values_list(*fields)
+        for row in Person.objects.filter(pk__in=person_ids).values_list(*SUMMARY_FIELDS)
     }
     rows = PersonTeamSeason.objects.filter(person__in=person_ids).order_by("season", "team__name")
     for person, team, season in rows.values_list("person_id", "team__name", "season"):

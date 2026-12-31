@@ -161,7 +161,7 @@ soft-corners/
     stats/           game lines, season totals, formulas
     integrations/    natstat/ (client.py for API v4, interstat.py for game stats, pitches.py for swings)  retrosheet/  chadwick/  file_storage/
     jobs/            update_stats.py  daily_values.py  backup.py  photos.py, and the commands that load people, rosters, old seasons and set sheets and match names
-    shared/          small helpers with no feature of their own, such as errors.py and numbers.py
+    shared/          small helpers with no feature of their own, such as errors.py, numbers.py and caching.py
   web/src/
     routes/          one file per page, which puts features together
     features/        catalog/  inventory/  players/  account/
@@ -195,7 +195,17 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Rule | Its only home |
 | --- | --- |
 | Tables and allowed values | Django models. The API description and the web app’s types are generated from them. |
-| AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name and number format |
+| AVG, OPS, ISO, K rate and the rest | `stats/rules.py`, with each stat’s name, meaning and number format. The API sends finished text, and the web app never calculates. |
+| Which stats each table of a player page has, and in which order | `MAIN`, `ADVANCED` and `SWINGS` in `stats/rules.py` |
+| When a number is a dash, and when it gets a plus sign | `_count` and `_rate` in `stats/rules.py` |
+| How sacrifice flies before 1954 count | `season_counts` in `stats/rules.py` |
+| How teams, seasons and games become one row | `add_up` in `stats/rules.py`. Rates come from the sums. |
+| Which recent days a player page has, and when they disappear | `RECENT` and `RECENT_UNTIL` in `stats/rules.py` |
+| The order of the levels | `LEVELS` in `stats/rules.py` |
+| What a typical MLB hitter swings at | `TYPICAL_SWINGS` in `stats/rules.py`, measured once |
+| Which rows a player page has | `get_player` in `stats/queries.py` |
+| The credit lines for Retrosheet and the Chadwick register | `Credits.tsx` in `web/src/features/players/` |
+| How long Vercel keeps an answer | `PUBLIC` in `shared/caching.py`. An answer that sets nothing is private. |
 | What counts as a swing, the strike zone, and what the counts of swings are called | `count_pitch` in `stats/rules.py` |
 | How full the database can get before game stats stop | `stats/rules.py` |
 | What each count of a game is called, whatever the source calls it | `stats/ports.py` |
@@ -288,7 +298,7 @@ Every stats run that finds games prints the first two. Neon counts everything it
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again. Pitches come after all games of a run, because they are counted in the lines of the games. A problem with pitches therefore never costs a game.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
 - **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `tidy_photos` deletes photo files that no card has.
-- **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search and card answers are kept for an hour, so a new release can take that long to show.
+- **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search, card and player answers are kept for an hour, so a new release or last night’s stats can take that long to show.
 - **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
 

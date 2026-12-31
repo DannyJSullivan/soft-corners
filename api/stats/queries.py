@@ -1,11 +1,17 @@
-from collections.abc import Mapping
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from django.db import connection
-from django.db.models import Count
+from django.db.models import Count, Subquery
+from django.utils import timezone
 
-from stats.models import RawFile, StatRole, StatSeason
+from people.queries import get_person
+from stats import rules
+from stats.models import RawFile, StatLine, StatRole, StatSeason
 from stats.ports import RETROSHEET
+from stats.rules import Counts, Stat, add_up
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,184 @@ def _season(row: StatSeason, extra: Mapping[str, int]) -> Season:
         games=row.games,
         counts=counts | extra,
         partial=frozenset(row.stats.get("partial", ())),
+    )
+
+
+@dataclass(frozen=True)
+class StatColumn:
+    name: str
+    meaning: str
+
+
+@dataclass(frozen=True)
+class StatRow:
+    name: str  # 'Last 7 days', or the year in the table of seasons
+    values: list[str | None]  # as the page writes them, one for each column. None = it can't be worked out.
+    # These three are only for the table of seasons.
+    team: str = ""
+    level: str = ""
+    part: bool = False  # one team of a season that has a row for all of them
+
+
+@dataclass(frozen=True)
+class StatTable:
+    columns: list[StatColumn]
+    rows: list[StatRow]
+    gaps: bool  # some games lack a count, so a value is missing or ends in a plus sign
+
+
+@dataclass(frozen=True)
+class RoleStats:
+    role: StatRole
+    last_game: date | None  # that the recent days count back from. None = there are no recent days.
+    main: StatTable
+    swings: StatTable | None
+    advanced: StatTable
+    seasons: StatTable
+
+
+@dataclass(frozen=True)
+class PlayerPage:
+    id: int
+    name: str
+    birth_date: date | None
+    last_season: int | None
+    teams: list[str]  # in that season, the highest level first
+    roles: list[RoleStats]  # the one they have more of first
+
+
+def get_player(person_id: int) -> PlayerPage | None:
+    """Everything that the public page of a player shows, in three queries."""
+    person = get_person(person_id)
+    if person is None:
+        return None
+    seasons = sorted(get_seasons(person_id), key=lambda s: (-s.season, _rank(s.level)))  # keeps the teams in order
+    lines = _recent_lines(person_id)
+    by_role = {role: [season for season in seasons if season.role == role] for role in StatRole}
+    by_role = {role: found for role, found in by_role.items() if found}
+    # A pitcher can have games as a hitter without ever coming to the plate.
+    roles = [role for role, found in by_role.items() if any(s.counts or s.partial for s in found)] or list(by_role)
+    roles.sort(key=lambda role: -rules.batters(role, add_up(map(_counts, by_role[role]))))
+    last_season = seasons[0].season if seasons else None
+    return PlayerPage(
+        id=person.id,
+        name=person.name,
+        birth_date=person.birth_date,
+        last_season=last_season,
+        teams=list(dict.fromkeys(s.team for s in seasons if s.season == last_season and s.team)),
+        roles=[_role_stats(role, by_role[role], lines) for role in roles],
+    )
+
+
+def _rank(level: str) -> int:
+    return rules.LEVELS.index(level)
+
+
+def _counts(season: Season) -> Counts:
+    return rules.season_counts(season.season, season.games, season.counts, season.partial)
+
+
+def _recent_lines(person_id: int) -> list[StatLine]:
+    """The games of a player's last days, newest first. None at all when the last one is too long ago."""
+    lines = StatLine.objects.filter(person=person_id, postseason=False).order_by("-played_on")
+    last = Subquery(lines.values("played_on")[:1])
+    found = list(
+        lines.filter(played_on__gt=last - timedelta(days=max(rules.RECENT))).only(
+            "played_on", "level", "role", "stats", "swings"
+        )
+    )
+    too_old = timezone.now().date() - timedelta(days=rules.RECENT_UNTIL)
+    return found if found and found[0].played_on >= too_old else []
+
+
+@dataclass(frozen=True)
+class _Period:
+    """What becomes one row of a table."""
+
+    name: str
+    counts: Counts
+    team: str = ""
+    level: str = ""
+    part: bool = False
+
+
+def _role_stats(role: StatRole, seasons: Sequence[Season], lines: Sequence[StatLine]) -> RoleStats:
+    """`seasons` has the newest and the highest level first, and `lines` those of both roles."""
+    by_season = defaultdict(list)
+    for season in seasons:
+        by_season[season.season, season.level].append(season)
+    totals = {key: add_up(map(_counts, teams)) for key, teams in by_season.items()}
+    last_season = seasons[0].season
+    latest = {level: total for (year, level), total in totals.items() if year == last_season}
+    recent = {days: _last_days(days, role, lines) for days in rules.RECENT}
+    month = recent[max(rules.RECENT)]
+
+    only_mlb = {*month, *latest} == {"MLB"}
+
+    def periods(name: str, by_level: Mapping[str, Counts]) -> list[_Period]:
+        return [_Period(name if only_mlb else f"{name}, {level}", counts) for level, counts in by_level.items()]
+
+    this_season = periods(f"{last_season} season", latest)
+    last_month = periods(f"Last {max(rules.RECENT)} days", month)
+    mlb = [total for (_, level), total in totals.items() if level == "MLB"]
+    career = [_Period("MLB career", add_up(mlb))] if mlb else []
+    return RoleStats(
+        role=role,
+        last_game=lines[0].played_on if month else None,
+        main=_table(
+            rules.MAIN[role],
+            [
+                *(period for days, levels in recent.items() for period in periods(f"Last {days} days", levels)),
+                *this_season,
+                *career,
+            ],
+        ),
+        swings=_swings(role, [*last_month, *this_season]),
+        advanced=_table(rules.ADVANCED[role], [*last_month, *this_season, *career]),
+        seasons=_table(
+            rules.MAIN[role],
+            [row for key, teams in by_season.items() for row in _season_rows(teams, totals[key])],
+        ),
+    )
+
+
+def _last_days(days: int, role: StatRole, lines: Sequence[StatLine]) -> dict[str, Counts]:
+    """A player's counts at each level, the highest first. Counted from the last game in either role."""
+    by_level = defaultdict(list)
+    for line in lines:
+        if line.role == role and line.played_on > lines[0].played_on - timedelta(days=days):
+            by_level[line.level].append(Counts({**line.stats, **(line.swings or {}), "G": 1}))
+    return {level: add_up(by_level[level]) for level in sorted(by_level, key=_rank)}
+
+
+def _swings(role: StatRole, periods: Collection[_Period]) -> StatTable | None:
+    counted = [period for period in periods if rules.has_pitches(period.counts)]
+    if not counted:
+        return None
+    if rules.TYPICAL_SWINGS:
+        who = "hitter" if role == StatRole.BATTING else "pitcher"
+        counted.append(_Period(f"Typical MLB {who}", Counts(rules.TYPICAL_SWINGS)))
+    return _table(rules.SWINGS, counted)
+
+
+def _season_rows(teams: Sequence[Season], total: Counts) -> list[_Period]:
+    """One level of a season. Several teams get a row for all of them first."""
+    traded = len(teams) > 1
+    rows = [_Period(str(s.season), _counts(s), s.team, s.level, part=traded) for s in teams]
+    if traded:
+        rows.insert(0, _Period(rows[0].name, total, f"{len(teams)} teams", rows[0].level))
+    return rows
+
+
+def _table(stats: Sequence[Stat], periods: Collection[_Period]) -> StatTable:
+    written = [(period, [stat.write(period.counts) for stat in stats]) for period in periods]
+    return StatTable(
+        columns=[StatColumn(stat.name, stat.meaning) for stat in stats],
+        rows=[
+            StatRow(period.name, [value.text for value in values], period.team, period.level, period.part)
+            for period, values in written
+        ],
+        gaps=any(value.gap for _, values in written for value in values),
     )
 
 

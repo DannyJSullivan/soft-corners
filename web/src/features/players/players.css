@@ -1,0 +1,62 @@
+.player-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.stats {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+.stats .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.stats thead td {
+  background: var(--table-header);
+}
+/* The name of a row, which stays in place while the numbers scroll. Joined borders would not move with it. */
+.stats table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.stats tr > :first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+}
+.stats tbody th {
+  border-top: 1px solid var(--divider);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+}
+.stats tbody td {
+  white-space: nowrap;
+}
+/* One team of a season that has a row for all of them. */
+.stats [data-part] > * {
+  color: var(--text-secondary);
+}
+.stats [data-part] > th {
+  padding-left: 24px;
+  font-weight: 400;
+}
+.no-stats {
+  margin-top: 28px;
+  padding: 20px;
+}
+.credits {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+@media (max-width: 800px) {
+  .stats tr > :first-child {
+    border-right: 1px solid var(--divider);
+  }
+}
