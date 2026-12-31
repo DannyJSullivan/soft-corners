@@ -1,16 +1,21 @@
 """The public page of a player, through its address. All made up."""
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
-from django.utils import timezone
 
 from people.models import Franchise, Person, Team
-from stats import rules
 from stats.models import StatLine, StatSeason
 
 pytestmark = pytest.mark.django_db
-TODAY = timezone.now().date()
+TODAY = date(2026, 10, 20)  # far enough into the year for every game below, because a page starts at January 1
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch):
+    now = datetime(TODAY.year, TODAY.month, TODAY.day, tzinfo=UTC)
+    monkeypatch.setattr("stats.queries.timezone", SimpleNamespace(now=lambda: now))
 
 
 @pytest.fixture
@@ -30,9 +35,9 @@ def season(person, team):
 
 @pytest.fixture
 def game(person, team):
-    def game(days_ago, level="MLB", role="batting", postseason=False, swings=None, **stats):
+    def game(days_ago, level="MLB", role="batting", postseason=False, swings=None, number=1, **stats):
         StatLine.objects.create(
-            person=person, source="natstat:mlb", game_id=f"{days_ago}{level}", role=role, level=level, team=team,
+            person=person, source="natstat:mlb", game_id=f"{days_ago}{level}{number}", role=role, level=level, team=team,
             played_on=TODAY - timedelta(days=days_ago), postseason=postseason, stats=stats, swings=swings,
         )  # fmt: skip
 
@@ -180,8 +185,7 @@ def test_sacrifice_flies_are_moved_season_by_season(page, season):
     assert column(batting["main"], "PA") == [("1954 season", "30"), ("MLB career", "60")]
 
 
-def test_swings_only_where_they_were_counted(page, season, game, monkeypatch):
-    monkeypatch.setattr(rules, "TYPICAL_SWINGS", {"ZP": 100, "ZS": 65, "OP": 100, "OS": 30})
+def test_swings_only_where_they_were_counted(page, season, game):
     season(2025, AB=1)
     assert page()["roles"][0]["swings"] is None
 
@@ -193,8 +197,89 @@ def test_swings_only_where_they_were_counted(page, season, game, monkeypatch):
     [batting] = page()["roles"]
 
     assert column(batting["swings"], "O-Swing") == [
-        ("Last 30 days", "25.0%"), ("2026 season", "20.0%"), ("Typical MLB hitter", "30.0%")
+        ("Last 30 days", "25.0%"), ("2026 season", "20.0%"), ("Typical MLB hitter", "30.1%")
     ]  # fmt: skip
+
+
+def chart(page):
+    """The level, the number of the season, and how many days ago each point is."""
+    found = page()["roles"][0]["chart"]
+    if not found:
+        return None
+    days = [((TODAY - date.fromisoformat(point["day"])).days, point["value"]) for point in found["points"]]
+    return found["level"], found["season_value"], days
+
+
+def test_the_chart_starts_30_days_after_the_first_game(page, season, game):
+    season(role="pitching", games=5, OUTS=135, ER=16, BF=1)
+    game(60, role="pitching", OUTS=27, ER=9)
+    game(31, role="pitching", OUTS=27)
+    game(30, role="pitching", OUTS=27, ER=3)
+    game(20, role="pitching", OUTS=18, ER=2)
+    game(20, role="pitching", number=2, OUTS=9, ER=4)
+    game(10, role="pitching", postseason=True, OUTS=27, ER=20)
+
+    assert chart(page) == ("MLB", "3.20", [(30, "1.50"), (20, "3.00")])
+    [pitching] = page()["roles"]
+    assert (pitching["chart"]["stat"], pitching["chart"]["days"], pitching["chart"]["season"]) == ("ERA", 30, 2026)
+    assert column(pitching["main"], "ERA")[2] == ("Last 30 days", "3.00")  # what the chart ends with
+
+
+def test_one_point_is_not_a_chart(page, season, game):
+    season(AB=1)
+    game(50, AB=4, H=1)
+    game(21, AB=4, H=1)
+    game(20, AB=4, H=1)
+    assert chart(page) is None
+
+    game(19, AB=4, H=3)
+    assert chart(page) == ("MLB", ".000", [(20, ".500"), (19, ".834")])
+
+
+def test_a_day_without_a_number_is_left_out_of_the_chart(page, season, game):
+    season(AB=1)
+    game(100, AB=4, H=1)
+    game(60)  # came in to run
+    game(20, AB=4, H=1)
+    game(19, AB=4, H=1)
+
+    assert [days_ago for days_ago, _ in chart(page)[2]] == [20, 19]
+
+
+def test_the_chart_has_one_level(page, season, game):
+    season(level="AAA", source="natstat", AB=10, H=1)
+    season(level="MLB", AB=10, H=2)
+    for days_ago in (90, 50, 48):
+        game(days_ago, level="AAA", AB=4, H=1)
+    game(47, AB=4, H=2)
+    assert chart(page)[0] == "AAA"
+
+    game(16, AB=4, H=2)
+    game(15, AB=4, H=2)
+    assert chart(page) == ("MLB", ".400", [(16, "1.000"), (15, "1.000")])
+
+
+@pytest.mark.parametrize("days_ago, plays", [(240, True), (241, False)])
+def test_only_someone_who_plays_has_a_chart_and_a_milestone(page, season, game, days_ago, plays):
+    season(2025, AB=100, HR=50)
+    season(AB=100, HR=7)
+    season(level="AAA", source="natstat", AB=100, HR=30)  # not part of the career
+    for day in (days_ago, days_ago + 1, days_ago + 40):
+        game(day, AB=4, H=1)
+
+    [batting] = page()["roles"]
+
+    assert (batting["chart"] is not None) == plays
+    assert batting["milestone"] == (
+        {"name": "home runs", "count": "57", "goal": "100", "left": "43"} if plays else None
+    )
+
+
+def test_a_minor_leaguer_has_no_milestone(page, season, game):
+    season(level="AA", source="natstat", AB=100, HR=30)
+    game(3, level="AA", AB=4, H=1)
+
+    assert page()["roles"][0]["milestone"] is None
 
 
 def test_a_long_career_takes_three_queries(client, person, season, game, django_assert_num_queries):

@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { count } from '../../ui/cards'
 import { today } from '../../ui/days'
+import { Figure } from '../../ui/Figure'
 import { money } from '../../ui/money'
 import { type DayValue, ValueChart } from '../../ui/ValueChart'
 import { getDailyValues, type InventoryPage } from './inventory'
@@ -58,20 +59,10 @@ export function Totals({ inventory }: { inventory: InventoryPage }) {
       {days && days.length > 1 ? (
         <ValueChart days={days} />
       ) : (
-        <p className="secondary value-chart">
+        <p className="secondary day-chart">
           {days && 'The value is saved every night. A chart starts here once there are two days to compare.'}
         </p>
       )}
-    </div>
-  )
-}
-
-function Figure({ label, note, children }: { label: string; note: string; children: ReactNode }) {
-  return (
-    <div>
-      <p className="secondary">{label}</p>
-      <p className="figure">{children}</p>
-      <p className="secondary">{note}</p>
     </div>
   )
 }

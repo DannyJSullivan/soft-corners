@@ -43,9 +43,17 @@ RECENT_UNTIL = 240  # days after that game. A winter fits in it, and a lost year
 # seasons had them, and they counted as sacrifice bunts do.
 SF_SINCE = 1954
 
-# All swing counts of the 2026 MLB season together, for the row that a player is compared with. That row
-# is left out while this is empty.
-TYPICAL_SWINGS: Mapping[str, int] = {}
+# Every pitch of the 2026 MLB season, for the row that a player is compared with.
+TYPICAL_SWINGS: Mapping[str, int] = {"ZP": 344563, "ZS": 229158, "ZC": 191823, "OP": 369406, "OS": 111361, "OC": 63310}
+
+CHARTED = {"batting": "OPS", "pitching": "ERA"}  # by role, what the chart of the season shows
+CHART_DAYS = RECENT[-1]  # what each of its points covers
+
+# By role, which career counts have milestones, what they are called and how far apart those are.
+MILESTONES = {
+    "batting": (("HR", "home runs", 100), ("H", "hits", 500)),
+    "pitching": (("SO", "strikeouts", 500), ("W", "wins", 50), ("SV", "saves", 100)),
+}
 
 
 class Gap(Exception):
@@ -96,10 +104,15 @@ class Stat:
     write: Callable[[Counts], Written]
 
 
-def _decimal(value: Fraction, places: int) -> str:
+def _round(value: Fraction, places: int) -> Fraction:
     """Exact, and a half always goes up. Python's own rounding does neither."""
-    whole, rest = divmod(floor(value * 10**places + Fraction(1, 2)), 10**places)
-    return f"{whole}.{rest:0{places}}"
+    return Fraction(floor(value * 10**places + Fraction(1, 2)), 10**places)
+
+
+def _decimal(value: Fraction, places: int) -> str:
+    rounded = _round(value, places)
+    whole, rest = divmod(int(abs(rounded) * 10**places), 10**places)
+    return f"{'-' if rounded < 0 else ''}{whole}.{rest:0{places}}"
 
 
 def _average(value: Fraction) -> str:
@@ -159,6 +172,11 @@ def _slugging(c: Counts) -> Fraction:
     return Fraction(c["H"] + _extra_bases(c), c["AB"])
 
 
+def _ops(c: Counts) -> Fraction:
+    """The two as they are written, because MLB.com adds those."""
+    return _round(_on_base(c), 3) + _round(_slugging(c), 3)
+
+
 # By role, as StatRole in models.py names them.
 MAIN = {
     "batting": (
@@ -167,8 +185,7 @@ MAIN = {
         _rate("AVG", "Hits per at-bat", _average, lambda c: Fraction(c["H"], c["AB"])),
         _rate("OBP", "On-base percentage", _average, _on_base),
         _rate("SLG", "Slugging: bases from hits per at-bat", _average, _slugging),
-        # Rounded once, at the end.
-        _rate("OPS", "On-base percentage plus slugging", _average, lambda c: _on_base(c) + _slugging(c)),
+        _rate("OPS", "On-base percentage plus slugging", _average, _ops),
         _count("HR", "Home runs", "HR"),
         _count("RBI", "Runs batted in", "RBI"),
         _count("SB", "Stolen bases", "SB"),
@@ -205,6 +222,7 @@ ADVANCED = {
     "pitching": (
         _rate("K%", "Strikeouts per batter faced", _percent, lambda c: Fraction(c["SO"], c["BF"])),
         _rate("BB%", "Walks per batter faced", _percent, lambda c: Fraction(c["BB"], c["BF"])),
+        _rate("K-BB%", "K% minus BB%", _percent, lambda c: Fraction(c["SO"] - c["BB"], c["BF"])),
         _rate("K/BB", "Strikeouts per walk", _two_places, lambda c: Fraction(c["SO"], c["BB"])),
         _rate("HR/9", "Home runs per nine innings", _two_places, lambda c: Fraction(27 * c["HR"], c["OUTS"])),
     ),
@@ -230,3 +248,28 @@ def batters(role: str, counts: Counts) -> int:
 
 def has_pitches(counts: Counts) -> bool:
     return bool(counts.counts.get("ZP") or counts.counts.get("OP"))
+
+
+def charted(role: str) -> Stat:
+    return next(stat for stat in MAIN[role] if stat.name == CHARTED[role])
+
+
+@dataclass(frozen=True)
+class Milestone:
+    name: str  # 'home runs'
+    count: str  # so far
+    goal: str
+    left: str
+
+
+def next_milestone(role: str, career: Counts) -> Milestone | None:
+    """The one that is closest for its size. A count that is zero or too low has none."""
+    ahead = [
+        (Fraction(step - count % step, step), name, count, count - count % step + step)
+        for stat, name, step in MILESTONES[role]
+        if (count := career.counts.get(stat, 0)) and stat not in career.partial
+    ]
+    if not ahead:
+        return None
+    _, name, count, goal = min(ahead, key=lambda found: found[0])
+    return Milestone(name, f"{count:,}", f"{goal:,}", f"{goal - count:,}")

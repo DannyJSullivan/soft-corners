@@ -19,6 +19,7 @@ export type Condition = Schemas['Condition']
 export type Grader = Schemas['GraderOption']
 export type InventoryPage = Schemas['InventoryPage']
 export type Line = Schemas['Line']
+export type OwnedCard = Schemas['OwnedCard']
 export type Item = Schemas['Item']
 export type Changes = Schemas['Changes']
 export type NewCopies = Schemas['NewCopies']
@@ -147,6 +148,11 @@ export async function getInventory(id: string, query: Search): Promise<Inventory
 /** What an inventory was worth each night of the last year, oldest first. */
 export async function getDailyValues(inventory_id: number): Promise<DayValue[]> {
   return read(await apiClient.GET('/api/inventory/{inventory_id}/values', { params: { path: { inventory_id } } }))
+}
+
+/** Each version the user has with a player on it, in all of their inventories. */
+export async function getPlayerCards(person_id: number): Promise<OwnedCard[]> {
+  return read(await apiClient.GET('/api/inventory/players/{person_id}', { params: { path: { person_id } } }))
 }
 
 /** The user's copies of a card in all of their inventories. */

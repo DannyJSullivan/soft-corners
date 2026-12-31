@@ -375,6 +375,25 @@
         "title": "Changes",
         "type": "object"
       },
+      "ChartPoint": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "value"
+        ],
+        "title": "ChartPoint",
+        "type": "object"
+      },
       "Choice": {
         "description": "One checkbox, and how many results it would give.",
         "properties": {
@@ -627,6 +646,117 @@
           "marks"
         ],
         "title": "FilterOptions",
+        "type": "object"
+      },
+      "FoundPlayer": {
+        "properties": {
+          "birth_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Season"
+          },
+          "last_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Year"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "birth_date",
+          "first_year",
+          "last_year",
+          "last_season",
+          "teams",
+          "cards"
+        ],
+        "title": "FoundPlayer",
+        "type": "object"
+      },
+      "FoundPlayers": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "nearest": {
+            "title": "Nearest",
+            "type": "boolean"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/FoundPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "players",
+          "count",
+          "page_count",
+          "nearest"
+        ],
+        "title": "FoundPlayers",
         "type": "object"
       },
       "GraderOption": {
@@ -1475,6 +1605,34 @@
         "title": "Line",
         "type": "object"
       },
+      "Milestone": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "string"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count",
+          "goal",
+          "left"
+        ],
+        "title": "Milestone",
+        "type": "object"
+      },
       "NewCopies": {
         "properties": {
           "condition": {
@@ -1753,6 +1911,27 @@
         "title": "Overview",
         "type": "object"
       },
+      "OwnedCard": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CardInfo"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "card",
+          "version",
+          "copies"
+        ],
+        "title": "OwnedCard",
+        "type": "object"
+      },
       "OwnedVersion": {
         "properties": {
           "card_id": {
@@ -1979,6 +2158,27 @@
           "roles"
         ],
         "title": "PlayerPage",
+        "type": "object"
+      },
+      "PlayerSearch": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "q": {
+            "maxLength": 60,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "title": "PlayerSearch",
         "type": "object"
       },
       "PrintRun": {
@@ -2304,6 +2504,16 @@
           "advanced": {
             "$ref": "#/components/schemas/StatTable"
           },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeasonChart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "last_game": {
             "anyOf": [
               {
@@ -2318,6 +2528,16 @@
           },
           "main": {
             "$ref": "#/components/schemas/StatTable"
+          },
+          "milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Milestone"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "role": {
             "$ref": "#/components/schemas/StatRole"
@@ -2342,7 +2562,9 @@
           "main",
           "swings",
           "advanced",
-          "seasons"
+          "seasons",
+          "chart",
+          "milestone"
         ],
         "title": "RoleStats",
         "type": "object"
@@ -2685,6 +2907,55 @@
           "print_runs"
         ],
         "title": "SearchResults",
+        "type": "object"
+      },
+      "SeasonChart": {
+        "description": "One number through a season, each time for the last few days.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ChartPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "season_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Value"
+          },
+          "stat": {
+            "title": "Stat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stat",
+          "days",
+          "season",
+          "level",
+          "season_value",
+          "points"
+        ],
+        "title": "SeasonChart",
         "type": "object"
       },
       "SetKind": {
@@ -3849,6 +4120,44 @@
         "summary": "Remove Photo"
       }
     },
+    "/api/inventory/players/{person_id}": {
+      "get": {
+        "operationId": "player_cards",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "title": "Person Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnedCard"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Player Cards"
+      }
+    },
     "/api/inventory/purchases": {
       "get": {
         "operationId": "get_purchases",
@@ -4290,6 +4599,48 @@
           }
         ],
         "summary": "Daily Values"
+      }
+    },
+    "/api/players": {
+      "get": {
+        "operationId": "search_players",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundPlayers"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Search Players"
       }
     },
     "/api/players/{person_id}": {
