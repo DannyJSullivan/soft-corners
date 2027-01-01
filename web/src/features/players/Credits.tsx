@@ -1,3 +1,5 @@
+import './players.css'
+
 /** Both sources ask for these exact sentences. Retrosheet’s has to be easy to see, so neither is in small print. */
 export function Credits() {
   return (

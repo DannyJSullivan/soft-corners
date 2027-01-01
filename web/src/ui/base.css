@@ -178,6 +178,9 @@ textarea {
 main form > p {
   margin: 14px 0;
 }
+main form > .note {
+  max-width: 480px;
+}
 
 /* --- panels and tables --- */
 
@@ -422,6 +425,49 @@ dialog form > p {
 }
 .site-header .search-box input {
   background: var(--page);
+}
+
+/* --- the links below every page --- */
+
+#root {
+  min-height: calc(100dvh - var(--tab-bar, 0px));
+}
+.site-footer {
+  position: sticky; /* at the bottom of the window when a page is short */
+  top: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 28px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--divider);
+  font-size: 14px;
+}
+.site-footer a {
+  padding: 10px 4px; /* easy to tap */
+  color: var(--text-secondary);
+}
+
+/* --- the terms and the privacy policy: ui/TextPage.tsx --- */
+
+.text-page {
+  max-width: 760px;
+}
+.text-page > * + * {
+  margin-top: 14px;
+}
+.text-page > h2 {
+  margin-top: 32px;
+}
+.text-page ul {
+  margin-bottom: 0;
+  padding-left: 22px;
+}
+.text-page li + li {
+  margin-top: 6px;
+}
+.text-page a {
+  overflow-wrap: anywhere;
 }
 
 /* --- phones: ui/usePhone.ts has the same width --- */
