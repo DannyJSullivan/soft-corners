@@ -50,6 +50,10 @@ function Page() {
         <AccountMenu user={user} />
       </header>
       <Outlet />
+      <footer className="site-footer">
+        <Link to="/terms">Terms of use</Link>
+        <Link to="/privacy">Privacy policy</Link>
+      </footer>
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { BACKUPS } from '../../policy'
 import { Dialog } from '../../ui/Dialog'
 import { useAction } from '../../ui/useAction'
 import { deleteAccount } from './session'
@@ -20,7 +21,7 @@ export function DeleteDialog({ onClose }: { onClose: () => void }) {
       >
         <p>
           Your inventories, cards, photos, purchases and saved sales go with it, and it can’t be undone. Our backups
-          keep a copy for up to 35 days.
+          keep a copy for up to {BACKUPS} days.
         </p>
         <label className="field">
           Your password

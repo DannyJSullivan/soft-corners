@@ -12,6 +12,7 @@ from shared.errors import Unavailable
 
 class Command(BaseCommand):
     help = "Copies new photos from R2 to a folder, encrypted, and deletes copies of photos removed 30 days ago."
+    requires_system_checks = []  # they ask the database for its version, and this job has none
 
     def add_arguments(self, parser):
         parser.add_argument("folder", type=Path)

@@ -13,8 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as InventoryRouteImport } from './routes/inventory'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as CardsCardIdRouteImport } from './routes/cards.$cardId'
 import { Route as InventoryIndexRouteImport } from './routes/inventory.index'
 import { Route as InventoryInventoryIdRouteImport } from './routes/inventory.$inventoryId'
@@ -41,6 +43,11 @@ const InventoryRoute = InventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -49,6 +56,11 @@ const SignInRoute = SignInRouteImport.update({
 const SignUpRoute = SignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CardsCardIdRoute = CardsCardIdRouteImport.update({
@@ -82,8 +94,10 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/catalog': typeof CatalogRoute
   '/inventory': typeof InventoryRouteWithChildren
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/terms': typeof TermsRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
@@ -94,8 +108,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/catalog': typeof CatalogRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/terms': typeof TermsRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
@@ -108,8 +124,10 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/catalog': typeof CatalogRoute
   '/inventory': typeof InventoryRouteWithChildren
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/terms': typeof TermsRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
@@ -123,8 +141,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/catalog'
     | '/inventory'
+    | '/privacy'
     | '/sign-in'
     | '/sign-up'
+    | '/terms'
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
     | '/players/$personId'
@@ -135,8 +155,10 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/catalog'
+    | '/privacy'
     | '/sign-in'
     | '/sign-up'
+    | '/terms'
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
     | '/players/$personId'
@@ -148,8 +170,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/catalog'
     | '/inventory'
+    | '/privacy'
     | '/sign-in'
     | '/sign-up'
+    | '/terms'
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
     | '/players/$personId'
@@ -162,8 +186,10 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CatalogRoute: typeof CatalogRoute
   InventoryRoute: typeof InventoryRouteWithChildren
+  PrivacyRoute: typeof PrivacyRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  TermsRoute: typeof TermsRoute
   CardsCardIdRoute: typeof CardsCardIdRoute
   PlayersPersonIdRoute: typeof PlayersPersonIdRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
@@ -199,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
@@ -211,6 +244,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-up'
       fullPath: '/sign-up'
       preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cards/$cardId': {
@@ -270,8 +310,10 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   CatalogRoute: CatalogRoute,
   InventoryRoute: InventoryRouteWithChildren,
+  PrivacyRoute: PrivacyRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  TermsRoute: TermsRoute,
   CardsCardIdRoute: CardsCardIdRoute,
   PlayersPersonIdRoute: PlayersPersonIdRoute,
   PlayersIndexRoute: PlayersIndexRoute,

@@ -458,6 +458,7 @@ Vercel’s free plan is for [personal or non-commercial use](https://vercel.com/
 - **Adding a card on a phone takes three taps.** Tap a search result, its parallel, then Add. The search stays as it was for the next card. A card with more than 12 versions gets a box to find one.
 - **The Account menu holds the theme, whether grading fees count, a link to your account, and Sign out.** People who are signed out find the theme and Sign in there.
 - **The account page shows the username and email.** The password can be changed there, which signs out every other browser. Everything the site has about the user can be downloaded as a ZIP, and the account can be deleted. Deleting asks for the password. [How downloading your data works](architecture.md#how-downloading-your-data-works) has the details.
+- **Every page ends with links to the terms and the privacy policy.** On a phone they are above the bar at the bottom. The sign-up page names both above its button, and opens them in a new tab, so nothing typed is lost.
 - **Dark mode is the default.** The menu’s sun, moon and computer choose light, dark, or whatever the device is set to, and the choice is saved to the account. The color scheme is steel blue on mid gray, with these values:
 
 | Color | Dark | Light |

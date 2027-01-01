@@ -215,6 +215,22 @@ sudo docker compose exec api python manage.py remove_photo FILE
 
 Use `api`, not another service. Sessions are signed with its key, so the others can't find the ones to delete.
 
+## Email everyone
+
+The terms promise an email before an important change. Write the message in a file on the Pi, and run this in the folder there. It shows the message and how many people would get it:
+
+```sh
+sudo docker compose exec -T api python manage.py email_users "SUBJECT" < message.txt
+```
+
+**Until step 18 the site can't send emails.** This lists the addresses instead. Send the message from the contact address, and put them in BCC, so that nobody sees the others:
+
+```sh
+sudo docker compose exec -T api python manage.py email_users --addresses
+```
+
+Once there is an email service, add `--yes` to the first line to send it. If it stops halfway, it says how to go on with `--after`, so that nobody gets it twice.
+
 ## Logs
 
 Nothing that the app writes down is kept for 30 days. The rest of the Pi keeps its own rules.
