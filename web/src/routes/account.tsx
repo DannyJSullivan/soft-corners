@@ -1,30 +1,24 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { SignedOut } from '../apiClient'
 import { AccountForm } from '../features/account/AccountForm'
 import { DeleteDialog } from '../features/account/DeleteDialog'
 import { DownloadData } from '../features/account/DownloadData'
-import { changePassword, isEmailConfirmed, sendConfirmation } from '../features/account/session'
-import { useAction } from '../ui/useAction'
+import { changePassword, sendChangeLink } from '../features/account/session'
 
 export const Route = createFileRoute('/account')({
   loader: async ({ parentMatchPromise }) => {
     const { loaderData } = await parentMatchPromise
     if (!loaderData?.user) throw redirect({ to: '/sign-in' })
     const { username, email } = loaderData.user
-    try {
-      return { username, email, confirmed: await isEmailConfirmed() }
-    } catch (error) {
-      throw error instanceof SignedOut ? redirect({ to: '/sign-in' }) : error
-    }
+    return { username, email }
   },
   head: () => ({ meta: [{ title: 'Your account | Soft Corners' }] }),
   component: Account,
 })
 
 function Account() {
-  const { username, email, confirmed } = Route.useLoaderData()
+  const { username, email } = Route.useLoaderData()
   const [deleting, setDeleting] = useState(false)
   return (
     <main className="account-page">
@@ -33,11 +27,9 @@ function Account() {
         <dt>Username</dt>
         <dd>{username}</dd>
         <dt>Email</dt>
-        <dd>
-          {email}
-          {confirmed ? <p className="secondary">Confirmed</p> : <NotConfirmed />}
-        </dd>
+        <dd>{email}</dd>
       </dl>
+      <NewEmail />
       <NewPassword />
       <DownloadData />
       <section className="panel" aria-labelledby="delete-account">
@@ -52,32 +44,30 @@ function Account() {
   )
 }
 
-function NotConfirmed() {
-  const { busy, problem, run } = useAction()
-  const [sent, setSent] = useState(false)
+function NewEmail() {
+  const [sentTo, setSentTo] = useState<string>()
   return (
-    <div className="not-confirmed">
-      <p className="secondary">Not confirmed. We can send you a link that confirms it.</p>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          setSent(false)
-          void run(async () => {
-            await sendConfirmation()
-            setSent(true)
-          })
+    <div className="panel">
+      <AccountForm
+        part
+        title="Change email address"
+        fields={[
+          { name: 'email', label: 'New email address', type: 'email', autoComplete: 'email' },
+          { name: 'password', label: 'Your password', type: 'password', autoComplete: 'current-password' },
+        ]}
+        submit={async ({ email = '', password = '' }) => {
+          setSentTo(undefined)
+          const problems = await sendChangeLink(email, password)
+          if (!problems) setSentTo(email.trim())
+          return problems
         }}
-      >
-        Send the link
-      </button>
-      {/* Always there, because a screen reader only reads what changes inside it. */}
-      <p role="status">{sent && 'It is on its way, and works for 3 days. Look in your spam folder too.'}</p>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
+      />
+      {/* Always there, because a screen reader only reads what changes inside it. It doesn't say whether someone else
+          has that address. */}
+      <p role="status">
+        {sentTo &&
+          `We sent an email to ${sentTo}. Your address changes when you open the link in it while you are signed in here. The link works for 3 days. Look in your spam folder too.`}
+      </p>
     </div>
   )
 }

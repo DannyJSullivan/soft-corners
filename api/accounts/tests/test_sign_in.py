@@ -1,6 +1,7 @@
 """Sign-up, sign-in, sign-out and a new password, through the addresses the web app calls."""
 
 import json
+import re
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -38,6 +39,15 @@ class Browser(Client):
         return self.get(f"{AUTH}/session").status_code == 200
 
 
+def link(page):
+    """The key in the last email's link."""
+    return re.search(rf"^http://localhost:5173/{page}/(\S+)$", mail.outbox[-1].body, re.MULTILINE)[1].replace("%3A", ":")
+
+
+def confirm_last(browser):
+    return browser.send("POST", "/email/verify", {"key": link("verify-email")})
+
+
 @pytest.fixture
 def browser(db, settings):
     settings.ACCOUNT_SIGNUP_ENABLED = True
@@ -46,13 +56,20 @@ def browser(db, settings):
 
 
 @pytest.fixture
-def signed_up(browser):
+def unconfirmed(browser):
+    """Signed up, and hasn't opened the link yet."""
     response = browser.send("POST", "/signup", ACCOUNT)
-    assert response.status_code == 200, response.content
+    assert response.status_code == 401, response.content
     return browser
 
 
-def test_signing_up_signs_you_in(signed_up):
+@pytest.fixture
+def signed_up(unconfirmed):
+    assert confirm_last(unconfirmed).status_code == 200
+    return unconfirmed
+
+
+def test_signing_up_and_confirming_signs_you_in(signed_up):
     session = signed_up.get(f"{AUTH}/session").json()
 
     assert session["data"]["user"]["username"] == "DannyS"
@@ -144,7 +161,6 @@ def test_guessing_the_password_with_an_open_browser_is_limited(signed_up):
     ("change", "field"),
     [
         ({"email": "new@example.com", "username": "dannys"}, "username"),
-        ({"username": "someone-new"}, "email"),
         ({"email": "new@example.com", "username": "someone@example.com"}, "username"),
         ({"email": "new@example.com", "username": "ab"}, "username"),
         ({"email": "new@example.com", "username": "someone-new", "password": "12345678"}, "password"),

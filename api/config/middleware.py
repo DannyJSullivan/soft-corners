@@ -38,21 +38,23 @@ def private_unless_public(get_response):
 
 
 RESET_REQUEST = "/api/auth/browser/v1/auth/password/request"
-SAME_WAIT = 0.5  # seconds, which is longer than either answer takes
+SIGN_UP = "/api/auth/browser/v1/auth/signup"
+# In seconds, and longer than any answer takes. Signing up hashes a password, which is slow on purpose, and slowest on the Pi.
+SAME_WAIT = {RESET_REQUEST: 0.5, SIGN_UP: 3}
 
 
 def same_wait_for_every_address(get_response):
-    """Answer everyone who asks for a new password after the same time.
+    """Answer everyone who signs up or asks for a new password after the same time.
 
-    An address with an account takes more queries, so a faster answer would say that nobody has that address.
+    The work differs when an address has an account, so the time of the answer would say whether it has one.
     """
 
     def middleware(request):
-        if request.path != RESET_REQUEST:
-            return get_response(request)
         start = time.monotonic()
         response = get_response(request)
-        time.sleep(max(0, start + SAME_WAIT - time.monotonic()))
+        # A form with a mistake in it says nothing about the address, so that answer can come at once.
+        if request.path in SAME_WAIT and response.status_code != 400:
+            time.sleep(max(0, start + SAME_WAIT[request.path] - time.monotonic()))
         return response
 
     return middleware

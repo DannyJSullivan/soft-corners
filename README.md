@@ -19,8 +19,12 @@ Starting the app also updates the database tables. Emails are not sent: they app
 
 ```sh
 docker compose exec api python manage.py createsuperuser
+docker compose exec api python manage.py set_email <username> <email>
 docker compose exec api python manage.py changepassword <username>
 ```
+
+Nobody can sign in before they confirm their address. `set_email` confirms it at once, and the link in the log
+does too.
 
 After changing the packages in `api/` or `web/`, run `docker compose up --build -V`.
 

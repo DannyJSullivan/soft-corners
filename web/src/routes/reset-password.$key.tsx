@@ -9,6 +9,8 @@ export const Route = createFileRoute('/reset-password/$key')({
   loader: ({ params }) => getReset(params.key),
   // The link stops working once it is used, and this page still has to say that it worked.
   staleTime: Infinity,
+  // Coming back to it later checks the link again.
+  gcTime: 0,
   head: () => ({ meta: [{ title: 'Change password | Soft Corners' }] }),
   component: NewPassword,
 })

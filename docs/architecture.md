@@ -281,6 +281,9 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | Who runs the site, the contact address, the date of the terms, and the days that they name | `web/src/policy.ts` |
 | What our emails say | `accounts/templates/account/email/` |
 | How long the links in them work | `config/settings.py`. The emails and the pages repeat it. |
+| When a link that changes an email address works, and for whom | `find_new_email` in `accounts/queries.py` |
+| How someone’s email address is saved | `set_email` in `accounts/services.py`. allauth only saves the first one, and that it is confirmed. |
+| How long the answer to a sign-up or a password request takes | `SAME_WAIT` in `config/middleware.py` |
 | How an email is sent, and what happens when that fails | `send_later` in `accounts/services.py` |
 | Who gets an email about a change, and whether emails can be sent | `people_to_email` in `accounts/queries.py`, and `can_send_email` in `accounts/services.py` |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
@@ -380,11 +383,13 @@ An admin can close someone's account with `close_account`. They are signed out e
 
 Only the live API can send emails, through [SMTP2GO](https://www.smtp2go.com). Its user and password are in the Pi's settings. Everywhere else, emails are printed to the log.
 
-- **Which ones.** A link to confirm an address at sign-up, a link to choose a new password, and a notice after a password has changed. They are plain text, in `accounts/templates/`. Unlike the ones that allauth comes with, they don't show the API's address, or the IP address and browser of whoever asked.
+- **Which ones.** A link to confirm an address, a link to choose a new password, and a notice after a password or an address has changed. Someone also gets one when their address is used for a second account. They are plain text, in `accounts/templates/`. Unlike the ones that allauth comes with, they don't show the API's address, or the IP address and browser of whoever asked.
 - **In the background.** One thread sends them after the answer, so nobody waits for SMTP2GO, and a problem there never stops a sign-up. An email that fails isn't tried again. The log says what kind of problem it was, without the address. People can ask for another one.
-- **Confirming an address.** The link leads to `/verify-email`, where a button confirms it. Opening the link changes nothing, because mail programs open links too, to check them. Confirming isn't a must yet.
+- **Confirming an address.** The link leads to `/verify-email`, where a button confirms it. Opening the link changes nothing, because mail programs open links too, to check them. Nobody can sign in before that. Signing in with the right password sends another link, at most every 3 minutes. Confirming also signs someone in, but only in the browser where they signed up or in during the last 15 minutes. On the Pi, `set_email` lets someone in without an email.
+- **Changing an address.** The account page asks for the new address and the password, and sends a link to the new one. Nothing is saved until the link is used: the new address is only inside it, signed. It works for 3 days, and only while its owner is signed in, so a stranger who gets it because of a typing mistake can't take the account. A new address or password ends every older link. The old address then gets a notice, which doesn't name the new one.
+- **Why not allauth's own way to change an address.** It saves the new address before it is confirmed. Until then, it can already be used to reset the password, and its real owner can't sign up. Its calls are closed in `config/settings.py`.
 - **A forgotten password.** The link leads to `/reset-password`. It works once, and for a day. A new password signs out every browser.
-- **Nobody can find out who has an account.** Asking for a new password gives everyone the same answer after the same half second. An address without an account gets no email.
+- **Nobody can find out who has an account.** Signing up and asking for a new password give everyone the same answer after the same time. Changing an address gives the same answer too. Only an email to a taken address says that it is taken. Asking for a new password sends nothing to an address without an account.
 
 ## How long logs are kept
 

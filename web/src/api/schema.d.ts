@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/account/confirm-email": {
+    "/api/account/change-email": {
         parameters: {
             query?: never;
             header?: never;
@@ -13,8 +13,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send Confirmation */
-        post: operations["send_confirmation"];
+        /** Change Email */
+        post: operations["change_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/change-email/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Change Link */
+        post: operations["check_change_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -32,6 +49,23 @@ export interface paths {
         /** Save Grading Fees */
         put: operations["save_grading_fees"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/new-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Change Link */
+        post: operations["send_change_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -686,6 +720,11 @@ export interface components {
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
+        /** ChangeLink */
+        ChangeLink: {
+            /** Key */
+            key: string;
+        };
         /**
          * Changes
          * @description Only what is sent is changed. Null empties it.
@@ -836,6 +875,11 @@ export interface components {
             releases: components["schemas"]["ReleaseOption"][];
             /** Teams */
             teams: components["schemas"]["Option"][];
+        };
+        /** FoundEmail */
+        FoundEmail: {
+            /** Email */
+            email: string;
         };
         /** FoundPlayer */
         FoundPlayer: {
@@ -1133,6 +1177,13 @@ export interface components {
             value_override_on?: string | null;
             /** Version Id */
             version_id: number;
+        };
+        /** NewEmail */
+        NewEmail: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
         };
         /** NewPhoto */
         NewPhoto: {
@@ -1630,14 +1681,18 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    send_confirmation: {
+    change_email: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeLink"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -1645,6 +1700,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    check_change_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeLink"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundEmail"];
+                };
             };
         };
     };
@@ -1658,6 +1737,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GradingFees"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    send_change_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEmail"];
             };
         };
         responses: {

@@ -114,10 +114,10 @@ function Privacy() {
       <h2>Your choices</h2>
       <p>
         Wherever you live, you can view, change and delete your cards and photos on the site. On the page “
-        <Link to="/account">Your account</Link>” you can change your password, download everything we have about you,
-        and delete your account. If you forget your password, you can reset it from the{' '}
-        <Link to="/sign-in">sign-in page</Link>. To change your username or email address, or if you still cannot sign
-        in, email <ContactLink />. We will reply within {REPLY} days.
+        <Link to="/account">Your account</Link>” you can change your email address and your password, download everything we
+        have about you, and delete your account. If you forget your password, you can reset it from the{' '}
+        <Link to="/sign-in">sign-in page</Link>. To change your username, or if you still cannot sign in, email{' '}
+        <ContactLink />. We will reply within {REPLY} days.
       </p>
 
       <h2>Children</h2>

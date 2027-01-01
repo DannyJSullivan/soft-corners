@@ -18,6 +18,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as CardsCardIdRouteImport } from './routes/cards.$cardId'
+import { Route as ChangeEmailKeyRouteImport } from './routes/change-email.$key'
 import { Route as InventoryIndexRouteImport } from './routes/inventory.index'
 import { Route as InventoryInventoryIdRouteImport } from './routes/inventory.$inventoryId'
 import { Route as PlayersIndexRouteImport } from './routes/players.index'
@@ -71,6 +72,11 @@ const CardsCardIdRoute = CardsCardIdRouteImport.update({
   path: '/cards/$cardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChangeEmailKeyRoute = ChangeEmailKeyRouteImport.update({
+  id: '/change-email/$key',
+  path: '/change-email/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InventoryIndexRoute = InventoryIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
   '/cards/$cardId': typeof CardsCardIdRoute
+  '/change-email/$key': typeof ChangeEmailKeyRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
   '/reset-password/$key': typeof ResetPasswordKeyRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
   '/cards/$cardId': typeof CardsCardIdRoute
+  '/change-email/$key': typeof ChangeEmailKeyRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
   '/reset-password/$key': typeof ResetPasswordKeyRoute
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
   '/cards/$cardId': typeof CardsCardIdRoute
+  '/change-email/$key': typeof ChangeEmailKeyRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
   '/reset-password/$key': typeof ResetPasswordKeyRoute
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/terms'
     | '/cards/$cardId'
+    | '/change-email/$key'
     | '/inventory/$inventoryId'
     | '/players/$personId'
     | '/reset-password/$key'
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/terms'
     | '/cards/$cardId'
+    | '/change-email/$key'
     | '/inventory/$inventoryId'
     | '/players/$personId'
     | '/reset-password/$key'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/terms'
     | '/cards/$cardId'
+    | '/change-email/$key'
     | '/inventory/$inventoryId'
     | '/players/$personId'
     | '/reset-password/$key'
@@ -227,6 +239,7 @@ export interface RootRouteChildren {
   SignUpRoute: typeof SignUpRoute
   TermsRoute: typeof TermsRoute
   CardsCardIdRoute: typeof CardsCardIdRoute
+  ChangeEmailKeyRoute: typeof ChangeEmailKeyRoute
   PlayersPersonIdRoute: typeof PlayersPersonIdRoute
   ResetPasswordKeyRoute: typeof ResetPasswordKeyRoute
   VerifyEmailKeyRoute: typeof VerifyEmailKeyRoute
@@ -297,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/cards/$cardId'
       fullPath: '/cards/$cardId'
       preLoaderRoute: typeof CardsCardIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/change-email/$key': {
+      id: '/change-email/$key'
+      path: '/change-email/$key'
+      fullPath: '/change-email/$key'
+      preLoaderRoute: typeof ChangeEmailKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory/': {
@@ -375,6 +395,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignUpRoute: SignUpRoute,
   TermsRoute: TermsRoute,
   CardsCardIdRoute: CardsCardIdRoute,
+  ChangeEmailKeyRoute: ChangeEmailKeyRoute,
   PlayersPersonIdRoute: PlayersPersonIdRoute,
   ResetPasswordKeyRoute: ResetPasswordKeyRoute,
   VerifyEmailKeyRoute: VerifyEmailKeyRoute,

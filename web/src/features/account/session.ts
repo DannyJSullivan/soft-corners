@@ -1,6 +1,7 @@
 import type { components } from '../../api/auth-schema'
 import { apiClient, read } from '../../apiClient'
 import type { Theme } from '../../ui/theme'
+import { Problem } from '../../ui/useAction'
 
 export type User = components['schemas']['User']
 
@@ -29,22 +30,28 @@ export async function getUser(): Promise<User | null> {
   throw new Error(`The API answered ${response.status}`)
 }
 
-export async function signUp(username: string, email: string, password: string) {
+/** What signing up or in led to: null when they are signed in now. */
+type Entered = Problems | 'unconfirmed' | null
+
+/** Always "unconfirmed" when it worked, also when the address has an account, so that nobody finds out who has one. */
+export async function signUp(username: string, email: string, password: string): Promise<Entered> {
   const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/signup', {
     body: { username, email, password },
   })
+  if (response.status === 401) return 'unconfirmed'
   if (response.status === 403) return { '': ['Sign-up is closed for now.'] }
   return problemsIn(response, error)
 }
 
-/** Takes a username or an email. Only an email can contain an @. */
-export async function signIn(name: string, password: string) {
+/** Takes a username or an email. Only an email can contain an @. "unconfirmed" means that the password was right, and
+ *  that a link is on its way to their address. */
+export async function signIn(name: string, password: string): Promise<Entered> {
   const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/login', {
     body: name.includes('@') ? { email: name, password } : { username: name, password },
   })
-  // The password was right. With nothing left to do, such as confirming an email, the account is closed.
-  if (error?.status === 401 && !error.data.flows.some((flow) => flow.is_pending)) {
-    return { '': ['This account is closed.'] }
+  if (error?.status === 401) {
+    // The password was right. With nothing left to do, such as confirming an email, the account is closed.
+    return error.data.flows.some((flow) => flow.is_pending) ? 'unconfirmed' : { '': ['This account is closed.'] }
   }
   return problemsIn(response, error)
 }
@@ -64,15 +71,26 @@ export async function changePassword(current_password: string, new_password: str
   return problemsIn(response, error)
 }
 
-/** Whether they opened the link that we sent to their address. */
-export async function isEmailConfirmed(): Promise<boolean> {
-  const { data } = read(await apiClient.GET('/api/auth/browser/v1/account/email'))
-  return data.some(({ primary, verified }) => primary && verified)
+/** Emails a link to the new address. Until they open it, they keep the one they have. */
+export async function sendChangeLink(email: string, password: string): Promise<Problems | null> {
+  const answer = await apiClient.POST('/api/account/new-email', { body: { email, password } })
+  try {
+    read(answer)
+    return null
+  } catch (error) {
+    if (error instanceof Problem) return { '': [error.message] }
+    throw error
+  }
 }
 
-/** Sends another email with a link that confirms their address. */
-export async function sendConfirmation() {
-  read(await apiClient.POST('/api/account/confirm-email'))
+/** The address that a link from an email would give them, or null when the link doesn't work, or isn't theirs. */
+export async function getNewEmail(key: string) {
+  const { data, response } = await apiClient.POST('/api/account/change-email/check', { body: { key } })
+  return response.status === 404 ? null : read({ data, response }).email
+}
+
+export async function changeEmail(key: string) {
+  read(await apiClient.POST('/api/account/change-email', { body: { key } }))
 }
 
 const VERIFY = '/api/auth/browser/v1/auth/email/verify'
@@ -86,6 +104,7 @@ export async function getConfirmation(key: string) {
   return { email, username: user.username }
 }
 
+/** Also signs them in, in the browser where they signed up or in a moment ago. */
 export async function confirmEmail(key: string) {
   const { error, response } = await apiClient.POST(VERIFY, { body: { key } })
   return doneWithoutSigningIn(response) ? null : problemsIn(response, error)
