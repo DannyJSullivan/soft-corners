@@ -52,8 +52,9 @@ def same_wait_for_every_address(get_response):
     def middleware(request):
         start = time.monotonic()
         response = get_response(request)
-        # A form with a mistake in it says nothing about the address, so that answer can come at once.
-        if request.path in SAME_WAIT and response.status_code != 400:
+        # Only these two are about an address. A mistake or a refusal comes at once, because whoever waits here
+        # takes one of the few threads that the whole site has.
+        if request.path in SAME_WAIT and response.status_code in (200, 401):
             time.sleep(max(0, start + SAME_WAIT[request.path] - time.monotonic()))
         return response
 
