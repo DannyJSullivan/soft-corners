@@ -199,14 +199,16 @@ The box was fitted again on 12 days of 2026, and these are its numbers. The firs
 - **Build, in five pull requests:**
   1. **Real emails.** Send them, confirm an address at `/verify-email`, and reset a password at `/reset-password`. `email_users --yes` then sends. Our logs have no email addresses anymore, so change the policy and its date.
   2. **Changing an email.** Add it to the account page. The new address only counts once it is confirmed. Then make confirming a must. Confirm your own on the live site first, or you can only get in with `set_email` on the Pi. Change the policy again.
-  3. **Limits** on sign-in, sign-up, emails to one address, and how many photo uploads one user can start. Every night, also delete the accounts that are more than 7 days old and never confirmed their address. The page that asks people to confirm has to say so, and so does the email.
-  4. **An alert** when the nightly jobs or backups fail.
+  3. **Limits** on sign-in, sign-up, emails to one address, and how many photo uploads one user can start. Every night, also delete the accounts that are more than 7 days old and never confirmed their address. The page that asks people to confirm has to say so, and so does the email. [What is limited, and how](architecture.md#what-is-limited-and-how) has the numbers. Change the policy again.
+  4. **An alert** when the nightly jobs or backups fail. It goes live together with the limits, so set the policy's date (`EFFECTIVE` in `web/src/policy.ts`) to that day.
   5. **Open sign-up,** after a second backup has been restored.
 - **Decided: SMTP2GO sends the emails.** It is free up to 1,000 a month and 200 a day, and needs no change to where the domain's own mail goes. It keeps a full copy of only one email in a thousand, where others keep every email, with the links to reset a password in them.
 - **Decided: people get an email when their password or email changes,** without an IP address in it.
 - **Decided: our own link changes an address,** not allauth's, and only for someone who is signed in to the account. [How emails are sent](architecture.md#how-emails-are-sent) says why.
 - **Decided: accounts that never confirm are deleted after 7 days.** They would keep their username and address otherwise, and someone who mistyped their address couldn't sign up again with the same name.
+- **Decided: the limits are counted in the API's memory,** not in the database, which every count would wake. A restart forgets them.
 - **Before the first part is live:** put SMTP2GO's user in the settings, and run `deploy/pi/install` after the release. The Pi doesn't take the new compose file by itself, and prints emails to the log until then.
+- **After the third part is live:** run `deploy/pi/install`, because the nightly job has a new command. Only run it once the Pi has the new version, because the old one doesn't know that command.
 - **Before the last part:** the site gets [an address of its own](https://github.com/DannyJSullivan/soft-corners/issues/91).
 - **Done when:** a second backup has been restored, [the list before sign-up opens](promises.md#before-sign-up-opens) is finished, and one other person has signed up and added a card without help.
 

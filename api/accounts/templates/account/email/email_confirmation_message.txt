@@ -3,4 +3,4 @@
 
 {{ activate_url }}
 
-The link works for 3 days. If it is not your account, ignore this email, and the address stays unconfirmed.{% endblock %}
+The link works for 3 days. If nobody confirms the account within 7 days of signing up, we delete it. If it is not your account, ignore this email.{% endblock %}

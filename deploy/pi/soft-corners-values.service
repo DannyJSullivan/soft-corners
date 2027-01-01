@@ -1,5 +1,5 @@
 [Unit]
-Description=Save what every Soft Corners inventory is worth today, and tidy up its photos
+Description=Save what every Soft Corners inventory is worth today, and delete what nobody needs
 Wants=network-online.target
 # Stats that are still being saved go first, so the database wakes once for all three.
 After=docker.service network-online.target soft-corners-stats.service
