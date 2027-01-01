@@ -8,7 +8,7 @@ export const Route = createFileRoute('/sign-in')({ component: SignIn })
 function SignIn() {
   const router = useRouter()
   return (
-    <main>
+    <main className="account-page">
       <AccountForm
         title="Sign in"
         fields={[
@@ -22,6 +22,9 @@ function SignIn() {
           await router.navigate({ to: '/' })
         }}
       />
+      <p>
+        <Link to="/reset-password">Forgot your password?</Link>
+      </p>
       <p>
         New here? <Link to="/sign-up">Sign up</Link>
       </p>

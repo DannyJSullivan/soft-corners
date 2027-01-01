@@ -77,6 +77,12 @@ def store(monkeypatch):
     return fake
 
 
+@pytest.fixture(autouse=True)
+def emails_at_once(monkeypatch):
+    """Sends emails right away instead of in the background, so that a test finds them in the outbox."""
+    monkeypatch.setattr("accounts.services._sender.submit", lambda send, message: send(message))
+
+
 @contextmanager
 def refused_by(rule):
     """The database itself must refuse what happens inside, because of the named rule."""

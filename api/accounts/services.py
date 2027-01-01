@@ -1,3 +1,7 @@
+import logging
+from concurrent.futures import ThreadPoolExecutor
+
+from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.mail import EmailMessage, mailers
 from django.db.models import F, Func, JSONField, Value
@@ -5,6 +9,11 @@ from django.db.models import F, Func, JSONField, Value
 from accounts.models import User
 from accounts.queries import people_to_email
 from shared.errors import Refused, Unavailable
+
+logger = logging.getLogger(__name__)
+
+# One email at a time, in a thread of its own. Python waits for the last one before it stops.
+_sender = ThreadPoolExecutor(max_workers=1, thread_name_prefix="emails")
 
 
 def save_preference(user: User, name: str, value: object) -> None:
@@ -31,6 +40,29 @@ def reopen_account(user: User) -> None:
     User.objects.filter(pk=user.pk).update(is_active=True)
 
 
+def send_confirmation(user: User) -> None:
+    """Emails the link that confirms their address."""
+    # An account made with createsuperuser has no row for its address yet.
+    address, _ = EmailAddress.objects.get_or_create(user=user, email=user.email, defaults={"primary": True})
+    if address.verified:
+        raise Refused("Your email address is already confirmed.")
+    address.send_confirmation()
+
+
+def send_later(message: EmailMessage) -> None:
+    """Sends it in the background, so that nobody waits for the email service, and a problem there never stops
+    someone from signing up."""
+    _sender.submit(_send, message)
+
+
+def _send(message: EmailMessage) -> None:
+    try:
+        message.send()
+    except Exception as error:
+        # Only what kind of problem it is. Its text can have the address in it, and our logs have none.
+        logger.error("An email was not sent: %s %s", type(error).__name__, getattr(error, "smtp_code", ""))
+
+
 def can_send_email() -> bool:
     """Not while emails are only printed to the log."""
     return settings.MAILERS["default"]["BACKEND"] != "django.core.mail.backends.console.EmailBackend"
@@ -42,7 +74,7 @@ def email_everyone(subject: str, text: str, after: int = 0) -> int:
     It stops at the first problem, and says after which account to go on, so that nobody gets it twice.
     """
     if not can_send_email():
-        raise Unavailable("There is no email service yet, so nothing was sent.")
+        raise Unavailable("No email service is set up here, so nothing was sent.")
     people = people_to_email(after)
     sent = 0
     try:

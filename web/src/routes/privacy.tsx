@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 
-import { BACKUPS, LOGS, OPERATOR, REPLY } from '../policy'
+import { BACKUPS, EMAILS, LOGS, OPERATOR, REPLY } from '../policy'
 import { ContactLink, TextPage } from '../ui/TextPage'
 
 export const Route = createFileRoute('/privacy')({
@@ -22,7 +22,7 @@ const COLLECTED = [
     'To show the site the way you chose',
   ],
   [
-    'Technical logs, such as IP address, browser, pages requested and sometimes your email address',
+    'Technical logs, such as IP address, browser and pages requested',
     'To keep the site secure and fix problems',
   ],
 ]
@@ -68,6 +68,7 @@ function Privacy() {
         <li>Vercel, which delivers the site and passes requests to our server</li>
         <li>Neon, which hosts our database</li>
         <li>Cloudflare, which stores photos and encrypted backups</li>
+        <li>SMTP2GO, which sends our emails</li>
         <li>Tailscale, which carries encrypted traffic to our server and cannot read it</li>
       </ul>
       <p>We run the server that handles your requests ourselves. It also keeps encrypted backups.</p>
@@ -101,6 +102,10 @@ function Privacy() {
           policies say.
         </li>
         <li>
+          Emails we send you: SMTP2GO keeps details such as your address, the subject and the time for {EMAILS} days,
+          and a full copy of about one in a thousand emails.
+        </li>
+        <li>
           After you delete your account: its number and the time it was made, for about {BACKUPS} days. With those we
           can delete it again if we ever have to restore a backup.
         </li>
@@ -110,8 +115,9 @@ function Privacy() {
       <p>
         Wherever you live, you can view, change and delete your cards and photos on the site. On the page “
         <Link to="/account">Your account</Link>” you can change your password, download everything we have about you,
-        and delete your account. To change your username or email address, or if you cannot sign in, email{' '}
-        <ContactLink />. We will reply within {REPLY} days.
+        and delete your account. If you forget your password, you can reset it from the{' '}
+        <Link to="/sign-in">sign-in page</Link>. To change your username or email address, or if you still cannot sign
+        in, email <ContactLink />. We will reply within {REPLY} days.
       </p>
 
       <h2>Children</h2>
@@ -129,7 +135,8 @@ function Privacy() {
       <h2>Where data is kept, and changes</h2>
       <p>
         Our server and database are in the United States. Cloudflare stores photos and backups in its Eastern North
-        America region, which may include places outside the United States. If this policy changes, we will update the
+        America region, which may include places outside the United States. SMTP2GO handles our emails in the United
+        States. If this policy changes, we will update the
         date above and email you about important changes before they apply.
       </p>
     </TextPage>

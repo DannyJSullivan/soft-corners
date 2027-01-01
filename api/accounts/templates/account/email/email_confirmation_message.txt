@@ -1,0 +1,6 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}The Soft Corners account {{ user.username }} uses this email address. If that is your account, confirm the address here:
+
+{{ activate_url }}
+
+The link works for 3 days. If it is not your account, ignore this email, and the address stays unconfirmed.{% endblock %}

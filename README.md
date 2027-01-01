@@ -15,7 +15,7 @@ http://localhost:8001.
 To change a port or a key, copy `.env.example` to `.env`.
 
 Starting the app also updates the database tables. Emails are not sent: they appear in
-`docker compose logs api`. To make an admin, or set someone's password:
+`docker compose logs api`. An `=` at the end of a line there means that the link goes on in the next one. To make an admin, or set someone's password:
 
 ```sh
 docker compose exec api python manage.py createsuperuser

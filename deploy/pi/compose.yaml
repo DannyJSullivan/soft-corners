@@ -33,6 +33,10 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:?}
       API_SECRET: ${API_SECRET:?}
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-}
+      # Only here, because nothing else sends emails.
+      SMTP2GO_USER: ${SMTP2GO_USER:?}
+      SMTP2GO_PASSWORD: ${SMTP2GO_PASSWORD:?}
+      EMAIL_FROM: ${EMAIL_FROM:?}
       R2_ENDPOINT: &r2-endpoint ${R2_ENDPOINT:?}
       R2_PHOTO_BUCKET: &photo-bucket ${R2_PHOTO_BUCKET:?}
       R2_PHOTO_KEY_ID: &photo-key ${R2_PHOTO_KEY_ID:?}
