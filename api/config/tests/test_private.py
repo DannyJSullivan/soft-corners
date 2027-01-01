@@ -12,6 +12,7 @@ from django.test import Client
 from django.utils import timezone
 
 from accounts.models import Role
+from accounts.queries import sign_new_email
 from config.api import api
 from config.tests.test_cookies import POLICY
 from conftest import jpeg
@@ -40,7 +41,12 @@ CARDS = "Inventory,Release,Set,Card number,SKU\nMine,2026 Brand Series 1,Base Se
 CALLS = {
     "save_theme": Call("PUT", "/account/theme", {"theme": "light"}, 204, {"body": {"theme": "pink"}}),
     "save_grading_fees": Call("PUT", "/account/grading-fees", {"count": False}, 204, {"body": {"count": "x"}}),
-    "send_confirmation": Call("POST", "/account/confirm-email", stranger=204),
+    # accounts/tests/test_new_email.py has the right password.
+    "send_change_link": Call(
+        "POST", "/account/new-email", {"email": "x@example.com", "password": "wrong"}, 409, {"body": {"email": "x"}}
+    ),
+    "check_change_link": Call("POST", "/account/change-email/check", {"key": "LINK"}, bad={"body": {}}),
+    "change_email": Call("POST", "/account/change-email", {"key": "LINK"}, bad={"body": {}}),
     "get_overview": Call("GET", "/inventory", stranger=200),
     "create_inventory": Call("POST", "/inventory", {"name": "Main"}, 201, {"body": {"name": " "}}),
     "save_columns": Call("PUT", "/inventory/columns", {"columns": ["sku"]}, 204, {"body": {"columns": ["no"]}}),
@@ -113,7 +119,8 @@ def ids(user, versions, store):
     store.put(f"incoming/{user.pk}/{UPLOAD}.jpg", jpeg())
     store.put(f"incoming/{user.pk}/{UPLOAD}-small.jpg", jpeg(480, 360))
     return {"PHOTO": photo.pk, "SALE": sale.pk, "PURCHASE": purchase.pk, "INVENTORY": main.pk, "EMPTY": empty.pk, "ITEM": item.pk, "VERSION": version, "CARD": item.variant.card_id,
-            "PERSON": item.variant.card.cardperson_set.get().person_id}
+            "PERSON": item.variant.card.cardperson_set.get().person_id,
+            "LINK": json.dumps(sign_new_email(user, "x@example.com"))}
 
 
 @pytest.fixture
@@ -214,8 +221,8 @@ def test_no_answer_is_ever_kept(name, send, user, other_user):
 
     assert {answer["Cache-Control"] for answer in answers} == {"private, no-store"}
     assert {cookie for answer in answers for cookie in answer.cookies} <= POLICY
-    # Main is taken and the password is wrong, so those two are a 409.
-    assert answers[0].status_code < 300 or name in ("create_inventory", "delete_account")
+    # Main is taken and the passwords are wrong, so those are a 409.
+    assert answers[0].status_code < 300 or name in ("create_inventory", "delete_account", "send_change_link")
 
 
 def test_a_stranger_cannot_mix_their_own_with_someone_elses(ids, other_user, client):

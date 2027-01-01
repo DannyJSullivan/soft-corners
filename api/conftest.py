@@ -13,6 +13,7 @@ from catalog.models import Card, CardSet, CardVariant, Manufacturer, Parallel, R
 from catalog.ports import NewCard, NewParallel, NewPerson, NewRelease, NewSet
 from catalog.services import add_release
 from config import settings as api_settings
+from config.middleware import SAME_WAIT, SIGN_UP
 from inventory.ports import StoredFile
 from people.models import Category, Franchise, Person, Team
 
@@ -75,6 +76,18 @@ def store(monkeypatch):
     fake = FakeStore()
     monkeypatch.setattr("config.photos.photo_store", lambda: fake)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def fast_passwords(settings):
+    """The real way to store a password takes most of a second on purpose, and many tests sign in."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
+def sign_up_at_once(monkeypatch):
+    """Without the seconds that everyone waits. config/tests/test_same_wait.py tests those."""
+    monkeypatch.setitem(SAME_WAIT, SIGN_UP, 0)
 
 
 @pytest.fixture(autouse=True)

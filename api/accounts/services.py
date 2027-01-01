@@ -1,13 +1,17 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote
 
+from allauth.account.adapter import get_adapter
 from allauth.account.models import EmailAddress
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage, mailers
+from django.db import transaction
 from django.db.models import F, Func, JSONField, Value
 
 from accounts.models import User
-from accounts.queries import people_to_email
+from accounts.queries import find_new_email, is_email_taken, people_to_email, sign_new_email
 from shared.errors import Refused, Unavailable
 
 logger = logging.getLogger(__name__)
@@ -40,13 +44,55 @@ def reopen_account(user: User) -> None:
     User.objects.filter(pk=user.pk).update(is_active=True)
 
 
-def send_confirmation(user: User) -> None:
-    """Emails the link that confirms their address."""
-    # An account made with createsuperuser has no row for its address yet.
-    address, _ = EmailAddress.objects.get_or_create(user=user, email=user.email, defaults={"primary": True})
-    if address.verified:
-        raise Refused("Your email address is already confirmed.")
-    address.send_confirmation()
+def check_new_email(user: User, email: str, password: str) -> str:
+    """The address as we would save it, or why it can't be asked for."""
+    if not user.check_password(password):
+        raise Refused("That isn’t your password.")
+    email = _clean_email(email)
+    if email == user.email:
+        raise Refused("That is already your email address.")
+    return email
+
+
+def send_change_link(user: User, email: str) -> None:
+    """Emails the link that changes their address to the new one. Until they open it, nothing changes.
+
+    When someone else has that address, an email there says so. The page must not, or it would tell who has an account.
+    """
+    if is_email_taken(email, user):
+        get_adapter().send_mail("account/email/email_in_use", email, {})
+        return
+    url = f"{settings.WEB_ORIGIN}/change-email/{quote(sign_new_email(user, email))}"
+    get_adapter().send_mail("account/email/email_change", email, {"username": user.username, "change_url": url})
+
+
+def change_email(user: User, key: str) -> None:
+    """Uses the link, and tells the old address."""
+    with transaction.atomic():
+        # Locked, so that two links used at once can't both work.
+        user = User.objects.select_for_update().get(pk=user.pk)
+        old = user.email
+        set_email(user, find_new_email(user, key))
+    get_adapter().send_mail("account/email/email_changed", old, {"username": user.username})
+
+
+def set_email(user: User, email: str) -> None:
+    """Gives them this address, already confirmed. Emails nobody, so an admin can use it when emails don't arrive."""
+    email = _clean_email(email)
+    if is_email_taken(email, user):
+        raise Refused("Another account has that address.")
+    with transaction.atomic():
+        EmailAddress.objects.filter(user=user).delete()
+        EmailAddress.objects.create(user=user, email=email, verified=True, primary=True)
+        user.email = email
+        user.save(update_fields=["email"])
+
+
+def _clean_email(email: str) -> str:
+    try:
+        return User._meta.get_field("email").clean(email.strip().lower(), None)
+    except ValidationError:
+        raise Refused("Enter a valid email address.") from None
 
 
 def send_later(message: EmailMessage) -> None:

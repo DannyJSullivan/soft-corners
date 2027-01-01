@@ -134,8 +134,14 @@ ACCOUNT_SIGNUP_ENABLED = os.environ.get("SIGNUP_ENABLED") == "1"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*"]
 ACCOUNT_LOGIN_METHODS = {"email", "username"}
 ACCOUNT_USERNAME_MIN_LENGTH = 3
-# People can sign in without confirming an address. "mandatory" would lock out every admin who hasn't.
-ACCOUNT_EMAIL_VERIFICATION = "optional"
+# Nobody signs in before they confirm their address. `set_email` lets someone in who can't, such as an admin.
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+# Confirming also signs them in, but only in the browser where they signed up or in a moment ago.
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
+# Closes allauth's own calls that add, remove and switch addresses: they want the password again, and no way of
+# giving it is allowed. accounts/services.py changes an address instead.
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
+ACCOUNT_REAUTHENTICATION_METHODS = []
 
 # Emails. Only the live API has a user at SMTP2GO. Everywhere else they are printed to the log.
 SMTP2GO_USER = os.environ.get("SMTP2GO_USER", "")
@@ -155,11 +161,11 @@ if SMTP2GO_USER:
 DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM", "Soft Corners <nobody@localhost>")
 ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "Soft Corners: "
-# An email after someone's password or address changed.
+# An email after someone's password changed. Our own service sends the one about a new address.
 ACCOUNT_EMAIL_NOTIFICATIONS = True
 # Nobody without an account gets an email because a stranger typed their address.
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
-# How long the links in emails work. The emails say so too, in accounts/templates.
+# How long the links in emails work, also the one to a new address. The emails say so too, in accounts/templates.
 ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3
 PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
