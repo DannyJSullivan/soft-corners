@@ -278,7 +278,10 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How long copies on the Pi are kept | `jobs/backup.py` for the database, and `jobs/photos.py` for photos |
 | Who a username or email belongs to, for an admin’s command | `find_user` in `accounts/queries.py` |
 | What the terms and the privacy policy promise, and what keeps each promise | The two pages in `web/src/routes/`, and [promises.md](promises.md) |
-| Who runs the site, the contact address, the date of the terms, and the days that both pages name | `web/src/policy.ts` |
+| Who runs the site, the contact address, the date of the terms, and the days that they name | `web/src/policy.ts` |
+| What our emails say | `accounts/templates/account/email/` |
+| How long the links in them work | `config/settings.py`. The emails and the pages repeat it. |
+| How an email is sent, and what happens when that fails | `send_later` in `accounts/services.py` |
 | Who gets an email about a change, and whether emails can be sent | `people_to_email` in `accounts/queries.py`, and `can_send_email` in `accounts/services.py` |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
 | Colors | One file in `web/src/ui/` |
@@ -371,7 +374,17 @@ An admin can close someone's account with `close_account`. They are signed out e
 
 ## How everyone gets an email
 
-`email_users` sends one message to everyone with an account, such as before the terms change. Each person gets an email of their own, so nobody sees another address, and closed accounts get it too, because we still have their data. If it stops halfway, it says after which account to go on. There is no email service until step 18. Until then it refuses to send, and lists the addresses instead.
+`email_users` sends one message to everyone with an account, such as before the terms change. Each person gets an email of their own, so nobody sees another address, and closed accounts get it too, because we still have their data. If it stops halfway, it says after which account to go on. Where no email service is set up, such as in local development, it refuses to send.
+
+## How emails are sent
+
+Only the live API can send emails, through [SMTP2GO](https://www.smtp2go.com). Its user and password are in the Pi's settings. Everywhere else, emails are printed to the log.
+
+- **Which ones.** A link to confirm an address at sign-up, a link to choose a new password, and a notice after a password has changed. They are plain text, in `accounts/templates/`. Unlike the ones that allauth comes with, they don't show the API's address, or the IP address and browser of whoever asked.
+- **In the background.** One thread sends them after the answer, so nobody waits for SMTP2GO, and a problem there never stops a sign-up. An email that fails isn't tried again. The log says what kind of problem it was, without the address. People can ask for another one.
+- **Confirming an address.** The link leads to `/verify-email`, where a button confirms it. Opening the link changes nothing, because mail programs open links too, to check them. Confirming isn't a must yet.
+- **A forgotten password.** The link leads to `/reset-password`. It works once, and for a day. A new password signs out every browser.
+- **Nobody can find out who has an account.** Asking for a new password gives everyone the same answer after the same half second. An address without an account gets no email.
 
 ## How long logs are kept
 

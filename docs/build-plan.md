@@ -189,20 +189,23 @@ The box was fitted again on 12 days of 2026, and these are its numbers. The firs
 - **Decided: closing an account deletes nothing,** so that evidence stays. An admin can also delete an account or remove a photo, with a command on the Pi.
 - **Decided: a Content-Security-Policy** lets pages load only our own files and the photo bucket.
 - **Decided: one line at sign-up says that you agree to the terms.** There is no checkbox, and nothing extra is saved, because the date of the account shows which terms applied.
-- **Decided: the command that emails everyone comes now, and sends from step 18.** Until then it shows the message and lists the addresses, and refuses to send.
+- **Decided: the command that emails everyone comes now, and sends from step 18.** Until then it refuses to send, and lists the addresses.
 - **Before the third part is live:** add `PHOTO_ORIGIN` in Vercel, or no photo loads, and run `deploy/pi/install` after the release.
 - **Before the second part is live:** add GET to the CORS policy of the live photo bucket. Without it, the download fails for everyone with a photo.
 - **Done when:** every row in the [table of promises](promises.md) has a test or a setting you can point to, and deleting a test account also removes its photo files.
 
 ### Step 18. Open the site
 
-- **Build, before sign-up opens:** real emails, and what needs them:
-  - **Sending.** Choose an email service, and probably a domain to send from. Put both in the settings, and name the service in the privacy policy. `email_users --yes` then sends.
-  - **Confirming an email.** Add the page `/verify-email`, and make confirming an email a must. Confirm your own first, or you lock yourself out.
-  - **Resetting a password.** Add the pages under `/reset-password`, and a link on the sign-in page.
-  - **Changing an email.** Add it to the account page. The new address only counts once it is confirmed.
-  - **The policy.** Our logs then have no email addresses anymore, and nobody has to write to us to change one or to get back in. Change the wording and the date.
-- **Then build:** rate limits on sign-in and sign-up, a limit on how many photo uploads one user can start, an alert when the nightly jobs or backups fail, and open sign-up.
+- **Build, in five pull requests:**
+  1. **Real emails.** Send them, confirm an address at `/verify-email`, and reset a password at `/reset-password`. `email_users --yes` then sends. Our logs have no email addresses anymore, so change the policy and its date.
+  2. **Changing an email.** Add it to the account page. The new address only counts once it is confirmed. Then make confirming a must. Confirm your own on the live site first, or you lock yourself out. Change the policy again.
+  3. **Limits** on sign-in, sign-up, emails to one address, and how many photo uploads one user can start.
+  4. **An alert** when the nightly jobs or backups fail.
+  5. **Open sign-up,** after a second backup has been restored.
+- **Decided: SMTP2GO sends the emails.** It is free up to 1,000 a month and 200 a day, and needs no change to where the domain's own mail goes. It keeps a full copy of only one email in a thousand, where others keep every email, with the links to reset a password in them.
+- **Decided: people get an email when their password or email changes,** without an IP address in it.
+- **Before the first part is live:** put SMTP2GO's user in the settings, and run `deploy/pi/install` after the release. The Pi doesn't take the new compose file by itself, and prints emails to the log until then.
+- **Before the last part:** the site gets [an address of its own](https://github.com/DannyJSullivan/soft-corners/issues/91).
 - **Done when:** a second backup has been restored, [the list before sign-up opens](promises.md#before-sign-up-opens) is finished, and one other person has signed up and added a card without help.
 
 ## Rules for Claude Code

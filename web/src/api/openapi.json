@@ -3368,6 +3368,23 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/confirm-email": {
+      "post": {
+        "operationId": "send_confirmation",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Send Confirmation"
+      }
+    },
     "/api/account/grading-fees": {
       "put": {
         "operationId": "save_grading_fees",

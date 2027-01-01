@@ -1,3 +1,5 @@
+import time
+
 from django.conf import settings
 from django.core.exceptions import MiddlewareNotUsed
 from django.http import HttpResponseForbidden
@@ -30,6 +32,27 @@ def private_unless_public(get_response):
         response = get_response(request)
         if request.session.accessed or not response.has_header("Cache-Control"):
             response["Cache-Control"] = "private, no-store"
+        return response
+
+    return middleware
+
+
+RESET_REQUEST = "/api/auth/browser/v1/auth/password/request"
+SAME_WAIT = 0.5  # seconds, which is longer than either answer takes
+
+
+def same_wait_for_every_address(get_response):
+    """Answer everyone who asks for a new password after the same time.
+
+    An address with an account takes more queries, so a faster answer would say that nobody has that address.
+    """
+
+    def middleware(request):
+        if request.path != RESET_REQUEST:
+            return get_response(request)
+        start = time.monotonic()
+        response = get_response(request)
+        time.sleep(max(0, start + SAME_WAIT - time.monotonic()))
         return response
 
     return middleware

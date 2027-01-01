@@ -64,9 +64,61 @@ export async function changePassword(current_password: string, new_password: str
   return problemsIn(response, error)
 }
 
+/** Whether they opened the link that we sent to their address. */
+export async function isEmailConfirmed(): Promise<boolean> {
+  const { data } = read(await apiClient.GET('/api/auth/browser/v1/account/email'))
+  return data.some(({ primary, verified }) => primary && verified)
+}
+
+/** Sends another email with a link that confirms their address. */
+export async function sendConfirmation() {
+  read(await apiClient.POST('/api/account/confirm-email'))
+}
+
+const VERIFY = '/api/auth/browser/v1/auth/email/verify'
+
+/** The address and username that a link from an email would confirm, or null when the link doesn't work any more. */
+export async function getConfirmation(key: string) {
+  const params = { header: { 'X-Email-Verification-Key': key } }
+  const { data, response } = await apiClient.GET(VERIFY, { params })
+  if (response.status === 400) return null
+  const { email, user } = read({ data, response }).data
+  return { email, username: user.username }
+}
+
+export async function confirmEmail(key: string) {
+  const { error, response } = await apiClient.POST(VERIFY, { body: { key } })
+  return doneWithoutSigningIn(response) ? null : problemsIn(response, error)
+}
+
+/** Emails a link to choose a new password. The answer is the same when nobody has that address. */
+export async function requestPassword(email: string) {
+  const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/password/request', { body: { email } })
+  return problemsIn(response, error)
+}
+
+const RESET = '/api/auth/browser/v1/auth/password/reset'
+
+/** Whose password a link from an email would change, or null when the link doesn't work any more. */
+export async function getReset(key: string) {
+  const params = { header: { 'X-Password-Reset-Key': key } }
+  const { data, response } = await apiClient.GET(RESET, { params })
+  if (response.status === 400) return null
+  return { username: read({ data, response }).data.user?.username }
+}
+
+/** Every browser that they are signed in with has to sign in again. */
+export async function resetPassword(key: string, password: string) {
+  const { error, response } = await apiClient.POST(RESET, { body: { key, password } })
+  return doneWithoutSigningIn(response) ? null : problemsIn(response, error)
+}
+
 export async function deleteAccount(password: string) {
   read(await apiClient.POST('/api/privacy/delete-account', { body: { password } }))
 }
+
+/** allauth answers 401 when a link from an email did its work, and the person isn't signed in. */
+const doneWithoutSigningIn = (response: Response) => response.status === 401
 
 /** Null when it worked. */
 function problemsIn(response: Response, error: unknown): Problems | null {

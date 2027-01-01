@@ -8,7 +8,7 @@ export const Route = createFileRoute('/sign-up')({ component: SignUp })
 function SignUp() {
   const router = useRouter()
   return (
-    <main>
+    <main className="account-page">
       <AccountForm
         title="Sign up"
         fields={[

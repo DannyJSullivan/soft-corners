@@ -40,6 +40,7 @@ CARDS = "Inventory,Release,Set,Card number,SKU\nMine,2026 Brand Series 1,Base Se
 CALLS = {
     "save_theme": Call("PUT", "/account/theme", {"theme": "light"}, 204, {"body": {"theme": "pink"}}),
     "save_grading_fees": Call("PUT", "/account/grading-fees", {"count": False}, 204, {"body": {"count": "x"}}),
+    "send_confirmation": Call("POST", "/account/confirm-email", stranger=204),
     "get_overview": Call("GET", "/inventory", stranger=200),
     "create_inventory": Call("POST", "/inventory", {"name": "Main"}, 201, {"body": {"name": " "}}),
     "save_columns": Call("PUT", "/inventory/columns", {"columns": ["sku"]}, 204, {"body": {"columns": ["no"]}}),

@@ -1,0 +1,9 @@
+{% extends "account/email/base_message.txt" %}
+{% comment %} Without the IP address and the browser that allauth would put in here. {% endcomment %}
+{% block content %}Something in your Soft Corners account has changed:
+
+{% block notification_message %}{% endblock %}
+
+If that was you, there is nothing to do. If it was not, choose a new password right away, and reply to this email:
+
+{{ forgot_password_url }}{% endblock %}

@@ -55,7 +55,7 @@ export function AccountForm({ title, part, fields, note, submit, onDone }: Props
   return (
     <form onSubmit={handleSubmit}>
       <Heading>{title}</Heading>
-      {general.length > 0 && <p role="alert">{general.join(' ')}</p>}
+      {general.length > 0 && <p className="problem" role="alert">{general.join(' ')}</p>}
       {fields.map(({ name, label, type = 'text', autoComplete }) => (
         <p key={name}>
           <label htmlFor={name}>{label}</label>{' '}
@@ -70,7 +70,7 @@ export function AccountForm({ title, part, fields, note, submit, onDone }: Props
             aria-describedby={name in problems ? `${name}-problem` : undefined}
           />
           {name in problems && (
-            <span id={`${name}-problem`} role="alert">
+            <span id={`${name}-problem`} className="problem" role="alert">
               {' '}
               {problems[name]?.join(' ')}
             </span>

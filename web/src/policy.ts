@@ -3,7 +3,7 @@
 export const OPERATOR = 'Danny Sullivan'
 export const CONTACT = 'help@dsullivan.dev'
 /** Of both pages. Change it with every change to their text. */
-export const EFFECTIVE = 'December 31, 2026'
+export const EFFECTIVE = 'January 1, 2027'
 export const STATE = 'Massachusetts'
 export const MOST_OWED = '$100'
 
@@ -12,3 +12,5 @@ export const NOTICE = 14
 export const REPLY = 30
 export const BACKUPS = 35
 export const LOGS = 30
+/** SMTP2GO's own number, from its privacy policy. */
+export const EMAILS = 35
