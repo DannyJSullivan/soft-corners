@@ -1,5 +1,7 @@
 import io
+import os
 import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -52,6 +54,16 @@ def test_a_removed_photo_stays_for_30_days(full, tmp_path, key):
     assert copy_photos(full, tmp_path, key[1], NOW + timedelta(days=30)) == Copied(0, 0, 0)
     assert copy_photos(full, tmp_path, key[1], NOW + timedelta(days=31)) == Copied(0, 0, 1)
     assert files(tmp_path) == [f"{TWO}.age"]
+
+
+def test_copying_needs_no_database(settings, tmp_path):
+    """The Pi gives this job none. call_command leaves out what a real run does first, so this is a real run."""
+    env = os.environ | {"DATABASE_URL": "postgresql://unused", "R2_PHOTO_BUCKET": ""}
+    command = [sys.executable, "manage.py", "backup_photos", tmp_path]
+
+    run = subprocess.run(command, cwd=settings.BASE_DIR, env=env, capture_output=True, text=True)
+
+    assert run.stderr.strip() == "CommandError: R2_PHOTO_BUCKET is not set."
 
 
 @pytest.mark.parametrize("broken", ["key", "store"])
