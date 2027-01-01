@@ -55,5 +55,7 @@ def _delete(user_id: int) -> None:
 def _end_sessions(user_id: int) -> None:
     """A session holds the name or email that someone signed in with, and no column says whose it is."""
     sessions = Session.objects.filter(expire_date__gt=timezone.now()).iterator()
-    theirs = [each.pk for each in sessions if each.get_decoded().get("_auth_user_id") == str(user_id)]
+    # The second is there from the moment the password was right, before they confirmed their address.
+    keys = ("_auth_user_id", "account_authentication_methods_user")
+    theirs = [each.pk for each in sessions if str(user_id) in map(each.get_decoded().get, keys)]
     Session.objects.filter(pk__in=theirs).delete()

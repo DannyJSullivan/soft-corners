@@ -1,0 +1,5 @@
+{% extends "account/email/base_message.txt" %}
+{% comment %} Not the notice that other changes use, because a link for a new password no longer comes here. {% endcomment %}
+{% block content %}The Soft Corners account {{ username }} now uses a different email address. You can no longer sign in or reset your password with this one.
+
+If that was you, there is nothing to do. If it was not, reply to this email right away.{% endblock %}

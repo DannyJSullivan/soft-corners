@@ -1,0 +1,6 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}The Soft Corners account {{ username }} wants to use this email address from now on. If that is your account, sign in and confirm the address here:
+
+{{ change_url }}
+
+The link works once, and for 3 days. If it is not your account, ignore this email, and nothing changes.{% endblock %}

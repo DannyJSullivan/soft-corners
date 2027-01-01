@@ -15,6 +15,7 @@ from accounts.models import Role, User
 from inventory.models import Inventory, InventoryItem, InventoryValue, ItemPhoto, Purchase
 from inventory.services import tidy_photos
 from pricing.models import PricePoint, PriceSource
+from privacy.services import delete_user
 from shared.errors import Unavailable
 
 pytestmark = pytest.mark.django_db
@@ -95,6 +96,19 @@ def test_nothing_of_the_user_is_left(fill, theirs, store, django_capture_on_comm
     # Both of their browsers are signed out, and the other user is not.
     assert [browser.get("/api/inventory").status_code for browser in (first, second, stranger)] == [401, 401, 200]
     assert {session.get_decoded().get("_auth_user_id") for session in Session.objects.all()} == {str(theirs.pk)}
+
+
+def test_a_browser_that_still_had_to_confirm_an_address_is_forgotten_too(user, other_user):
+    for each in (user, other_user):
+        each.set_password(PASSWORD)
+        each.save()
+        body = {"username": each.username, "password": PASSWORD}
+        Client().post("/api/auth/browser/v1/auth/login", body, content_type="application/json")
+    assert Session.objects.count() == 2
+
+    delete_user(user)
+
+    assert other_user.username in str(Session.objects.get().get_decoded())
 
 
 def test_every_table_that_points_at_a_user_is_filled(mine, tables):

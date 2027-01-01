@@ -220,6 +220,20 @@
         "title": "CardSummary",
         "type": "object"
       },
+      "ChangeLink": {
+        "properties": {
+          "key": {
+            "maxLength": 2000,
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ChangeLink",
+        "type": "object"
+      },
       "Changes": {
         "description": "Only what is sent is changed. Null empties it.",
         "properties": {
@@ -715,6 +729,19 @@
           "marks"
         ],
         "title": "FilterOptions",
+        "type": "object"
+      },
+      "FoundEmail": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "FoundEmail",
         "type": "object"
       },
       "FoundPlayer": {
@@ -1830,6 +1857,26 @@
           "copies"
         ],
         "title": "NewCopies",
+        "type": "object"
+      },
+      "NewEmail": {
+        "properties": {
+          "email": {
+            "maxLength": 1000,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1000,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "NewEmail",
         "type": "object"
       },
       "NewPhoto": {
@@ -3368,10 +3415,20 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/account/confirm-email": {
+    "/api/account/change-email": {
       "post": {
-        "operationId": "send_confirmation",
+        "operationId": "change_email",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLink"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No Content"
@@ -3382,7 +3439,41 @@
             "SessionAuth": []
           }
         ],
-        "summary": "Send Confirmation"
+        "summary": "Change Email"
+      }
+    },
+    "/api/account/change-email/check": {
+      "post": {
+        "operationId": "check_change_link",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundEmail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Check Change Link"
       }
     },
     "/api/account/grading-fees": {
@@ -3410,6 +3501,33 @@
           }
         ],
         "summary": "Save Grading Fees"
+      }
+    },
+    "/api/account/new-email": {
+      "post": {
+        "operationId": "send_change_link",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Send Change Link"
       }
     },
     "/api/account/theme": {

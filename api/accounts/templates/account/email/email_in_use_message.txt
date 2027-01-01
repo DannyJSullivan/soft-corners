@@ -1,0 +1,4 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}Someone wanted to use this email address for another Soft Corners account, but your account already uses it. An address can belong to one account only, so nothing has changed.
+
+If that was you, use a different address for the other account. If it was not, there is nothing to do.{% endblock %}

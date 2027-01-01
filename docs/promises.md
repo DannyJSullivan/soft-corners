@@ -31,6 +31,7 @@ A test is named by its file in `api/`. A setting outside the repo has the day so
 | Photos and backups are in Eastern North America | The location of the live buckets (2026-12-31). Cloudflare calls it [a best effort](https://developers.cloudflare.com/r2/reference/data-location/), so the policy doesn't promise the United States. A new bucket with [the `us` jurisdiction](https://developers.cloudflare.com/changelog/post/2026-08-17-r2-us-jurisdiction/) would. |
 | We email people before important changes | `email_users`, with `jobs/tests/test_email_users.py`. It sends through SMTP2GO. |
 | You can reset a forgotten password from the sign-in page | `test_a_forgotten_password_can_be_replaced_once` in `accounts/tests/test_emails.py` |
+| You can change your email address on the page “Your account” | `test_an_address_changes_only_when_its_link_is_used` in `accounts/tests/test_new_email.py` |
 | Our logs have no email addresses | Only local development prints emails to the log. When an email can't be sent, the log only says what kind of problem it was: `test_signing_up_works_while_the_email_service_does_not` in the same file |
 | SMTP2GO keeps details of an email for 35 days, and a full copy of one in a thousand | [Its own privacy policy](https://www.smtp2go.com/privacy/) (2026-12-31), which says 35 days for both. The number is `EMAILS` in `web/src/policy.ts`. |
 | SMTP2GO handles our emails in the United States | Its account page says that the account is hosted there (2026-12-31) |
@@ -48,7 +49,6 @@ A test is named by its file in `api/`. A setting outside the repo has the day so
 
 Nobody else can have an account until step 18 opens sign-up, so these have to be done by then:
 
-- **Changing an email address.** The policy says to write to us, and there is no page or command for it.
 - **A failed backup.** Nothing warns us. If the nightly jobs fail for long, a backup or a removed photo can stay longer than 35 days.
 
 ## Before sign-up opens

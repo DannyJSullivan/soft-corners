@@ -45,7 +45,7 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    ```
 
    To undo the first: `sudo tailscale funnel --https=10000 --set-path=/api off`.
-7. **Your account.** In the folder on the Pi, run `sudo docker compose exec admin python manage.py createsuperuser`.
+7. **Your account.** In the folder on the Pi, run `sudo docker compose exec admin python manage.py createsuperuser`. The first time you sign in on the site, you get a link to confirm your address. If it doesn’t arrive, use [`set_email`](#someone-cant-sign-in). The admin site doesn’t ask for it.
 
 ## Backups
 
@@ -216,6 +216,18 @@ sudo docker compose exec api python manage.py remove_photo FILE
 
 Use `api`, not another service. Sessions are signed with its key, so the others can't find the ones to delete.
 
+## Someone can't sign in
+
+Nobody can sign in on the site before they confirm their address. When the link doesn't arrive, when they mistyped their address at sign-up, or when they lost their mailbox, this gives an account an address that is already confirmed. In the folder on the Pi:
+
+```sh
+sudo docker compose exec api python manage.py set_email NAME EMAIL
+```
+
+`NAME` is a username or an email, and `EMAIL` can be the address that they already have. It works for your own account too, and emails nobody. Be sure who is asking first, because whoever reads that address can then choose a new password. They choose one on the sign-in page, which also signs out everyone else.
+
+The admin site doesn't ask for a confirmed address.
+
 ## Emails
 
 [SMTP2GO](https://www.smtp2go.com) sends the site's emails, such as the link to reset a password. Its free plan has 1,000 a month and 200 a day.
@@ -272,6 +284,7 @@ Nothing that the app writes down is kept for 30 days. The rest of the Pi keeps i
 | `curl -sI https://YOUR-PROJECT.vercel.app \| grep -i content-security-policy` | It has the address of the photo bucket, and no `PHOTO_ORIGIN` |
 | On the Pi: `journalctl --namespace=soft-corners -n 5` | It has lines from today |
 | Ask for a new password on the sign-in page, with your own address | An email arrives, not in spam, from `EMAIL_FROM`. Its link opens the live site. |
+| On the Pi: `sudo docker compose exec api python -c "import os,time,django; os.environ['DJANGO_SETTINGS_MODULE']='config.settings'; django.setup(); from django.contrib.auth.hashers import make_password; t=time.time(); make_password('x'); print(time.time()-t)"` | Less than 2.5. Signing up always takes 3 seconds, so that nobody can tell whether an address has an account. If this takes longer, raise `SAME_WAIT` in `config/middleware.py`. |
 | Start the backup, then look in `backups/photos` on the Pi | The photo is there, with a name that ends in `.age` |
 
 ## When something is wrong

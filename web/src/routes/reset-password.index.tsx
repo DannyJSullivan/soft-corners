@@ -23,7 +23,6 @@ function ResetPassword() {
           if (!problems) setSentTo(email.trim())
           return problems
         }}
-        onDone={async () => {}}
       />
       {/* Always there, because a screen reader only reads what changes inside it. It doesn't say whether anyone has
           that address. */}

@@ -18,10 +18,10 @@ type Props = {
   note?: ReactNode
   /** Returns null when it worked. */
   submit: (values: Record<string, string>) => Promise<Problems | null>
-  onDone: () => Promise<void>
+  onDone?: () => Promise<void>
 }
 
-/** The forms that sign someone in or up, or change their password. Only their fields differ. */
+/** The forms that sign someone in or up, or change their password or address. Only their fields differ. */
 export function AccountForm({ title, part, fields, note, submit, onDone }: Props) {
   const [problems, setProblems] = useState<Problems>({})
   const [busy, setBusy] = useState(false)
@@ -38,7 +38,7 @@ export function AccountForm({ title, part, fields, note, submit, onDone }: Props
       )
       setProblems(found ?? {})
       if (!found) {
-        await onDone()
+        await onDone?.()
         form.reset()
       }
     } catch {
