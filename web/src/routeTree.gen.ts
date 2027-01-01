@@ -22,6 +22,9 @@ import { Route as InventoryIndexRouteImport } from './routes/inventory.index'
 import { Route as InventoryInventoryIdRouteImport } from './routes/inventory.$inventoryId'
 import { Route as PlayersIndexRouteImport } from './routes/players.index'
 import { Route as PlayersPersonIdRouteImport } from './routes/players.$personId'
+import { Route as ResetPasswordIndexRouteImport } from './routes/reset-password.index'
+import { Route as ResetPasswordKeyRouteImport } from './routes/reset-password.$key'
+import { Route as VerifyEmailKeyRouteImport } from './routes/verify-email.$key'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +91,21 @@ const PlayersPersonIdRoute = PlayersPersonIdRouteImport.update({
   path: '/players/$personId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordIndexRoute = ResetPasswordIndexRouteImport.update({
+  id: '/reset-password/',
+  path: '/reset-password/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordKeyRoute = ResetPasswordKeyRouteImport.update({
+  id: '/reset-password/$key',
+  path: '/reset-password/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyEmailKeyRoute = VerifyEmailKeyRouteImport.update({
+  id: '/verify-email/$key',
+  path: '/verify-email/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -101,8 +119,11 @@ export interface FileRoutesByFullPath {
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
+  '/reset-password/$key': typeof ResetPasswordKeyRoute
+  '/verify-email/$key': typeof VerifyEmailKeyRoute
   '/inventory/': typeof InventoryIndexRoute
   '/players/': typeof PlayersIndexRoute
+  '/reset-password/': typeof ResetPasswordIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -115,8 +136,11 @@ export interface FileRoutesByTo {
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
+  '/reset-password/$key': typeof ResetPasswordKeyRoute
+  '/verify-email/$key': typeof VerifyEmailKeyRoute
   '/inventory': typeof InventoryIndexRoute
   '/players': typeof PlayersIndexRoute
+  '/reset-password': typeof ResetPasswordIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -131,8 +155,11 @@ export interface FileRoutesById {
   '/cards/$cardId': typeof CardsCardIdRoute
   '/inventory/$inventoryId': typeof InventoryInventoryIdRoute
   '/players/$personId': typeof PlayersPersonIdRoute
+  '/reset-password/$key': typeof ResetPasswordKeyRoute
+  '/verify-email/$key': typeof VerifyEmailKeyRoute
   '/inventory/': typeof InventoryIndexRoute
   '/players/': typeof PlayersIndexRoute
+  '/reset-password/': typeof ResetPasswordIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -148,8 +175,11 @@ export interface FileRouteTypes {
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
     | '/players/$personId'
+    | '/reset-password/$key'
+    | '/verify-email/$key'
     | '/inventory/'
     | '/players/'
+    | '/reset-password/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -162,8 +192,11 @@ export interface FileRouteTypes {
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
     | '/players/$personId'
+    | '/reset-password/$key'
+    | '/verify-email/$key'
     | '/inventory'
     | '/players'
+    | '/reset-password'
   id:
     | '__root__'
     | '/'
@@ -177,8 +210,11 @@ export interface FileRouteTypes {
     | '/cards/$cardId'
     | '/inventory/$inventoryId'
     | '/players/$personId'
+    | '/reset-password/$key'
+    | '/verify-email/$key'
     | '/inventory/'
     | '/players/'
+    | '/reset-password/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -192,7 +228,10 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   CardsCardIdRoute: typeof CardsCardIdRoute
   PlayersPersonIdRoute: typeof PlayersPersonIdRoute
+  ResetPasswordKeyRoute: typeof ResetPasswordKeyRoute
+  VerifyEmailKeyRoute: typeof VerifyEmailKeyRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
+  ResetPasswordIndexRoute: typeof ResetPasswordIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -288,6 +327,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayersPersonIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password/': {
+      id: '/reset-password/'
+      path: '/reset-password'
+      fullPath: '/reset-password/'
+      preLoaderRoute: typeof ResetPasswordIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password/$key': {
+      id: '/reset-password/$key'
+      path: '/reset-password/$key'
+      fullPath: '/reset-password/$key'
+      preLoaderRoute: typeof ResetPasswordKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-email/$key': {
+      id: '/verify-email/$key'
+      path: '/verify-email/$key'
+      fullPath: '/verify-email/$key'
+      preLoaderRoute: typeof VerifyEmailKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -316,7 +376,10 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   CardsCardIdRoute: CardsCardIdRoute,
   PlayersPersonIdRoute: PlayersPersonIdRoute,
+  ResetPasswordKeyRoute: ResetPasswordKeyRoute,
+  VerifyEmailKeyRoute: VerifyEmailKeyRoute,
   PlayersIndexRoute: PlayersIndexRoute,
+  ResetPasswordIndexRoute: ResetPasswordIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

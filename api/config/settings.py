@@ -51,11 +51,12 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.postgres",
     "django.contrib.sessions",
+    # Before allauth, so that our emails replace the ones allauth comes with.
+    "accounts",
     "allauth",
     "allauth.account",
     "allauth.headless",
     "ninja",
-    "accounts",
     "people",
     "catalog",
     "importing",
@@ -71,6 +72,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "config.middleware.private_unless_public",
+    "config.middleware.same_wait_for_every_address",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -132,10 +134,34 @@ ACCOUNT_SIGNUP_ENABLED = os.environ.get("SIGNUP_ENABLED") == "1"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*"]
 ACCOUNT_LOGIN_METHODS = {"email", "username"}
 ACCOUNT_USERNAME_MIN_LENGTH = 3
-# There is no email service yet, so emails are printed to the log and people can sign in
-# without confirming an address. Before step 18: choose a service and make this "mandatory".
+# People can sign in without confirming an address. "mandatory" would lock out every admin who hasn't.
 ACCOUNT_EMAIL_VERIFICATION = "optional"
+
+# Emails. Only the live API has a user at SMTP2GO. Everywhere else they are printed to the log.
+SMTP2GO_USER = os.environ.get("SMTP2GO_USER", "")
 MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+if SMTP2GO_USER:
+    MAILERS["default"] = {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": "mail.smtp2go.com",
+            "port": 465,
+            "use_ssl": True,
+            "username": SMTP2GO_USER,
+            "password": os.environ["SMTP2GO_PASSWORD"],
+            "timeout": 10,  # seconds. Without it, a service that doesn't answer is waited for forever.
+        },
+    }
+DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM", "Soft Corners <nobody@localhost>")
+ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "Soft Corners: "
+# An email after someone's password or address changed.
+ACCOUNT_EMAIL_NOTIFICATIONS = True
+# Nobody without an account gets an email because a stranger typed their address.
+ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
+# How long the links in emails work. The emails say so too, in accounts/templates.
+ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3
+PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
 # The web app draws every page, so allauth only answers with JSON, under /api/auth/.
 HEADLESS_ONLY = True

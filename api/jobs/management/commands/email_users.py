@@ -35,4 +35,4 @@ class Command(BaseCommand):
         if can_send_email():
             self.stdout.write("Add --yes to send it.")
         else:
-            self.stdout.write("There is no email service yet. --addresses lists who to send it to yourself, in BCC.")
+            self.stdout.write("No email service is set up here. --addresses lists who to send it to yourself, in BCC.")

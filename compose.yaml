@@ -29,6 +29,7 @@ services:
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
       WEB_ORIGIN: http://localhost:${WEB_PORT:-5173}
       SIGNUP_ENABLED: "1"
+      # Never add SMTP2GO_USER here. Without it, emails go to the log and not to people.
       # Without a bucket the app works, and takes no photos.
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_PHOTO_BUCKET: ${R2_PHOTO_BUCKET:-}

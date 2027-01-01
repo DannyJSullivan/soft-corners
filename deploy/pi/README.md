@@ -32,6 +32,7 @@ The Pi needs Docker, Tailscale, and a firewall rule that keeps Docker networks w
    ```
 
    **Without the private key, no backup can ever be opened.**
+   Emails need a user at [SMTP2GO](#emails).
 4. **R2.** Make one bucket for the second copy of each backup, as described under [Backups](#backups), another for [photos](#photos) and a third for [NatStat's answers](#game-stats).
 5. **Pi.** Run `deploy/pi/install`. It uses the name `raspberrypi` from your SSH settings, or another with `PI=name deploy/pi/install`.
 6. **Tailscale.** On the Pi, look at what is already shared and save a copy. Adding a path leaves the port's other paths alone, but a command without `--set-path` replaces what is there.
@@ -215,6 +216,23 @@ sudo docker compose exec api python manage.py remove_photo FILE
 
 Use `api`, not another service. Sessions are signed with its key, so the others can't find the ones to delete.
 
+## Emails
+
+[SMTP2GO](https://www.smtp2go.com) sends the site's emails, such as the link to reset a password. Its free plan has 1,000 a month and 200 a day.
+
+1. Make an account, and add your domain as a **verified sender**. SMTP2GO shows the CNAME records to add where the domain's DNS is. They don't touch the domain's own mail.
+2. If the domain has no DMARC record yet, add a TXT record named `_dmarc` with `v=DMARC1; p=none`.
+3. Make an **SMTP user** for this app. That isn't the user you sign in with. Leave tracking of opens and clicks off, because the privacy policy says that we don't track people.
+4. Put its name and password in `.env.prod`, with `EMAIL_FROM`, an address of that domain where you read the answers. Then run `install`.
+
+Never put them in `.env`. Local development prints emails to the log, and can't send one to a real person by accident.
+
+When an email can't be sent, nobody sees it on the site. The log says what kind of problem it was. A wrong password at SMTP2GO is `SMTPAuthenticationError`:
+
+```sh
+sudo docker compose logs api | grep "email was not sent"
+```
+
 ## Email everyone
 
 The terms promise an email before an important change. Write the message in a file on the Pi, and run this in the folder there. It shows the message and how many people would get it:
@@ -223,13 +241,9 @@ The terms promise an email before an important change. Write the message in a fi
 sudo docker compose exec -T api python manage.py email_users "SUBJECT" < message.txt
 ```
 
-**Until step 18 the site can't send emails.** This lists the addresses instead. Send the message from the contact address, and put them in BCC, so that nobody sees the others:
+Add `--yes` to send it. If it stops halfway, it says how to go on with `--after`, so that nobody gets it twice. SMTP2GO sends 200 a day for free. More than that waits until the next day, and above 1,000 a month it refuses them.
 
-```sh
-sudo docker compose exec -T api python manage.py email_users --addresses
-```
-
-Once there is an email service, add `--yes` to the first line to send it. If it stops halfway, it says how to go on with `--after`, so that nobody gets it twice.
+If SMTP2GO doesn't work, `email_users --addresses` lists everyone. Send the message from the contact address, and put them in BCC, so that nobody sees the others.
 
 ## Logs
 
@@ -257,6 +271,7 @@ Nothing that the app writes down is kept for 30 days. The rest of the Pi keeps i
 | On the Pi: `systemctl list-timers soft-corners-stats.timer` | It shows the next time in `STATS_SCHEDULE` |
 | `curl -sI https://YOUR-PROJECT.vercel.app \| grep -i content-security-policy` | It has the address of the photo bucket, and no `PHOTO_ORIGIN` |
 | On the Pi: `journalctl --namespace=soft-corners -n 5` | It has lines from today |
+| Ask for a new password on the sign-in page, with your own address | An email arrives, not in spam, from `EMAIL_FROM`. Its link opens the live site. |
 | Start the backup, then look in `backups/photos` on the Pi | The photo is there, with a name that ends in `.age` |
 
 ## When something is wrong

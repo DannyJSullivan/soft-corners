@@ -44,7 +44,7 @@ def test_nothing_is_sent_without_yes(email_users):
 def test_it_does_not_pretend_to_send_without_an_email_service(email_users, people, settings, capsys):
     settings.MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
 
-    assert "no email service" in email_users(SUBJECT)
+    assert "No email service" in email_users(SUBJECT)
     with pytest.raises(CommandError, match="nothing was sent"):
         email_users(SUBJECT, "--yes")
     assert capsys.readouterr().out == ""  # no address in a log either

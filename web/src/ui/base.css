@@ -360,11 +360,10 @@ dialog form {
 dialog form > p {
   margin: 0; /* the gap is enough */
 }
+/* Only the color. No box, and no bar beside it. */
 .problem {
-  padding: 10px 14px;
-  border: 1px solid var(--field-border);
-  border-left: 4px solid var(--problem);
-  border-radius: 6px;
+  color: var(--problem);
+  font-weight: 600;
 }
 .toast {
   position: fixed;
