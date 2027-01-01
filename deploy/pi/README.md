@@ -11,7 +11,7 @@ Vercel serves the web app and forwards `/api` to a Raspberry Pi. The Pi runs the
 | `journald@soft-corners.conf` | How long the lines of the services below are kept |
 | `soft-corners-update.*` | Runs `update` every five minutes |
 | `soft-corners-stats.*` | Saves the newest game stats from NatStat, at the times in `STATS_SCHEDULE` |
-| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes sessions that have ended and photo files that no card has |
+| `soft-corners-values.*` | Saves what every inventory is worth, every night at 4:25, for the chart, then deletes sessions that have ended, accounts that nobody confirmed within 7 days, and photo files that no card has |
 | `soft-corners-backup.*` | Saves an encrypted copy of the database every night, on the Pi and in R2, then copies new photos to the Pi |
 
 A merge to `prod` updates the app by itself. After changing a file in this folder or a setting, run `install` again.
@@ -239,7 +239,7 @@ The admin site doesn't ask for a confirmed address.
 
 Never put them in `.env`. Local development prints emails to the log, and can't send one to a real person by accident.
 
-When an email can't be sent, nobody sees it on the site. The log says what kind of problem it was. A wrong password at SMTP2GO is `SMTPAuthenticationError`:
+When an email can't be sent, nobody sees it on the site. The log says what kind of problem it was. A wrong password at SMTP2GO is `SMTPAuthenticationError`. After 100 links to confirm an address in a day, it says that [today's limit](../../docs/architecture.md#what-is-limited-and-how) is reached:
 
 ```sh
 sudo docker compose logs api | grep "email was not sent"
@@ -293,4 +293,4 @@ On the Pi, `journalctl --namespace=+soft-corners -u soft-corners-update` shows e
 
 `journalctl --namespace=+soft-corners -u soft-corners-stats` shows what each stats run saved. If more than one day was missed, load those days with `--since` and `--until`, as for a [whole season](#load-a-whole-season).
 
-`journalctl --namespace=+soft-corners -u soft-corners-values` shows the nightly totals and how many photo files were deleted. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.
+`journalctl --namespace=+soft-corners -u soft-corners-values` shows the nightly totals, and how many unconfirmed accounts and photo files were deleted. A night that was missed can’t be filled in later, so the chart skips that day. To save today’s now, run `sudo systemctl start soft-corners-values`. A second run on the same day replaces the first.

@@ -1,14 +1,17 @@
 """Deleting an account with everything that belongs to it."""
 
+from datetime import datetime
+
 from django.contrib.sessions.models import Session
 from django.db import connection, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from accounts.models import User
 from inventory.ports import photo_store
 from inventory.rules.photos import deleted_name
 from inventory.services import delete_files_of
-from privacy.queries import accounts_to_delete_again
+from privacy.queries import accounts_to_delete_again, never_confirmed
 from shared.errors import Refused
 
 
@@ -33,15 +36,22 @@ def delete_again() -> int:
     return len(users)
 
 
-def _delete(user_id: int) -> None:
+def delete_unconfirmed(now: datetime) -> int:
+    """Deletes the accounts that were never confirmed or used. Returns how many."""
+    users = never_confirmed(now)
+    return sum(_delete(pk, users) for pk in list(users.values_list("pk", flat=True)))
+
+
+def _delete(user_id: int, among: QuerySet[User] | None = None) -> bool:
     """All of the rows, or none of them. The photo files go once that is certain. If the photo store doesn't
-    answer then, tidy_photos deletes them later."""
+    answer then, tidy_photos deletes them later. Says whether the account was still there, and still `among` those."""
     store = photo_store()
     with transaction.atomic():
         # The lock makes a card or photo that is being added right now wait, and then fail.
-        user = User.objects.select_for_update().filter(pk=user_id).first()
-        if user is None:  # deleted a moment ago, in another window
-            return
+        users = User.objects.all() if among is None else among
+        user = users.select_for_update().filter(pk=user_id).first()
+        if user is None:  # such as when it was deleted a moment ago, in another window
+            return False
         deleted = deleted_name(user.pk, user.created_at)
         _end_sessions(user_id)
         user.delete()
@@ -50,6 +60,7 @@ def _delete(user_id: int) -> None:
         if store:
             store.save_file(deleted, b"")
             transaction.on_commit(lambda: delete_files_of(user_id), robust=True)
+    return True
 
 
 def _end_sessions(user_id: int) -> None:

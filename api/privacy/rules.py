@@ -4,6 +4,8 @@ from collections.abc import Iterable, Sequence
 
 PART_BYTES = 200_000_000  # of photos in one ZIP, because the browser of a phone keeps all of it in memory
 MOST_LINKS = 50  # that one call gives. Each batch has to arrive before its links stop working.
+# How long someone has to confirm their address. The email, the page and the privacy policy say so too.
+UNCONFIRMED_DAYS = 7
 
 CARDS = "cards.csv"
 SALES = "saved-sales.csv"

@@ -1,8 +1,9 @@
 import time
+from threading import BoundedSemaphore
 
 from django.conf import settings
 from django.core.exceptions import MiddlewareNotUsed
-from django.http import HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden
 from django.utils.crypto import constant_time_compare
 
 
@@ -39,8 +40,30 @@ def private_unless_public(get_response):
 
 RESET_REQUEST = "/api/auth/browser/v1/auth/password/request"
 SIGN_UP = "/api/auth/browser/v1/auth/signup"
+SIGN_IN = "/api/auth/browser/v1/auth/login"
+# How many of these can run at the same time. Each keeps a thread for up to a few seconds, and api/Dockerfile gives the
+# whole site 8, so some are always left for everything else, however many visitors try.
+AT_ONCE = {SIGN_UP: 2, SIGN_IN: 2, RESET_REQUEST: 1}
 # In seconds, and longer than any answer takes. Signing up hashes a password, which is slow on purpose, and slowest on the Pi.
 SAME_WAIT = {RESET_REQUEST: 0.5, SIGN_UP: 3}
+
+
+def few_at_once(get_response):
+    """Refuse what is over AT_ONCE right away, because waiting for a place would take a thread too."""
+    places = {path: BoundedSemaphore(number) for path, number in AT_ONCE.items()}
+
+    def middleware(request):
+        place = places.get(request.path)
+        if place is None:
+            return get_response(request)
+        if not place.acquire(blocking=False):
+            return HttpResponse(status=429, headers={"Retry-After": "5"})
+        try:
+            return get_response(request)
+        finally:
+            place.release()
+
+    return middleware
 
 
 def same_wait_for_every_address(get_response):

@@ -110,12 +110,13 @@ services:
       DJANGO_SECRET_KEY: unused
     networks: [admin]
 
-  # The same timer runs this next. It deletes photo files that no card has.
+  # The same timer runs this next. It deletes accounts that nobody confirmed, then photo files that no card has.
+  # The second also runs when the first failed, and the container still ends as failed.
   tidy-photos:
     <<: *app
     profiles: [values]
     restart: "no"
-    command: python manage.py tidy_photos
+    command: sh -c "python manage.py delete_unconfirmed; deleted=$$?; python manage.py tidy_photos && exit $$deleted"
     environment:
       DATABASE_URL: ${DATABASE_URL:?}
       DJANGO_SECRET_KEY: unused

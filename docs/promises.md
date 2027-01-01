@@ -13,6 +13,7 @@ A test is named by its file in `api/`. A setting outside the repo has the day so
 | Inventories, values and photos are private to the account | `config/tests/test_private.py`, which fails when a new call isn't on its list. The photo bucket has no public address, and links to photos stop working: `test_a_link_to_a_photo_stops_working_and_is_the_same_for_a_while` in `integrations/tests/test_r2.py` |
 | You can download everything we have about you | `test_every_column_is_in_the_download_or_an_exception` in `privacy/tests/test_download.py` |
 | You can delete your account, with its photos | `test_nothing_of_the_user_is_left`, `test_every_table_that_points_at_a_user_is_filled` and `test_files_that_were_not_deleted_go_the_next_night` in `privacy/tests/test_delete_account.py` |
+| An account that nobody confirms or signs in to is deleted after 7 days | `delete_unconfirmed`, every night at 4:25, and `test_only_accounts_that_were_never_confirmed_or_used_go` in `privacy/tests/test_delete_unconfirmed.py`. The number is `UNCONFIRMED_DAYS` in `privacy/rules.py`. `UNCONFIRMED` in `web/src/policy.ts` and the email that confirms an address repeat it. |
 | A deleted account stays deleted after a backup is put back | `test_an_old_backup_does_not_bring_an_account_back` in the same file, and `delete_again` in [the steps for a restore](../deploy/pi/README.md#deleted-accounts) |
 | The number of a deleted account is kept for about 35 days | The rule for `deleted/` in the live photo bucket (2026-12-31). Cloudflare can take a day longer to delete a file. |
 | Backups are gone within 35 days | On the Pi: `test_only_backups_older_than_30_days_are_deleted` in `jobs/tests/test_backup.py` and `test_a_removed_photo_stays_for_30_days` in `jobs/tests/test_photos.py`. In R2: a rule deletes them after 31 days. |
@@ -20,6 +21,7 @@ A test is named by its file in `api/`. A setting outside the repo has the day so
 | Backups are encrypted | `test_a_backup_can_be_opened_only_with_the_private_key` in `jobs/tests/test_backup.py`, and `test_new_photos_are_copied_once_and_encrypted` in `jobs/tests/test_photos.py` |
 | Location data is removed from photos before they are saved | `inventory/tests/test_photo_files.py`, and `test_a_file_that_is_no_plain_picture_is_deleted_at_once` in `inventory/tests/test_photos.py` |
 | Our logs are gone within 30 days | `LOG_DAYS` in `deploy/pi/update`, and `deploy/pi/journald@soft-corners.conf` |
+| Counts of tries are gone within a day | `test_no_try_is_counted_for_more_than_a_day` in `accounts/tests/test_limits.py`. The counts are only in the API's memory. |
 | Two cookies, `sessionid` and `csrftoken` | `config/tests/test_cookies.py` |
 | The browser remembers the theme, and how far you scrolled until the tab is closed | `web/src/ui/theme.ts`, and `scrollRestoration` in `web/src/main.tsx`. Nothing else in `web/src` saves anything in the browser. |
 | No ads, no analytics and no other company's scripts | The Content-Security-Policy in `web/vercel.json`. Vercel Web Analytics is off, and Vercel sends its logs nowhere else (both 2026-12-31). |

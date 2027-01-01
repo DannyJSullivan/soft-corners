@@ -161,7 +161,7 @@ soft-corners/
     stats/           game lines, season totals, formulas
     privacy/         downloading everything about someone, deleting an account, and keeping it deleted
     integrations/    natstat/ (client.py for API v4, interstat.py for game stats, pitches.py for swings)  retrosheet/  chadwick/  file_storage/
-    jobs/            update_stats.py  daily_values.py  backup.py  photos.py  delete_again.py, admin commands to close or delete an account and to remove a photo, and the commands that load people, rosters, old seasons and set sheets and match names
+    jobs/            update_stats.py  daily_values.py  backup.py  photos.py  delete_unconfirmed.py  delete_again.py, admin commands to close or delete an account and to remove a photo, and the commands that load people, rosters, old seasons and set sheets and match names
     shared/          small helpers with no feature of their own, such as errors.py, numbers.py and caching.py
   web/src/
     routes/          one file per page, which puts features together
@@ -284,6 +284,11 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | When a link that changes an email address works, and for whom | `find_new_email` in `accounts/queries.py` |
 | How someone’s email address is saved | `set_email` in `accounts/services.py`. allauth only saves the first one, and that it is confirmed. |
 | How long the answer to a sign-up or a password request takes | `SAME_WAIT` in `config/middleware.py` |
+| How often someone can do something, such as sign in or start a photo upload | `ACCOUNT_RATE_LIMITS` in `config/settings.py` |
+| How many slow requests, such as sign-ins, run at the same time | `AT_ONCE` in `config/middleware.py` |
+| Which emails count toward the limit for confirming addresses | `CONFIRMATIONS` in `accounts/adapter.py` |
+| What the page says when there were too many tries | `problemsIn` in `web/src/features/account/session.ts` |
+| Which accounts are deleted because nobody confirmed them | `never_confirmed` in `privacy/queries.py`, and `UNCONFIRMED_DAYS` in `privacy/rules.py` |
 | How an email is sent, and what happens when that fails | `send_later` in `accounts/services.py` |
 | Who gets an email about a change, and whether emails can be sent | `people_to_email` in `accounts/queries.py`, and `can_send_email` in `accounts/services.py` |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
@@ -327,7 +332,7 @@ Every stats run that finds games prints the first two. Neon counts everything it
 - **The stats job runs on a schedule you can change.** One setting, `STATS_SCHEDULE`, holds the times. It starts with 10 PM, 1 AM, 4:20 AM and 7 AM Eastern. At about 6 minutes awake per run, that uses roughly 12 of the 400 free hours a month, and hourly would use about 73. The setting lives in the Pi’s settings file, because reading it from the database would wake the database. NatStat is asked first, so a run on a day without games doesn’t wake it either.
 - **Every run can be repeated safely.** It fetches the current day and the day before, and updates a game it already has instead of adding it twice. Late games and corrected box scores are then picked up by the next run. An answer that didn’t change isn’t saved again. Pitches come after all games of a run, because they are counted in the lines of the games. A problem with pitches therefore never costs a game.
 - **Few queries per page.** Every query now travels from the Pi to Ohio and back. Load a page’s rows together, save imports in bulk, and add tests that limit how many queries each page makes.
-- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `clearsessions` deletes the sessions that have ended, because each holds the name or email someone signed in with. Then `tidy_photos` deletes photo files that no card has.
+- **Daily values are saved at 4:25 AM Eastern,** by `daily_values`. The stats run five minutes before and the backup five minutes after, so the database wakes once for all three, and the backup has the new totals. Each waits for the one before it. Right after the totals, `clearsessions` deletes the sessions that have ended, because each holds the name or email someone signed in with. Then `delete_unconfirmed` deletes [accounts that nobody confirmed](#how-deleting-an-account-works), and `tidy_photos` deletes photo files that no card has.
 - **Public pages are cached by Vercel**, so search engines and bots don’t keep the database awake. Search, card and player answers are kept for an hour, so a new release or last night’s stats can take that long to show.
 - **The Pi saves an encrypted backup every night, starting in step 6.** Until then the database holds nothing that is hard to recreate. Neon’s free plan only goes back 6 hours. From step 10, each copy also goes to a private Cloudflare R2 bucket, which locks it for 30 days and deletes it after 31. From step 13, it also copies new photos from their own bucket to the Pi, encrypted with the same key, and keeps removed ones for 30 more days. Copies that are too old are deleted first, so a night that fails doesn’t keep them. Only the newest backup stays however old it is. The rows of single games are left out, unless `BACKUP_GAME_ROWS` is 1.
 - **The Pi can be replaced.** It holds the app, its keys and copies of the database. If it fails, start the same containers on another machine.
@@ -367,6 +372,7 @@ Someone deletes their own account on the page `/account`, with their password. A
 2. **A note.** The same transaction saves an empty file in the photo bucket, `deleted/`, with the account's number and the time it was made in its name. It holds no name or email, and R2 deletes it after 35 days.
 3. **Photos.** Their files go once the rows are gone. If R2 doesn't answer then, `tidy_photos` deletes them the next night.
 
+- **Accounts that nobody confirms** go the same way. Every night, `delete_unconfirmed` deletes those that are more than 7 days old, whose address was never confirmed and that nobody ever signed in to. Otherwise they would keep their username and address, and someone who mistyped their address couldn't sign up again with the same name. It leaves admins, closed accounts and accounts made with `createsuperuser` alone.
 - **Backups** still have the account until they are deleted, after 31 days at most. The note outlives them all. After an old backup is put back, `delete_again` reads the notes and deletes those accounts again.
 - **A new table** with something of a user has to be deleted too. A test in `privacy/tests` fails until it has a row to try that with.
 - **Without a bucket,** nothing is written down, so `delete_again` finds nothing.
@@ -385,11 +391,29 @@ Only the live API can send emails, through [SMTP2GO](https://www.smtp2go.com). I
 
 - **Which ones.** A link to confirm an address, a link to choose a new password, and a notice after a password or an address has changed. Someone also gets one when their address is used for a second account. They are plain text, in `accounts/templates/`. Unlike the ones that allauth comes with, they don't show the API's address, or the IP address and browser of whoever asked.
 - **In the background.** One thread sends them after the answer, so nobody waits for SMTP2GO, and a problem there never stops a sign-up. An email that fails isn't tried again. The log says what kind of problem it was, without the address. People can ask for another one.
-- **Confirming an address.** The link leads to `/verify-email`, where a button confirms it. Opening the link changes nothing, because mail programs open links too, to check them. Nobody can sign in before that. Signing in with the right password sends another link, at most every 3 minutes. Confirming also signs someone in, but only in the browser where they signed up or in during the last 15 minutes. On the Pi, `set_email` lets someone in without an email.
+- **Confirming an address.** The link leads to `/verify-email`, where a button confirms it. Opening the link changes nothing, because mail programs open links too, to check them. Nobody can sign in before that. Signing in with the right password sends another link, at most every 3 minutes and 5 times a day. Confirming also signs someone in, but only in the browser where they signed up or in during the last 15 minutes. On the Pi, `set_email` lets someone in without an email. An account that nobody confirms is [deleted after 7 days](#how-deleting-an-account-works).
 - **Changing an address.** The account page asks for the new address and the password, and sends a link to the new one. Nothing is saved until the link is used: the new address is only inside it, signed. It works for 3 days, and only while its owner is signed in, so a stranger who gets it because of a typing mistake can't take the account. A new address or password ends every older link. The old address then gets a notice, which doesn't name the new one.
 - **Why not allauth's own way to change an address.** It saves the new address before it is confirmed. Until then, it can already be used to reset the password, and its real owner can't sign up. Its calls are closed in `config/settings.py`.
 - **A forgotten password.** The link leads to `/reset-password`. It works once, and for a day. A new password signs out every browser.
 - **Nobody can find out who has an account.** Signing up and asking for a new password give everyone the same answer after the same time. Changing an address gives the same answer too. Only an email to a taken address says that it is taken. Asking for a new password sends nothing to an address without an account.
+
+## What is limited, and how
+
+Anyone can sign up, sign in and ask for emails, so each of those has limits. Every number is in `ACCOUNT_RATE_LIMITS` in `config/settings.py`. allauth counts the tries, for its own pages and for ours.
+
+| What | For one person | For the whole site |
+| --- | --- | --- |
+| New accounts | 10 a day from one IP address | 50 a day |
+| Wrong passwords | 10 a minute and 100 a day from one IP address, and 5 in 5 minutes for one username or email | |
+| Links to confirm an address | One in 3 minutes and 5 a day to one address. One account can ask for 5 new addresses a day. | 100 a day |
+| Links to choose a new password | One in 3 minutes and 5 a day to one address, and 10 an hour from one IP address | |
+| Photo uploads | 30 a minute and 1,000 a day | 2,000 a day |
+
+- **Why 100 emails.** SMTP2GO sends 200 a day for free. The other 100 are left for new passwords, and for notices about changes. Once the 100 are used up, signing up is refused too, because nobody could confirm the account.
+- **Strangers can't keep someone out for a day.** That's why wrong passwords for one username only count for 5 minutes. Whoever uses up the 5 links to a person's address also fills that person's mailbox with links that work for a day.
+- **Slow requests.** Signing up, signing in and asking for a new password each keep one of the API's 8 threads for up to a few seconds. Only 2, 2 and 1 of them run at the same time, and the next one is refused right away. The rest of the site therefore always has threads left.
+- **Where they are counted.** In the API's memory, so they cost no query and never wake the database. A restart forgets them. It only works while the API is one process, as `api/Dockerfile` says.
+- **What someone sees.** A refusal is a 429. With a `Retry-After` of a few seconds, the page says that the site is busy. With one of a day, it says that there are too many new accounts today. Without one, it says that there were too many tries.
 
 ## How long logs are kept
 

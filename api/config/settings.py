@@ -72,6 +72,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "config.middleware.private_unless_public",
+    "config.middleware.few_at_once",
     "config.middleware.same_wait_for_every_address",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -126,7 +127,7 @@ AUTH_PASSWORD_VALIDATORS = [
 CSRF_TRUSTED_ORIGINS = [WEB_ORIGIN]
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 
-# Sign-in attempts are limited by IP address. Behind Vercel and Funnel, only this header has the
+# Many limits are by IP address. Behind Vercel and Funnel, only this header has the
 # visitor's own, and only a request with the secret can be trusted to say so.
 ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP" if API_SECRET else None
 
@@ -142,6 +143,33 @@ ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 # giving it is allowed. accounts/services.py changes an address instead.
 ACCOUNT_REAUTHENTICATION_REQUIRED = True
 ACCOUNT_REAUTHENTICATION_METHODS = []
+
+# How often something can be done: times/period/for whom, which is an IP address, an account, or a key such as an email
+# address. `consume` counts them. allauth's own limits stay as they are for whatever isn't here, such as 30 sign-ins
+# and 20 sign-ups a minute for one IP address.
+ACCOUNT_RATE_LIMITS = {
+    # allauth's. The last one is for one username or email. A daily limit there would let strangers lock someone out.
+    "login_failed": "10/m/ip,100/d/ip,5/5m/key",
+    "confirm_email": "1/3m/key,5/d/key",
+    # Older links still work for a day, so nobody can keep someone else from a new password by using this up.
+    "reset_password": "10/h/ip,1/3m/key,5/d/key",
+    # Ours. A key without an address in it is for the whole site.
+    "new_account": "10/d/ip,50/d/key",
+    "new_email": "5/d/user",
+    # SMTP2GO sends 200 a day for free. The rest is for new passwords, and for notices about changes.
+    "confirmations": "100/d/key",
+    "photo": "30/m/user",
+    # R2 has 10 GB for free, and keeps an upload that was never finished for a day.
+    "photos_a_day": "1000/d/user,2000/d/key",
+}
+# They are counted in the API's memory, so they cost no query, and a restart forgets them. Django only keeps 300
+# entries there, and then anyone could empty a limit by filling it.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 20_000},
+    }
+}
 
 # Emails. Only the live API has a user at SMTP2GO. Everywhere else they are printed to the log.
 SMTP2GO_USER = os.environ.get("SMTP2GO_USER", "")
