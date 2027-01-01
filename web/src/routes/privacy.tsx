@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 
-import { BACKUPS, EMAILS, LOGS, OPERATOR, REPLY } from '../policy'
+import { BACKUPS, EMAILS, LOGS, OPERATOR, REPLY, UNCONFIRMED } from '../policy'
 import { ContactLink, TextPage } from '../ui/TextPage'
 
 export const Route = createFileRoute('/privacy')({
@@ -91,7 +91,8 @@ function Privacy() {
       <ul>
         <li>
           Account and inventory data: until you delete it or your account. If we close your account, we keep its data
-          until you ask us to delete it. We keep something longer only when the law requires it.
+          until you ask us to delete it. If you never confirm your email address and never sign in, we delete the
+          account after {UNCONFIRMED} days. We keep something longer only when the law requires it.
         </li>
         <li>
           Backups: up to {BACKUPS} days after that. If our backups stop working, we keep the last copies until they
@@ -102,12 +103,15 @@ function Privacy() {
           policies say.
         </li>
         <li>
+          Counts of tries, such as sign-ins from one IP address: up to a day. We use them to stop abuse.
+        </li>
+        <li>
           Emails we send you: SMTP2GO keeps details such as your address, the subject and the time for {EMAILS} days,
           and a full copy of about one in a thousand emails.
         </li>
         <li>
-          After you delete your account: its number and the time it was made, for about {BACKUPS} days. With those we
-          can delete it again if we ever have to restore a backup.
+          After an account is deleted: its number and the time it was made, for about {BACKUPS} days. With those we can
+          delete it again if we ever have to restore a backup.
         </li>
       </ul>
 

@@ -4,6 +4,7 @@ from contextlib import suppress
 from datetime import timedelta
 
 import pytest
+from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -309,3 +310,15 @@ def test_nothing_is_tidied_away_when_the_database_has_no_photos(store):
     with pytest.raises(Refused, match="Nothing was deleted"):
         services.tidy_photos(timezone.now())
     assert store.saved
+
+
+def test_how_many_uploads_someone_can_start_is_limited(call, item, settings):
+    cache.clear()
+    path = f"/items/{item}/photos/upload"
+    settings.ACCOUNT_RATE_LIMITS = {"photo": "2/m/user", "photos_a_day": "3/d/user,9/d/key"}
+    answers = [call("POST", path, SIZES, status) for status in (201, 201, 409)]
+    assert "Wait a minute" in answers[2]["detail"]
+
+    settings.ACCOUNT_RATE_LIMITS = {"photo": "9/m/user", "photos_a_day": "3/d/user,9/d/key"}
+    answers = [call("POST", path, SIZES, status) for status in (201, 409)]
+    assert answers[1]["detail"] == "Today’s limit for photos is reached. Go on tomorrow."

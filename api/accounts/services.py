@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from allauth.account.adapter import get_adapter
 from allauth.account.models import EmailAddress
+from allauth.core.ratelimit import consume
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage, mailers
@@ -15,6 +16,9 @@ from accounts.queries import find_new_email, is_email_taken, people_to_email, si
 from shared.errors import Refused, Unavailable
 
 logger = logging.getLogger(__name__)
+
+# The key of a limit for the whole site.
+EVERYONE = "everyone"
 
 # One email at a time, in a thread of its own. Python waits for the last one before it stops.
 _sender = ThreadPoolExecutor(max_workers=1, thread_name_prefix="emails")
@@ -31,6 +35,13 @@ def save_preference(user: User, name: str, value: object) -> None:
     )
     User.objects.filter(pk=user.pk).update(preferences=joined)
     user.preferences = {**user.preferences, name: value}
+
+
+def may_add_account(request) -> bool:
+    """Counts it too. Without an email to confirm the address, a new account would be of no use."""
+    return consume(request, action="confirmations", key=EVERYONE, dry_run=True) and consume(
+        request, action="new_account", key=EVERYONE
+    )
 
 
 def close_account(user: User) -> None:

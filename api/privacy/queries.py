@@ -3,9 +3,12 @@
 import json
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from accounts.models import User
+from allauth.account.models import EmailAddress
+from django.db.models import Exists, OuterRef, QuerySet
+
+from accounts.models import Role, User
 from catalog.queries import get_versions
 from inventory.models import ItemPhoto, PhotoSide
 from inventory.ports import photo_store
@@ -135,3 +138,16 @@ def accounts_to_delete_again() -> list[User]:
     users = User.objects.filter(pk__in={owner(name) for name in deleted}).order_by("pk")
     # A new account can get the number of a deleted one after a backup is put back, but not the time it was made.
     return [user for user in users if deleted_name(user.pk, user.created_at) in deleted]
+
+
+def never_confirmed(now: datetime) -> QuerySet[User]:
+    """Accounts that someone signed up for and never used. Not one that an admin made or closed."""
+    addresses = EmailAddress.objects.filter(user=OuterRef("pk"))
+    return User.objects.filter(
+        # Signing up always saves an address. createsuperuser doesn't.
+        Exists(addresses),
+        ~Exists(addresses.filter(verified=True)),
+        created_at__lt=now - timedelta(days=rules.UNCONFIRMED_DAYS),
+        last_login=None,
+        is_active=True,
+    ).exclude(role=Role.ADMIN)

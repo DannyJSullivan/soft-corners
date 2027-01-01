@@ -134,7 +134,7 @@ def test_passwords_and_emails_are_limited(signed_up):  # noqa: F811
     assert want(signed_up, password="wrong").status_code == 409
     assert want(signed_up).status_code == 204  # a wrong password doesn't count as an email
     again = want(signed_up)
-    assert again.status_code == 409 and "a moment ago" in again.json()["detail"]
+    assert again.status_code == 409 and "already sent" in again.json()["detail"]
 
     answers = [want(signed_up, password="wrong").json()["detail"] for _ in range(8)]
     assert answers[-1] == "Too many tries. Wait a minute."

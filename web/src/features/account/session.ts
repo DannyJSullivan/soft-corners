@@ -113,7 +113,11 @@ export async function confirmEmail(key: string) {
 /** Emails a link to choose a new password. The answer is the same when nobody has that address. */
 export async function requestPassword(email: string) {
   const { error, response } = await apiClient.POST('/api/auth/browser/v1/auth/password/request', { body: { email } })
-  return problemsIn(response, error)
+  return problemsIn(
+    response,
+    error,
+    'Too many tries. If we sent you a link today, it still works. Look in your spam folder too.',
+  )
 }
 
 const RESET = '/api/auth/browser/v1/auth/password/reset'
@@ -139,11 +143,26 @@ export async function deleteAccount(password: string) {
 /** allauth answers 401 when a link from an email did its work, and the person isn't signed in. */
 const doneWithoutSigningIn = (response: Response) => response.status === 401
 
-/** Null when it worked. */
-function problemsIn(response: Response, error: unknown): Problems | null {
+/** Null when it worked. `tooMany` is for someone who reached a limit that isn't about how busy the site is. */
+function problemsIn(
+  response: Response,
+  error: unknown,
+  tooMany = 'Too many tries. Wait a few minutes.',
+): Problems | null {
   // 409 means this browser is already signed in.
   if (response.ok || response.status === 409) return null
-  if (response.status === 429) return { '': ['Too many tries. Wait a few minutes.'] }
+  if (response.status === 429) {
+    // In seconds. Only our own limits have it: a few when the site is busy, and a day for new accounts.
+    const wait = Number(response.headers.get('Retry-After'))
+    if (!wait) return { '': [tooMany] }
+    return {
+      '': [
+        wait < 60
+          ? 'The site is busy. Try again in a few seconds.'
+          : 'Too many new accounts today. Try again tomorrow.',
+      ],
+    }
+  }
 
   const problems: Problems = {}
   if (response.status === 400) {

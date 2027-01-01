@@ -12,5 +12,7 @@ export const NOTICE = 14
 export const REPLY = 30
 export const BACKUPS = 35
 export const LOGS = 30
+/** UNCONFIRMED_DAYS in api/privacy/rules.py, which deletes them. */
+export const UNCONFIRMED = 7
 /** SMTP2GO's own number, from its privacy policy. */
 export const EMAILS = 35

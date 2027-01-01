@@ -7,11 +7,13 @@ tries every call here as a stranger, and fails when a new one isn't on its list.
 from datetime import date
 from typing import Annotated, Literal
 
+from allauth.core.ratelimit import consume
 from django.http import HttpResponse
 from ninja import File, Query, Router, Schema, Status, UploadedFile
 from ninja.security import django_auth
 from pydantic import AfterValidator, Field
 
+from accounts.services import EVERYONE
 from inventory import queries, services
 from inventory.models import Condition, PhotoSide
 from inventory.ports import CardSale
@@ -28,6 +30,7 @@ from inventory.rules import (
     one_line,
 )
 from inventory.rules.photos import MOST_BYTES
+from shared.errors import Refused
 from shared.numbers import MAX_ID, MAX_INTEGER, Money
 
 router = Router(auth=django_auth)
@@ -225,6 +228,10 @@ def get_photos(request, item_id: int):
 
 @router.post("/items/{int:item_id}/photos/upload", response={201: services.PhotoUpload}, operation_id="start_upload")
 def start_upload(request, item_id: int, body: PhotoSizes):
+    if not consume(request, action="photo", user=request.user):
+        raise Refused("That’s a lot of photos at once. Wait a minute.")
+    if not consume(request, action="photos_a_day", user=request.user, key=EVERYONE):
+        raise Refused("Today’s limit for photos is reached. Go on tomorrow.")
     return Status(201, services.start_upload(request.user, item_id, body.size, body.small_size))
 
 

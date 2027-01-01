@@ -31,6 +31,7 @@ COPY . .
 RUN DJANGO_SETTINGS_MODULE=config.admin_settings DJANGO_SECRET_KEY=unused DATABASE_URL=postgresql://unused \
     ADMIN_ORIGIN=https://unused python manage.py collectstatic --noinput
 USER nobody
-# One process, because sign-in attempts are counted in its memory. A second would keep its own count.
+# One process, because limits such as sign-in attempts are counted in its memory. A second would keep its own count.
+# AT_ONCE in config/middleware.py depends on the number of threads.
 CMD ["gunicorn", "config.wsgi", "--bind=0.0.0.0:8000", "--workers=1", "--threads=8", \
      "--worker-tmp-dir=/dev/shm", "--no-control-socket"]
