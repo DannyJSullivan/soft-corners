@@ -110,6 +110,7 @@ After changing an API endpoint or a sign-in setting, run `scripts/generate-types
 - [Design](docs/design.md)
 - [Data model and code structure](docs/architecture.md)
 - [Build plan](docs/build-plan.md)
+- [What the terms and the privacy policy promise](docs/promises.md)
 - [Putting it online](deploy/pi/README.md)
 
 The code uses the [MIT license](LICENSE). Card data is not included.

@@ -182,20 +182,28 @@ The box was fitted again on 12 days of 2026, and these are its numbers. The firs
 
 ### Step 17. Keep the privacy promises
 
-- **Build:** the features listed in the terms and privacy drafts (a separate doc, to export here before this step), such as downloading your data, deleting your account and limiting how long logs are kept. Add the terms and privacy pages.
+- **Build:** the features that the terms and the privacy policy promise, such as downloading your data, deleting your account and limiting how long logs are kept. Add the terms and privacy pages. [What each promise depends on](promises.md) has a list of its own.
 - **Decided: four pull requests.** The first has the account page and deleting an account, the second downloading your data, the third limits on how long logs and old copies are kept, and the fourth the terms and privacy pages.
 - **Decided: the browser makes the download,** with photos straight from R2, so the Pi never holds them. More than 200 MB of photos becomes several ZIP files.
 - **Decided: logs stay for less than 30 days,** and only this app's. The Pi runs other apps, so its own settings stay as they are.
 - **Decided: closing an account deletes nothing,** so that evidence stays. An admin can also delete an account or remove a photo, with a command on the Pi.
 - **Decided: a Content-Security-Policy** lets pages load only our own files and the photo bucket.
+- **Decided: one line at sign-up says that you agree to the terms.** There is no checkbox, and nothing extra is saved, because the date of the account shows which terms applied.
+- **Decided: the command that emails everyone comes now, and sends from step 18.** Until then it shows the message and lists the addresses, and refuses to send.
 - **Before the third part is live:** add `PHOTO_ORIGIN` in Vercel, or no photo loads, and run `deploy/pi/install` after the release.
 - **Before the second part is live:** add GET to the CORS policy of the live photo bucket. Without it, the download fails for everyone with a photo.
-- **Done when:** every row in that doc’s table of promises has a test or a setting you can point to, and deleting a test account also removes its photo files.
+- **Done when:** every row in the [table of promises](promises.md) has a test or a setting you can point to, and deleting a test account also removes its photo files.
 
 ### Step 18. Open the site
 
-- **Build:** rate limits on sign-in and sign-up, a limit on how many photo uploads one user can start, an alert when the nightly jobs or backups fail, and open sign-up.
-- **Done when:** a second backup has been restored, the pre-launch list in the terms doc is finished, and one other person has signed up and added a card without help.
+- **Build, before sign-up opens:** real emails, and what needs them:
+  - **Sending.** Choose an email service, and probably a domain to send from. Put both in the settings, and name the service in the privacy policy. `email_users --yes` then sends.
+  - **Confirming an email.** Add the page `/verify-email`, and make confirming an email a must. Confirm your own first, or you lock yourself out.
+  - **Resetting a password.** Add the pages under `/reset-password`, and a link on the sign-in page.
+  - **Changing an email.** Add it to the account page. The new address only counts once it is confirmed.
+  - **The policy.** Our logs then have no email addresses anymore, and nobody has to write to us to change one or to get back in. Change the wording and the date.
+- **Then build:** rate limits on sign-in and sign-up, a limit on how many photo uploads one user can start, an alert when the nightly jobs or backups fail, and open sign-up.
+- **Done when:** a second backup has been restored, [the list before sign-up opens](promises.md#before-sign-up-opens) is finished, and one other person has signed up and added a card without help.
 
 ## Rules for Claude Code
 

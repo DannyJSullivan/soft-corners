@@ -277,6 +277,9 @@ The web app has a matching rule: one folder in `features/` never uses another. A
 | How long logs are kept | `LOG_DAYS` in `deploy/pi/update` for the containers, and `deploy/pi/journald@soft-corners.conf` for the nightly jobs |
 | How long copies on the Pi are kept | `jobs/backup.py` for the database, and `jobs/photos.py` for photos |
 | Who a username or email belongs to, for an admin’s command | `find_user` in `accounts/queries.py` |
+| What the terms and the privacy policy promise, and what keeps each promise | The two pages in `web/src/routes/`, and [promises.md](promises.md) |
+| Who runs the site, the contact address, the date of the terms, and the days that both pages name | `web/src/policy.ts` |
+| Who gets an email about a change, and whether emails can be sent | `people_to_email` in `accounts/queries.py`, and `can_send_email` in `accounts/services.py` |
 | How narrow a phone is | `usePhone.ts` in `web/src/ui/`. The stylesheets repeat its 800 pixels, because CSS can’t read it. |
 | Colors | One file in `web/src/ui/` |
 
@@ -365,6 +368,10 @@ Someone deletes their own account on the page `/account`, with their password. A
 ## How closing an account works
 
 An admin can close someone's account with `close_account`. They are signed out everywhere, and signing in says that the account is closed, but only with the right password. Nothing is deleted, so evidence stays, and `--undo` opens it again. `delete_account` does the same as the person's own button, and `remove_photo` removes one photo of anyone's card. An admin's own account can't be closed or deleted this way.
+
+## How everyone gets an email
+
+`email_users` sends one message to everyone with an account, such as before the terms change. Each person gets an email of their own, so nobody sees another address, and closed accounts get it too, because we still have their data. If it stops halfway, it says after which account to go on. There is no email service until step 18. Until then it refuses to send, and lists the addresses instead.
 
 ## How long logs are kept
 

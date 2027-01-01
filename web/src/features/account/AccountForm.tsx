@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 
 import type { Problems } from './session'
 
@@ -14,13 +14,15 @@ type Props = {
   /** For a form that is a part of a page. Otherwise its title is the page's own. */
   part?: boolean
   fields: Field[]
+  /** What someone has to know before they press the button. */
+  note?: ReactNode
   /** Returns null when it worked. */
   submit: (values: Record<string, string>) => Promise<Problems | null>
   onDone: () => Promise<void>
 }
 
 /** The forms that sign someone in or up, or change their password. Only their fields differ. */
-export function AccountForm({ title, part, fields, submit, onDone }: Props) {
+export function AccountForm({ title, part, fields, note, submit, onDone }: Props) {
   const [problems, setProblems] = useState<Problems>({})
   const [busy, setBusy] = useState(false)
   const Heading = part ? 'h2' : 'h1'
@@ -75,6 +77,7 @@ export function AccountForm({ title, part, fields, submit, onDone }: Props) {
           )}
         </p>
       ))}
+      {note && <p className="note">{note}</p>}
       <button type="submit" disabled={busy}>
         {title}
       </button>
